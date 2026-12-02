@@ -289,25 +289,20 @@
       }
       .weapon-row .w-name { font-size: 14.5px; font-weight: 700; line-height: 1.5; word-break: break-word; }
       .weapon-row .w-spec { font-size: 12.5px; color: var(--muted); line-height: 1.55; font-variant-numeric: tabular-nums; word-break: break-word; }
-      /* 所持品：1点ずつ行を分けて並べる */
-      /* 所持品：名前は左、単価・個数・価格などの数字は右端にそろえるコンパクトな行並び */
-      .item-rows { display: grid; grid-template-columns: 1fr; column-gap: 28px; }
-      @media (min-width: 620px) { .item-rows { grid-template-columns: 1fr 1fr; } }
-      .item-row {
-        display: flex; align-items: baseline; gap: 10px;
-        padding: 5px 2px; border-bottom: 1px dotted var(--line);
-        font-size: 14px; line-height: 1.5;
+      /* ---------- 所持品リスト（個人用と統一：見出し行なし・名前は太字にせず、
+         名前と備考を同じ行に流す。行は1枚のリストに区切り線で分ける） ---------- */
+      .items-list {
+        background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden;
       }
-      .item-row .i-name { position: relative; padding-left: 15px; word-break: break-word; }
-      .item-row .i-name::before {
-        content: ""; position: absolute; left: 3px; top: 9px;
-        width: 6px; height: 6px; border-radius: 50%; background: var(--accent);
-      }
-      .item-row .i-spec {
-        margin-left: auto; flex: 0 1 auto; text-align: right;
-        color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums;
-        word-break: break-word;
-      }
+      .item-row { display: flex; align-items: baseline; gap: 10px; padding: 7px 12px; }
+      /* 見出し行（名称／単価／個数／価格）は個人用に合わせて出さない */
+      .items-head { display: none; }
+      .item-row + .item-row { border-top: 1px solid var(--line); }
+      .item-main { flex: 1 1 auto; min-width: 0; }
+      .item-name { font-weight: 400; font-size: 13px; line-height: 1.6; word-break: break-word; }
+      .item-note { font-size: 13px; color: inherit; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
+      .item-num { font-size: 13px; font-weight: 400; font-variant-numeric: tabular-nums; }
+      .item-plain { font-size: 13px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
       /* 武器・所持品の編集フォーム */
       .wi-form .lines-input { background: var(--bg); }
       .memo-block { font-size: 14.5px; line-height: 1.85; }
@@ -6415,37 +6410,69 @@
           if (m2) return { name: m2[1], spec: m2[2] };
           return { name: w, spec: "" };
         };
-        /* 単価・個数・価格が全部0の行（「0 0 0」のような表示になる行）は所持品に入れない */
-        var itemNumTok = /^(?:[¥￥$]?[\d,，]+(?:\.[\d]+)?(?:円|ドル|%|個|本|枚|組|点|台|ml|g|kg|cm|mm|m)?|[×xX]\d+|\d+[×xX]\d+)$/;
-        var tokIsZero = function (tk) { var n = parseFloat(tk.replace(/[^\d.]/g, "")); return !isNaN(n) && n === 0; };
-        var isZeroPriceRow = function (line) {
-          var toks = String(line || "").split(/\s+/).filter(function (s) { return s; });
-          if (!toks.length) return false;
-          if (toks.every(function (tk) { return itemNumTok.test(tk); })) {
-            return toks.every(tokIsZero);
+        /* 所持品の行の振り分けは個人用とまったく同じ実装を使う：
+           元テキストの列の間隔（タブや空白の並び）を保ったまま
+           「名称／単価／個数／価格／備考」に割り振る */
+        function itemRowData(line) {
+          var t = String(line || "").trim();
+          if (!t) return null;
+          if (t.indexOf("名称") !== -1 && t.indexOf("単価") !== -1) return null;
+          if (/^0(?:\s+0)+$/.test(t)) return null;
+          var fields = splitCols(t);
+          if (!fields.length || isAllZeroCols(fields)) return null;
+          var num = function (x) { return /^[\d,]+$/.test(x || ""); };
+          /* 価格と備考の間は空白1つで区切られていることがあり、その場合は
+             4列目が「価格 備考…」とくっついて届くので、そこで割る */
+          var price = null, note = "";
+          if (fields.length >= 4 && num(fields[1]) && num(fields[2])) {
+            var m3 = fields[3].match(/^([\d,]+)(?:\s+([\s\S]*))?$/);
+            if (m3) {
+              price = m3[1];
+              note = m3[2] || "";
+              if (fields.length > 4) note = (note ? note + " " : "") + fields.slice(4).join(" ");
+            }
           }
-          var tail = [];
-          for (var ti = toks.length - 1; ti >= 0; ti--) {
-            if (itemNumTok.test(toks[ti])) tail.unshift(toks[ti]); else break;
+          if (price !== null) {
+            var name = fields[0];
+            /* 名前が空の行は列がずれて「0」が名前の位置に来るので、その場合は名前なし扱い */
+            if (name === "0" && fields[1] === "0" && fields[2] === "0") name = "";
+            if (!name && !note) return null;
+            return { name: name, unit: fields[1], count: fields[2], price: price, note: note };
           }
-          if (tail.length < 2) return false;
-          return tail.every(tokIsZero);
-        };
-        var itemList = [];
-        String(c.items || "").replace(/\r\n?/g, "\n").split("\n").forEach(function (line) {
-          var t = line.trim().replace(/^[・\-—＊*●○]\s*/, "").trim();
-          if (!t) return;
-          /* 表の見出し行（名称／単価／個数／価格／効果、備考など）は所持品に入れない */
-          if (typeof rgIsItemHeadLine === "function" && rgIsItemHeadLine(t)) return;
-          if (isZeroPriceRow(t)) return;
-          /* 改行がなく「、」でつながったままの行は、1点ずつにほどく */
-          var parts = t.split(/[、，]/).map(cleanInline).filter(function (s) { return s; });
-          if (parts.length >= 2 && t.length >= 10) {
-            parts.forEach(function (p) { if (!isZeroPriceRow(p)) itemList.push(p.replace(/。$/, "")); });
-          } else {
-            itemList.push(cleanInline(t).replace(/[、，]$/, ""));
-          }
-        });
+          return { plain: t };
+        }
+        /* 所持品の一覧：個人用とまったく同じ見た目に統一する。
+           見出し行（名称／単価／個数／価格）は出さず、名前も太字にしない。
+           数字列まで読み取れた行も、そのままでは太字の名前＋下に備考という
+           別の形になってしまうので、名前→数字（0の欄は出さない）→備考を
+           タブ区切りの1行テキストに戻し、備考が同じ行の右側に流れ、
+           長い備考は行全体の幅で折り返す、個人用の plain 行と同じ形で出す。
+           保存済みデータにも表示側だけで効く（登録し直しは不要） */
+        function itemsListHTML(text) {
+          var rows = String(text || "").split("\n").map(itemRowData).filter(function (r) { return r; });
+          if (!rows.length) return "";
+          var html = '<div class="items-list">';
+          rows.forEach(function (r) {
+            if (r.plain) {
+              html += '<div class="item-row"><div class="item-main"><div class="item-plain">' + esc(r.plain) + "</div></div></div>";
+              return;
+            }
+            var parts = [];
+            if (r.name) parts.push(r.name);
+            [r.unit, r.count, r.price].forEach(function (n) {
+              if (n && n !== "0") parts.push(n);
+            });
+            if (r.note) parts.push(r.note);
+            if (!parts.length) return;
+            /* 名前と備考だけの行は、備考が同じ行の右側に来るようタブを1つ足す
+               （個人用の元テキストの列間隔と同じ流れにする） */
+            var line = (r.name && r.note && parts.length === 2)
+              ? r.name + "\t\t" + r.note
+              : parts.join("\t");
+            html += '<div class="item-row"><div class="item-main"><div class="item-plain">' + esc(line) + "</div></div></div>";
+          });
+          return html + "</div>";
+        }
         /* 武器・所持品は表示専用。編集は詳細の「編集」ボタン1つに絞る
            （個別の編集ボタンは置かない） */
         var wiSection = function (kind, title, viewHTML) {
@@ -6459,25 +6486,11 @@
             }).join("")
           : '<p class="mini-note">武器の記録はまだありません。「編集」から追加できます。</p>';
         html += wiSection("weapons", "武器", weaponView);
-        /* 所持品の末尾にある数字の並び（単価・個数・価格など）は、名前と分けて右側にそろえる */
-        var itemParts = function (it) {
-          var toks = it.split(/\s+/);
-          if (toks.length >= 2) {
-            var numTok = /^(?:[¥￥$]?[\d,，]+(?:\.[\d]+)?(?:円|ドル|%|個|本|枚|組|点|台|ml|g|kg|cm|mm|m)?|[×xX]\d+|\d+[×xX]\d+)$/;
-            var spec = [];
-            for (var ti = toks.length - 1; ti >= 1; ti--) {
-              if (numTok.test(toks[ti])) spec.unshift(toks[ti]); else break;
-            }
-            if (spec.length) return { name: toks.slice(0, toks.length - spec.length).join(" "), spec: spec.join(" ") };
-          }
-          return { name: it, spec: "" };
-        };
-        var itemView = itemList.length
-          ? '<div class="item-rows">' + itemList.map(function (it) {
-              var p = itemParts(it);
-              return '<div class="item-row"><span class="i-name">' + esc(p.name) + "</span>" + (p.spec ? '<span class="i-spec">' + esc(p.spec) + "</span>" : "") + "</div>";
-            }).join("") + "</div>"
-          : '<p class="mini-note">所持品の記録はまだありません。「編集」から追加できます。</p>';
+        /* 所持品：見出し行と空のプレースホルダ行を除き、1行＝1アイテムで
+           リスト状に整形表示する（個人用と同じ：見出し行なし・太字なし・
+           備考は同じ行の右側に流れる） */
+        var itemView = itemsListHTML(c.items || "")
+          || '<p class="mini-note">所持品の記録はまだありません。「編集」から追加できます。</p>';
         html += wiSection("items", "所持品", itemView);
         if (c.money && c.money.trim()) {
           /* お金・資産は最初は閉じた状態がデフォルト（見出しタップで開閉できる） */
