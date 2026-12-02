@@ -4648,23 +4648,31 @@
       function extraImages(order) { return imgsAll[order] || []; }
       function allImages(c) { return (c.icons || []).concat(extraImages(c.order)); }
       /* ホームで最初に表示する画像の位置（imgs＝allImages の並び基準）。
-         詳細で指定した画像（homeArtSrc）が最優先、次にカルーセルで最後に
-         選んだ画像（homeImgIdx）、どちらも無ければ従来どおり立ち絵
-         （icons の2件目）、無ければ1件目 */
+         詳細で「ホームに表示する」を選んだ画像（homeArtSrcs）があるときは
+         その選択が最優先。未選択のときは「立ち絵だけ」が対象なので、
+         保存済みの位置が1枚目のアイコンを指していても、立ち絵があれば
+         アイコンは使わず立ち絵（icons の2件目）を返す。立ち絵が無く
+         アイコンしかないときだけアイコンを返す */
       function homeArtIndexOf(c, imgs) {
         var list = imgs || allImages(c);
         if (!list.length) return -1;
         var cu = getCust(c.order);
+        var sel = homeArtSelSrcs(c);
+        var iconIdx = (c.icons && c.icons.length && list[0] === c.icons[0]) ? 0 : -1;
+        var hasStanding = list.some(function (u, i) { return !!u && i !== iconIdx; });
+        var skipIcon = !sel.length && iconIdx === 0 && hasStanding;
         if (cu.homeArtSrc) {
           var si = list.indexOf(cu.homeArtSrc);
-          if (si >= 0) return si;
+          if (si >= 0 && !(skipIcon && si === iconIdx)) return si;
         }
-        if (typeof cu.homeImgIdx === "number" && cu.homeImgIdx >= 0 && cu.homeImgIdx < list.length) return cu.homeImgIdx;
+        if (typeof cu.homeImgIdx === "number" && cu.homeImgIdx >= 0 && cu.homeImgIdx < list.length
+            && !(skipIcon && cu.homeImgIdx === iconIdx)) return cu.homeImgIdx;
         return (c.icons && c.icons.length > 1) ? 1 : 0;
       }
       /* ホームのカルーセルに入れる画像の選択（homeArtSrcs＝srcの配列）。
          実際に存在する画像だけを残して返す。空なら「未選択」で、
-         そのキャラは今まで通り全画像がカルーセルの対象になる */
+         そのキャラは初期状態として「立ち絵だけ」がカルーセルの対象になる
+         （homeCarouselSrcs 側で1枚目のアイコンを除く） */
       function homeArtSelSrcs(c) {
         var cu = getCust(c.order);
         var arr = Array.isArray(cu.homeArtSrcs) ? cu.homeArtSrcs : [];
@@ -4672,17 +4680,30 @@
         return arr.filter(function (s) { return list.indexOf(s) >= 0; });
       }
       /* ホームのカルーセル対象（pool＝srcの配列・画像の並び順）と、
-         最初に表示する画像（first＝src）。選択があれば選んだ画像だけが
-         対象になり、最初は「今まで指定していた最初の絵（homeArtSrc）」が
-         対象内にあればそれ、無ければ選んだ中の先頭。選択が無ければ
-         全画像が対象で、最初は従来どおり homeArtSrc → homeImgIdx →
-         立ち絵（icons の2件目）の順に決める */
+         最初に表示する画像（first＝src）。詳細で選択があれば選んだ画像
+         だけが対象になり（選択が最優先）、最初は「今まで指定していた
+         最初の絵（homeArtSrc）」が対象内にあればそれ、無ければ選んだ
+         中の先頭。未選択の初期状態では「立ち絵だけ」が対象：1枚目の
+         アイコン（icons の1件目）を除き、立ち絵と追加画像だけを入れる。
+         立ち絵も追加画像も無くアイコンしかないときだけ、アイコン1枚を
+         対象にする（ホームが空にならないように）。未選択時の最初は
+         homeArtSrc → homeImgIdx → 立ち絵の順だが、対象外のアイコンは
+         pool に含まれないため自動的に選ばれない */
       function homeCarouselSrcs(c) {
         var list = allImages(c).filter(function (u) { return !!u; });
         if (!list.length) return { pool: [], first: null };
         var cu = getCust(c.order);
         var sel = homeArtSelSrcs(c);
-        var pool = sel.length ? list.filter(function (s) { return sel.indexOf(s) >= 0; }) : list;
+        var pool;
+        if (sel.length) {
+          pool = list.filter(function (s) { return sel.indexOf(s) >= 0; });
+        } else if (c.icons && c.icons.length && list[0] === c.icons[0] && list.length > 1) {
+          /* 未選択の初期状態：先頭のアイコンを除いた立ち絵だけ */
+          pool = list.slice(1);
+          if (!pool.length) pool = list;
+        } else {
+          pool = list;
+        }
         var first = null;
         if (cu.homeArtSrc && pool.indexOf(cu.homeArtSrc) >= 0) first = cu.homeArtSrc;
         if (!first && typeof cu.homeImgIdx === "number") {
@@ -6770,7 +6791,7 @@
         /* 「画像を追加」の並びに置いた選択ボタンと、サムネイルの「ホーム」
            目印を、いま表示中の画像と選択ずみの画像に合わせて出し直す。
            選択は複数可で、選んだ画像だけがホームのカルーセルに入る。
-           何も選んでいないときは全画像が対象で、目印は最初に表示される1枚に付く */
+           何も選んでいないときは立ち絵だけが対象で、目印は最初に表示される1枚（立ち絵）に付く */
         var homeArtBtn = $("homeArtBtn");
         var syncHomeArt = function () {
           var sel = homeArtSelSrcs(c);
@@ -6834,7 +6855,7 @@
             /* ホームの立ち絵に指定・選択していた画像を消したときは指定を取り消し、
                残りの画像を指定中なら位置（homeImgIdx）を付け直す。
                複数選択（homeArtSrcs）からも消えた画像を取り除き、
-               選択が空になったら未選択（全画像が対象）に戻す */
+               選択が空になったら未選択（立ち絵だけが対象）に戻す */
             var cuDel = getCust(c.order);
             if (cuDel.homeArtSrc && cuDel.homeArtSrc === removedSrc) delete cuDel.homeArtSrc;
             if (cuDel.homeArtSrc) {
@@ -7260,8 +7281,9 @@
         var ab = c.abilities || {};
         var san = sanOf(c);
         /* ホームで切り替える画像は、詳細で「ホームの立ち絵」に選んだ画像だけ
-           （並びは画像の並び順）。何も選んでいなければ、そのキャラの全画像
-           （最初からある画像＋あとから追加した画像）が対象になる。
+           （並びは画像の並び順）。何も選んでいなければ初期状態として
+           「立ち絵だけ」（立ち絵＋あとから追加した画像）が対象になり、
+           1枚目のアイコンはカルーセルに出てこない。
            最初に表示する絵は homeCarouselSrcs の決め方どおり：
            今まで指定していた最初の絵（homeArtSrc）→ 前回カルーセルで
            選んだ画像（homeImgIdx）→ 選んだ中の先頭／従来どおり立ち絵 */
