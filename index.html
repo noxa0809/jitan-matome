@@ -4194,8 +4194,8 @@
         </div>
         <div class="settings-tabs" id="settingsTabs" role="tablist" aria-label="設定の切り替え">
           <button type="button" data-stab="look" class="active" role="tab" aria-selected="true">見た目</button>
-          <button type="button" data-stab="notes" role="tab" aria-selected="false">注意事項</button>
           <button type="button" data-stab="chars" role="tab" aria-selected="false">キャラ管理</button>
+          <button type="button" data-stab="notes" role="tab" aria-selected="false">注意事項</button>
           <button type="button" data-stab="other" role="tab" aria-selected="false">その他</button>
         </div>
         <div class="settings-pane" id="setPaneLook">
@@ -6053,9 +6053,10 @@
             var slot = this.getAttribute("data-lockslot");
             var next = !isColorLocked(c.order, slot);
             setColorLocked(c.order, slot, next);
-            /* 固定したスロットを編集中スロットにして、状態がすぐ分かるようにする */
-            picker.slot = slot;
-            syncFromSlot();
+            /* 鍵のオン・オフでは、いま選んでいるスロットは動かさない。
+               （例：イメカラを決めて髪色に進んだあと、イメカラに鍵をかけても
+               選択がイメカラへ戻らないようにする。鍵をかけた色が自動進行で
+               飛ばされるかどうかは advanceSlot 側で判定する） */
             refreshSlotRow();
             toast(next ? slotLabel(slot) + "に鍵をかけました" : slotLabel(slot) + "の鍵を外しました");
           });
@@ -6881,7 +6882,13 @@
           if (currentView !== "detail") detailReturn = currentView;
           if (currentView === "list") listScroll = Math.max(window.scrollY || 0, $("listView").scrollTop || 0);
         }
-        if (order !== detailOrder) detailTab = 1;
+        if (order !== detailOrder) {
+          detailTab = 1;
+          /* 別のキャラの詳細を開いたら、カラー設定はまた最初のスロット
+             （イメージカラー）から選べる状態に戻す。前のキャラで進んでいた
+             スロット（髪色・目の色）を引きずらない */
+          picker.slot = "image";
+        }
         detailOrder = order;
         var imgs = allImages(c);
         var homeArtIdx = homeArtIndexOf(c, imgs);
