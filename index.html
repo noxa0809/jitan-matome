@@ -4044,7 +4044,6 @@
         <div class="toolbar-inner">
           <div class="count-row">
             <span class="count-main mincho">あそぶ</span>
-            <span class="count-sub" id="rankSub"></span>
           </div>
           <div class="play-tabs" id="playTabs" role="tablist" aria-label="あそび方の切り替え">
             <button type="button" data-play="rank" class="active" role="tab">ランキング</button>
@@ -4074,9 +4073,7 @@
           <button type="button" data-rsys="coc6" class="active" role="tab" aria-selected="true">6版<span class="sys-count"></span></button>
           <button type="button" data-rsys="coc7" role="tab" aria-selected="false">7版<span class="sys-count"></span></button>
         </div>
-        <p class="rank-note" id="rankNote"></p>
         <div class="rank-list" id="rankList"></div>
-        <p class="rank-foot">行をタップすると、その探索者の詳細が開きます。</p>
       </div>
 
       <!-- ======== ティア表 ======== -->
@@ -4087,7 +4084,6 @@
           <button type="button" class="play-btn" id="tierReset">リセット</button>
           <button type="button" class="play-btn primary" id="tierSave">画像で保存</button>
         </div>
-        <p class="play-hint">アイコンはドラッグで好きな行へ移動できます。行の名前はタップして書き換えられます。</p>
         <div class="tier-board" id="tierBoard"></div>
         <div class="sys-tabs tray-sys-tabs" id="tierSysTabs" role="tablist" aria-label="ティア表の未配置のシステム切り替え">
           <button type="button" data-tsys="coc6" class="active" role="tab" aria-selected="true">6版<span class="sys-count"></span></button>
@@ -4109,7 +4105,6 @@
           <button type="button" class="play-btn" id="matrixReset">リセット</button>
           <button type="button" class="play-btn primary" id="matrixSave">画像で保存</button>
         </div>
-        <p class="play-hint">下のトレイからアイコンをドラッグして、盤の好きな位置に置けます。盤の外へドラッグすると外れます。</p>
         <div class="matrix-board" id="matrixBoard">
           <div class="mx-q q1"></div><div class="mx-q q2"></div><div class="mx-q q3"></div><div class="mx-q q4"></div>
           <span class="mx-lab top" id="mxLabTop"></span>
@@ -4126,7 +4121,7 @@
       </div>
       <!-- ======== 色相環 ======== -->
       <div class="play-wrap" id="playHue" style="display:none">
-        <p class="play-hint">色を設定した探索者が、色相環のまわりに並びます。まわりの位置が色相です。明度は上下への小さなずれで表します（明るい色ほど少し上、暗い色ほど少し下）。白・黒・グレーなどのモノトーンは環には載せず、一番左の帯に明度だけで並べます（上が明るい、下が暗い）。色は各キャラの詳細「カラー設定」で付けられます。</p>
+        <p class="play-hint">色は各キャラの「カラー設定」で行えます</p>
         <div class="hue-layout">
           <div class="hue-mono-col" id="hueMonoCol" style="display:none">
             <div class="hue-mono-title">モノトーン</div>
@@ -5732,14 +5727,12 @@
         if (tierSystem === id) { renderTierSysTabs(); return; }
         tierSystem = id;
         /* トレイの絞り込みだけが変わる。配置ずみ（行の中）は触らない */
-        if (typeof playMode !== "undefined" && playMode === "tier") $("rankSub").textContent = tierSysMeta().label + " ・ アイコンを並べてティア表づくり";
         renderTier();
       }
       function setMatrixSystem(id) {
         if (matrixSystem === id) { renderMatrixSysTabs(); return; }
         matrixSystem = id;
         /* トレイの絞り込みだけが変わる。盤上に配置ずみのものは触らない */
-        if (typeof playMode !== "undefined" && playMode === "matrix") $("rankSub").textContent = matrixSysMeta().label + " ・ アイコンを自由に配置する4象限";
         renderMatrix();
       }
 
@@ -8427,14 +8420,6 @@
         });
         rows.sort(function (a, b) { return b.v - a.v || seqOf(a.c) - seqOf(b.c) || a.c.order - b.c.order; });
         var max = rows.length ? rows[0].v : 0;
-        $("rankSub").textContent = rankSysMeta().label + " ・ " + meta.label + " が高い順 ／ " + rows.length + " 人";
-        var note = "";
-        if (rankMetricId.indexOf("sk:") === 0) note = "この技能の記録がある " + rows.length + " 人が対象です（持っていない人は含まれません）。";
-        else if (rankMetricId === "rec:scen") note = "「通過したシナリオ名」に記録されたシナリオを数えた件数です（[ ] 付きのタイトル、または1行に1つ書かれた名前を数えます）。";
-        else if (rankMetricId === "rec:enc") note = "「遭遇した超自然の存在」に記録された [ ] 付きのタイトルを数えた件数です。";
-        else if (rankMetricId === "ab:SUM") note = "STR・CON・POW・DEX・APP・SIZ・INT・EDU の8項目の合計です。";
-        else if (rankMetricId === "rec:skillSum") note = "その探索者が持つ全技能の数値を合計したものです。";
-        $("rankNote").textContent = note;
         var html = "", prevV = null, prevRank = 0;
         rows.forEach(function (r, i) {
           var rank = (prevV !== null && r.v === prevV) ? prevRank : i + 1;
@@ -8625,9 +8610,9 @@
           btns[i].classList.toggle("active", btns[i].getAttribute("data-play") === mode);
         }
         if (mode === "rank") renderRank();
-        else if (mode === "tier") { $("rankSub").textContent = tierSysMeta().label + " ・ アイコンを並べてティア表づくり"; renderTier(); }
-        else if (mode === "hue") { $("rankSub").textContent = "全システム ・ 色相は環のまわり、明度で少し上下にずれる円環"; renderHue(); }
-        else { $("rankSub").textContent = matrixSysMeta().label + " ・ アイコンを自由に配置する4象限"; renderMatrix(); }
+        else if (mode === "tier") { renderTier(); }
+        else if (mode === "hue") { renderHue(); }
+        else { renderMatrix(); }
         try { $("rankView").scrollTop = 0; } catch (e) {}
       }
 
