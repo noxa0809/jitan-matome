@@ -331,10 +331,15 @@
         -webkit-overflow-scrolling: touch;
         scrollbar-width: thin; scrollbar-color: var(--line) transparent;
       }
+      /* 折りたたみにしない長文ボックス：高さ一定＋中だけスクロール（魔導書・呪文・アーティファクト用） */
+      .text-block.scroll-box {
+        max-height: 220px; overflow-y: auto; overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: thin; scrollbar-color: var(--line) transparent;
+      }
 
-      /* 前後ボタンはスクロールする中身の外（詳細ビューの下端）に固定したバー。
-         中身の量に押されて下へ流れることはなく、スクロール中もタブ切替後も
-         常に見えて押せる。構造側の指定はスタイル末尾の上書きブロックにある */
+      /* 前後ボタンは詳細の内容の一番最後に置くボタン列（固定バーにはしない）。
+         構造側の指定はスタイル末尾の上書きブロックにある */
       .prevnext {
         display: flex; gap: 8px; width: 100%; max-width: 860px; margin: 0 auto;
         padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
@@ -351,7 +356,7 @@
       .prevnext button .dir { display: block; font-size: 12px; color: var(--muted); }
       .prevnext button .nm { font-weight: 700; font-size: 15.5px; }
       .prevnext button:disabled { opacity: .35; cursor: default; }
-      /* 前後バーは中身の外に出たので、詳細末尾の余白は小さくてよい */
+      /* 詳細末尾の余白は小さくてよい（前後ボタンは内容の最後に含まれる） */
       .detail { padding-bottom: 22px; }
 
       /* メモ系セクションの折りたたみ見出し（h2.sec の中に入るボタン） */
@@ -2035,7 +2040,9 @@
          （上端揃えなので頭は切れない）。立ち絵が無くスクエアアイコンを
          流用するキャラは顔が切れないよう控えめな倍率にする */
       body:not(.land-ui) .home-char { padding: 4px 6px 0; }
-      body:not(.land-ui) .home-bubble { margin-bottom: 6px; }
+      /* 吹き出しと立ち絵の間を広めに空け、吹き出し（しっぽ含む）が
+         立ち絵の顔に被らないようにする（吹き出しの大きさ自体は変えない） */
+      body:not(.land-ui) .home-bubble { margin-bottom: 24px; }
       /* 腰までしっかり見せて、キャラを画面いっぱいに大きくする
          （ユーザーの希望：「ここやだ」「ちゃんと見える方がいい」
          「セッションボタンまで全部、腰の方まで見えるように」＋
@@ -2977,10 +2984,10 @@
       }
 
       /* ================================================================
-         詳細ビューは「戻るバー／スクロールする中身／前後バー」の3段固定。
-         前後バー（#detailNav）はスクロール領域の外に置くため、中身が
-         どれだけ長くても下へ流されず、常時表示・常時タップ可能になる。
-         （以前の sticky 配置は中身の末尾に置かれていたため効かなかった）
+         詳細ビューは「戻るバー／スクロールする中身」の2段構成。
+         前・次の探索者（#detailNav）は浮いた固定バーにはせず、中身の
+         一番最後（内容の末尾）に置く：下のタブメニューと重ならず、
+         スクロールして最後まで読んだところで押せる。
          このブロックは各モードの #detailView スクロール指定より後ろに
          置き、上書きで勝たせる。
          ================================================================ */
@@ -2990,8 +2997,13 @@
         flex: 1 1 auto; min-height: 0; width: 100%;
         overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
       }
-      #detailNav { flex: 0 0 auto; }
-      #detailNav:empty { display: none; }
+      /* 内容の末尾に置く前後ボタン：固定バー時代の上向き影とセーフエリア
+         余白は外し、枠付きのボタン列として内容に溶け込ませる */
+      #detailBody .prevnext {
+        margin-top: 30px; padding: 8px 10px;
+        border: 1px solid var(--line); border-radius: 12px;
+        box-shadow: none;
+      }
 
       /* ---------- 全体設定：右上の歯車ボタン＋設定ポップアップ ---------- */
       /* 歯車は #rotFrame 直下の position:fixed で全画面の右上に常駐し、
@@ -3658,10 +3670,13 @@
          【訂正】土台は当初3行分（78px）あったが、1行のセリフでも
          吹き出しが常に3行分の高さになり、本文の下に空白行が
          入ったように見えた（「1行改行が入ってるみたい」）。
-         土台は1行分（40px）に下げ、reserveBubble の実測中は
-         インラインで min-height:0 にして土台の下限に引っ張られず
-         セリフ本来の高さを測るようにした。全セリフが1行のキャラは
+         土台は1行分（40px）に下げた。全セリフが1行のキャラは
          吹き出しがちょうど1行分に収まる
+         【訂正2】実測も、表示中の吹き出しを差し替えて測る方式では
+         測る瞬間の幅やフォント状態で折り返しがずれて1行分余計に
+         高くなることがあったため、reserveBubble は画面外の複製を
+         最大幅に固定して測る方式に変えた（実測できない環境向けに
+         従来方式も予備として残してある）
          横画面（land-ui）の吹き出しは position:absolute で最初から
          絵のレイアウトに影響しないため、対象は縦画面だけにする。
          あわせて、タップの繰り返しでダブルタップズームが働いて
@@ -4119,8 +4134,7 @@
         </div>
       </div>
       <div class="detail" id="detailBody"></div>
-      <!-- 前・次の探索者バー：スクロールする #detailBody の外に置き、常に下端に固定 -->
-      <div class="prevnext" id="detailNav" aria-label="前後の探索者"></div>
+      <!-- 前・次の探索者は openDetail が内容の一番最後（#detailBody の末尾）に付ける -->
     </div>
 
     <!-- ======== tab bar ======== -->
@@ -4365,6 +4379,7 @@
         </div>
         <div class="img-add-row">
           <button type="button" class="entry-btn filled" id="rgSaveBtn">登録する</button>
+          <button type="button" class="entry-btn sub" id="rgCancelBtn">キャンセル</button>
           <button type="button" class="entry-btn sub" id="rgClearBtn">リセット</button>
         </div>
         <div class="set-hist-label">登録済みキャラ</div>
@@ -4647,32 +4662,64 @@
       }
       function extraImages(order) { return imgsAll[order] || []; }
       function allImages(c) { return (c.icons || []).concat(extraImages(c.order)); }
+      /* アイコンとして登録されている画像（srcの配列）。判定は「何枚目か」
+         ではなく「アイコンとして登録されたかどうか（役割）」で行う：
+         登録時に役割を保存した c.iconSrcs があればそれを使い、無い
+         旧データだけ、従来どおり icons の先頭1件をアイコンとみなす
+         （他の人の登録ではアイコンが1枚目とは限らず、アイコンが複数
+         あることもあるため、位置では判定しない） */
+      function iconSrcsOf(c) {
+        var list = c.icons || [];
+        if (Array.isArray(c.iconSrcs)) {
+          var saved = c.iconSrcs.filter(function (s) { return !!s && list.indexOf(s) >= 0; });
+          if (saved.length) return saved;
+          /* iconSrcs が空配列＝「アイコン登録なし」と明示された状態。
+             立ち絵だけの登録を先頭＝アイコンと誤判定しないよう空で返す */
+          if (!c.iconSrcs.length) return [];
+        }
+        return list.length ? [list[0]] : [];
+      }
+      function isIconSrc(c, src) { return !!src && iconSrcsOf(c).indexOf(src) >= 0; }
+      /* 立ち絵として登録されている画像：アイコン以外の登録画像の先頭。
+         手入力フォームでは2件目とは限らない（アイコン未登録なら1件目、
+         アイコンが複数ならその後ろ）ため、役割から逆引きする */
+      function standSrcOf(c) {
+        var icons = iconSrcsOf(c);
+        var list = c.icons || [];
+        for (var i = 0; i < list.length; i++) {
+          if (list[i] && icons.indexOf(list[i]) < 0) return list[i];
+        }
+        return "";
+      }
       /* ホームで最初に表示する画像の位置（imgs＝allImages の並び基準）。
          詳細で「ホームに表示する」を選んだ画像（homeArtSrcs）があるときは
          その選択が最優先。未選択のときは「立ち絵だけ」が対象なので、
-         保存済みの位置が1枚目のアイコンを指していても、立ち絵があれば
-         アイコンは使わず立ち絵（icons の2件目）を返す。立ち絵が無く
+         保存済みの位置がアイコン（役割）を指していても、立ち絵や追加
+         画像があればアイコンは使わず、アイコン以外の先頭を返す。
          アイコンしかないときだけアイコンを返す */
       function homeArtIndexOf(c, imgs) {
         var list = imgs || allImages(c);
         if (!list.length) return -1;
         var cu = getCust(c.order);
         var sel = homeArtSelSrcs(c);
-        var iconIdx = (c.icons && c.icons.length && list[0] === c.icons[0]) ? 0 : -1;
-        var hasStanding = list.some(function (u, i) { return !!u && i !== iconIdx; });
-        var skipIcon = !sel.length && iconIdx === 0 && hasStanding;
+        var hasNonIcon = list.some(function (u) { return !!u && !isIconSrc(c, u); });
+        var skipIcon = !sel.length && hasNonIcon;
+        var isSkipped = function (idx) { return skipIcon && idx >= 0 && isIconSrc(c, list[idx]); };
         if (cu.homeArtSrc) {
           var si = list.indexOf(cu.homeArtSrc);
-          if (si >= 0 && !(skipIcon && si === iconIdx)) return si;
+          if (si >= 0 && !isSkipped(si)) return si;
         }
         if (typeof cu.homeImgIdx === "number" && cu.homeImgIdx >= 0 && cu.homeImgIdx < list.length
-            && !(skipIcon && cu.homeImgIdx === iconIdx)) return cu.homeImgIdx;
-        return (c.icons && c.icons.length > 1) ? 1 : 0;
+            && !isSkipped(cu.homeImgIdx)) return cu.homeImgIdx;
+        for (var i = 0; i < list.length; i++) {
+          if (list[i] && !isIconSrc(c, list[i])) return i;
+        }
+        return 0;
       }
       /* ホームのカルーセルに入れる画像の選択（homeArtSrcs＝srcの配列）。
          実際に存在する画像だけを残して返す。空なら「未選択」で、
          そのキャラは初期状態として「立ち絵だけ」がカルーセルの対象になる
-         （homeCarouselSrcs 側で1枚目のアイコンを除く） */
+         （homeCarouselSrcs 側でアイコン役割の画像を除く） */
       function homeArtSelSrcs(c) {
         var cu = getCust(c.order);
         var arr = Array.isArray(cu.homeArtSrcs) ? cu.homeArtSrcs : [];
@@ -4683,9 +4730,10 @@
          最初に表示する画像（first＝src）。詳細で選択があれば選んだ画像
          だけが対象になり（選択が最優先）、最初は「今まで指定していた
          最初の絵（homeArtSrc）」が対象内にあればそれ、無ければ選んだ
-         中の先頭。未選択の初期状態では「立ち絵だけ」が対象：1枚目の
-         アイコン（icons の1件目）を除き、立ち絵と追加画像だけを入れる。
-         立ち絵も追加画像も無くアイコンしかないときだけ、アイコン1枚を
+         中の先頭。未選択の初期状態では「立ち絵だけ」が対象：アイコン
+         として登録されている画像（複数ある場合はそれら全部。並び順の
+         何枚目かは問わない）を役割で除き、立ち絵と追加画像だけを入れる。
+         立ち絵も追加画像も無くアイコンしかないときだけ、アイコンを
          対象にする（ホームが空にならないように）。未選択時の最初は
          homeArtSrc → homeImgIdx → 立ち絵の順だが、対象外のアイコンは
          pool に含まれないため自動的に選ばれない */
@@ -4697,12 +4745,10 @@
         var pool;
         if (sel.length) {
           pool = list.filter(function (s) { return sel.indexOf(s) >= 0; });
-        } else if (c.icons && c.icons.length && list[0] === c.icons[0] && list.length > 1) {
-          /* 未選択の初期状態：先頭のアイコンを除いた立ち絵だけ */
-          pool = list.slice(1);
-          if (!pool.length) pool = list;
         } else {
-          pool = list;
+          /* 未選択の初期状態：アイコン役割の画像を除いた立ち絵＋追加画像だけ */
+          pool = list.filter(function (s) { return !isIconSrc(c, s); });
+          if (!pool.length) pool = list;
         }
         var first = null;
         if (cu.homeArtSrc && pool.indexOf(cu.homeArtSrc) >= 0) first = cu.homeArtSrc;
@@ -4712,7 +4758,10 @@
         }
         if (!first) {
           if (sel.length) first = pool[0];
-          else first = (c.icons && c.icons.length > 1 && pool.indexOf(c.icons[1]) >= 0) ? c.icons[1] : pool[0];
+          else {
+            var stand = standSrcOf(c);
+            first = (stand && pool.indexOf(stand) >= 0) ? stand : pool[0];
+          }
         }
         return { pool: pool, first: first };
       }
@@ -5408,8 +5457,10 @@
         for (var i = 0; i < tabs.length; i++) {
           tabs[i].classList.toggle("active", tabs[i].getAttribute("data-view") === name);
         }
-        $("tabBar").classList.toggle("show", name !== "detail");
-        document.body.classList.toggle("tabbed", name !== "detail");
+        /* 下のタブメニューは詳細画面を含めて全画面で常時表示し、
+           どの画面からでも切り替えられるようにする */
+        $("tabBar").classList.toggle("show", true);
+        document.body.classList.toggle("tabbed", true);
         /* 「縦に戻す」常駐ボタンはホームには出さない（ホームにはボタン列に
            切替があるため）。出し分けは body.view-home クラスで画面切替と
            連動させ、CSS の body.force-land:not(.view-home) 条件で表示する。
@@ -5660,6 +5711,8 @@
       var memoFoldState = {};
       /* メモ小見出しの開閉状態（最初は全部閉じている： "order:msub番号" → true のものだけ開く） */
       var memoOpenState = {};
+      /* 最初は閉じているセクション（お金・資産）の開閉状態（ "order:セクション名" → true のものだけ開く） */
+      var secOpenState = {};
 
       /* 能力値レーダーチャート（STR〜EDU の8軸）
          目盛りの最大値はシステムで切り替える：6版は小さい数字（最大でも20前後）なので21、
@@ -5710,7 +5763,8 @@
         var dropList = [];
         allImages(c).forEach(function (u, i) {
           if (!u) return;
-          var kind = i < iconLen ? (i === 0 ? "アイコン" : (i === 1 ? "立ち絵" : "画像" + (i + 1))) : "追加" + (i - iconLen + 1);
+          /* 種類ラベルも位置ではなく役割で付ける（アイコンが1枚目とは限らない） */
+          var kind = i < iconLen ? (isIconSrc(c, u) ? "アイコン" : (standSrcOf(c) === u ? "立ち絵" : "画像" + (i + 1))) : "追加" + (i - iconLen + 1);
           dropList.push({ src: u, kind: kind });
         });
         var html = '<section class="block" id="colorSection"><h2 class="sec">カラー設定</h2><div class="slot-row" id="slotRow">';
@@ -6373,9 +6427,7 @@
           html += "</section>";
         }
         /* 武器・所持品の整形：元のデータに入っているタブや空白の並びをそのまま出すと
-           行が崩れるので、空白を整えてから「名前／性能」「1点＝1行」に直して表示する。
-           整形した並びは編集フォームの初期値にも使い、保存すれば元のデータ自体が
-           きれいな形で端末に残る */
+           行が崩れるので、空白を整えてから「名前／性能」「1点＝1行」に直して表示する */
         var cleanInline = function (s) {
           return String(s == null ? "" : s).replace(/[\s　]+/g, " ").trim();
         };
@@ -6387,35 +6439,50 @@
           if (m2) return { name: m2[1], spec: m2[2] };
           return { name: w, spec: "" };
         };
+        /* 単価・個数・価格が全部0の行（「0 0 0」のような表示になる行）は所持品に入れない */
+        var itemNumTok = /^(?:[¥￥$]?[\d,，]+(?:\.[\d]+)?(?:円|ドル|%|個|本|枚|組|点|台|ml|g|kg|cm|mm|m)?|[×xX]\d+|\d+[×xX]\d+)$/;
+        var tokIsZero = function (tk) { var n = parseFloat(tk.replace(/[^\d.]/g, "")); return !isNaN(n) && n === 0; };
+        var isZeroPriceRow = function (line) {
+          var toks = String(line || "").split(/\s+/).filter(function (s) { return s; });
+          if (!toks.length) return false;
+          if (toks.every(function (tk) { return itemNumTok.test(tk); })) {
+            return toks.every(tokIsZero);
+          }
+          var tail = [];
+          for (var ti = toks.length - 1; ti >= 0; ti--) {
+            if (itemNumTok.test(toks[ti])) tail.unshift(toks[ti]); else break;
+          }
+          if (tail.length < 2) return false;
+          return tail.every(tokIsZero);
+        };
         var itemList = [];
         String(c.items || "").replace(/\r\n?/g, "\n").split("\n").forEach(function (line) {
           var t = line.trim().replace(/^[・\-—＊*●○]\s*/, "").trim();
           if (!t) return;
+          /* 表の見出し行（名称／単価／個数／価格／効果、備考など）は所持品に入れない */
+          if (typeof rgIsItemHeadLine === "function" && rgIsItemHeadLine(t)) return;
+          if (isZeroPriceRow(t)) return;
           /* 改行がなく「、」でつながったままの行は、1点ずつにほどく */
           var parts = t.split(/[、，]/).map(cleanInline).filter(function (s) { return s; });
           if (parts.length >= 2 && t.length >= 10) {
-            parts.forEach(function (p) { itemList.push(p.replace(/。$/, "")); });
+            parts.forEach(function (p) { if (!isZeroPriceRow(p)) itemList.push(p.replace(/。$/, "")); });
           } else {
             itemList.push(cleanInline(t).replace(/[、，]$/, ""));
           }
         });
-        var wiSection = function (kind, title, viewHTML, editValue, rows) {
-          return '<section class="block"><h2 class="sec">' + title
-            + '<button type="button" class="fold-all-btn" data-wi-edit="' + kind + '">編集する</button></h2>'
-            + '<div data-wi-view="' + kind + '">' + viewHTML + "</div>"
-            + '<div class="wi-form" data-wi-form="' + kind + '" style="display:none">'
-            + '<p class="mini-note">1行に1つずつ書いてください。行を直して保存すると、その形でこの端末に保存されます。</p>'
-            + '<textarea class="lines-input" data-wi-input="' + kind + '" rows="' + rows + '" aria-label="' + title + 'の編集">' + esc(editValue) + "</textarea>"
-            + '<div class="img-add-row"><button type="button" class="entry-btn filled" data-wi-save="' + kind + '">保存する</button>'
-            + '<button type="button" class="entry-btn sub" data-wi-cancel="' + kind + '">キャンセル</button></div></div></section>';
+        /* 武器・所持品は表示専用。編集は詳細の「編集」ボタン1つに絞る
+           （個別の編集ボタンは置かない） */
+        var wiSection = function (kind, title, viewHTML) {
+          return '<section class="block"><h2 class="sec">' + title + "</h2>"
+            + "<div>" + viewHTML + "</div></section>";
         };
         var weaponView = weaponList.length
           ? weaponList.map(function (w) {
               var p = weaponParts(w);
               return '<div class="weapon-row"><span class="w-name">' + esc(p.name) + "</span>" + (p.spec ? '<span class="w-spec">' + esc(p.spec) + "</span>" : "") + "</div>";
             }).join("")
-          : '<p class="mini-note">武器の記録はまだありません。「編集する」から追加できます。</p>';
-        html += wiSection("weapons", "武器", weaponView, weaponList.join("\n"), 4);
+          : '<p class="mini-note">武器の記録はまだありません。「編集」から追加できます。</p>';
+        html += wiSection("weapons", "武器", weaponView);
         /* 所持品の末尾にある数字の並び（単価・個数・価格など）は、名前と分けて右側にそろえる */
         var itemParts = function (it) {
           var toks = it.split(/\s+/);
@@ -6434,10 +6501,14 @@
               var p = itemParts(it);
               return '<div class="item-row"><span class="i-name">' + esc(p.name) + "</span>" + (p.spec ? '<span class="i-spec">' + esc(p.spec) + "</span>" : "") + "</div>";
             }).join("") + "</div>"
-          : '<p class="mini-note">所持品の記録はまだありません。「編集する」から追加できます。</p>';
-        html += wiSection("items", "所持品", itemView, itemList.join("\n"), 6);
+          : '<p class="mini-note">所持品の記録はまだありません。「編集」から追加できます。</p>';
+        html += wiSection("items", "所持品", itemView);
         if (c.money && c.money.trim()) {
-          html += '<section class="block"><h2 class="sec">お金・資産</h2><div class="text-block">' + esc(c.money.trim()) + "</div></section>";
+          /* お金・資産は最初は閉じた状態がデフォルト（見出しタップで開閉できる） */
+          var mOpen = !!secOpenState[c.order + ":money"];
+          html += '<section class="block fold-sec"><h2 class="sec"><button type="button" class="fold-sec-head" data-foldsec="money" aria-expanded="' + (mOpen ? "true" : "false") + '"><span>お金・資産</span>'
+            + '<svg class="sc-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></h2>'
+            + '<div class="fold-body"' + (mOpen ? "" : ' style="display:none"') + '><div class="text-block">' + esc(c.money.trim()) + "</div></div></section>";
         }
         return html;
       }
@@ -6493,7 +6564,8 @@
         }
         var kn = (c.knowledge || {})["魔導書、呪文、アーティファクト"] || "";
         if (kn.trim()) {
-          html += foldSec("knowledge", "魔導書・呪文・アーティファクト", '<div class="text-block">' + esc(kn.trim()) + "</div>");
+          /* 魔導書・呪文・アーティファクトは折りたたみにせず、高さ一定＋中だけスクロールで出す */
+          html += '<section class="block"><h2 class="sec">魔導書・呪文・アーティファクト</h2><div class="text-block scroll-box">' + esc(kn.trim()) + "</div></section>";
         }
         var cust = getCust(c.order);
         html += '<section class="block"><h2 class="sec">ホームのセリフ</h2>'
@@ -6518,18 +6590,30 @@
         }
         RG_BS_HEADS.forEach(function (h, i) {
           var v = bs[h] || "";
-          if (v.trim()) html += foldSec("bs" + i, h, '<div class="text-block">' + esc(v.trim()) + "</div>");
+          if (!v.trim()) return;
+          /* 魔導書・呪文・アーティファクトは折りたたみにせず、高さ一定＋中だけスクロールで出す */
+          if (h === "魔導書、呪文、アーティファクト") {
+            html += '<section class="block"><h2 class="sec">' + esc(h) + '</h2><div class="text-block scroll-box">' + esc(v.trim()) + "</div></section>";
+          } else {
+            html += foldSec("bs" + i, h, '<div class="text-block">' + esc(v.trim()) + "</div>");
+          }
         });
         if (!html) html = '<section class="block"><p class="mini-note">バックストーリーの記録はまだありません。</p></section>';
         return html;
       }
 
       /* ---------- タブ4：通過シナリオ・遭遇記録（ログURL／ログ付き） ---------- */
+      /* ［ ］の外側の区切り文字（読点「、」・中点・カンマ・空白）はタイトルにも
+         本文にも含めない。タイトルは［ ］の中身だけで取り出し、前後に付いた
+         区切りだけの文字列は落とす（例：[シナリオA] 、 の「、」は残さない） */
+      function stripSepEdges(s) {
+        return String(s || "").trim().replace(/^[\s　、，,・]+/, "").replace(/[\s　、，,・]+$/, "").trim();
+      }
       function cleanLineTitle(s) {
         var v = String(s || "").trim().replace(/^[・\-＊※●○\s　]+/, "");
         var mm = /^[\[［【「『](.+)[\]］】」』]$/.exec(v);
         if (mm) v = mm[1].trim();
-        return v;
+        return stripSepEdges(v);
       }
       function parseEntries(text, lineTitles) {
         var t = String(text == null ? "" : text);
@@ -6538,16 +6622,16 @@
         var m, cur = null, lastIdx = 0, firstIdx = -1;
         while ((m = re.exec(t)) !== null) {
           if (firstIdx === -1) firstIdx = m.index;
-          if (cur) cur.body = t.slice(lastIdx, m.index).trim();
-          cur = { title: m[1].trim(), body: "" };
+          if (cur) cur.body = stripSepEdges(t.slice(lastIdx, m.index));
+          cur = { title: stripSepEdges(m[1]), body: "" };
           entries.push(cur);
           lastIdx = re.lastIndex;
         }
-        if (cur) cur.body = t.slice(lastIdx).trim();
-        if (firstIdx > 0 && t.slice(0, firstIdx).trim()) {
-          entries.unshift({ title: "", body: t.slice(0, firstIdx).trim() });
+        if (cur) cur.body = stripSepEdges(t.slice(lastIdx));
+        if (firstIdx > 0 && stripSepEdges(t.slice(0, firstIdx))) {
+          entries.unshift({ title: "", body: stripSepEdges(t.slice(0, firstIdx)) });
         }
-        if (!entries.length && t.trim()) entries.push({ title: "", body: t.trim() });
+        if (!entries.length && stripSepEdges(t)) entries.push({ title: "", body: stripSepEdges(t) });
         if (lineTitles) {
           /* シナリオ名の拾い漏れ対策：[ ] くくりのタイトルが1つも無い
              行だけの並び（手入力で1行に1シナリオ書いた場合など）は、
@@ -6590,7 +6674,7 @@
         var ytId = youtubeId(url);
         var hasLog = !!getLog(c.order, kind, keyTitle);
         return '<div class="entry-row">'
-          + (e.title ? '<div class="entry-title">[' + esc(e.title) + "]</div>" : "")
+          + (e.title ? '<div class="entry-title">' + esc(e.title) + "</div>" : "")
           + (e.body ? '<div class="entry-body">' + esc(e.body) + "</div>" : "")
           + (ytId ? ytThumbHTML(url, ytId) : "")
           + '<div class="entry-actions">'
@@ -6698,6 +6782,9 @@
           + '<label class="img-add-btn">＋ 画像を追加<input type="file" id="imgAddInput" accept="image/*" multiple hidden></label>'
           + (imgs.length ? '<button type="button" class="entry-btn" id="homeArtBtn">ホームに表示する</button>' : "")
           + '<button type="button" class="entry-btn sub" id="imgDelBtn" style="display:none">追加した画像を削除</button>'
+          /* この列の右端：キャラ編集の入口はこの「編集」ボタン1つだけ。
+             このキャラを手入力フォームに読み込んで編集画面へ直接飛ぶ */
+          + '<button type="button" class="entry-btn sub" id="detailEditBtn" style="margin-left:auto">編集</button>'
           + "</div>"
           + '</div><div class="hero-text">'
           + '<div class="hero-order">EXPLORER No.' + dispNo(c) + " / " + CHARACTERS.length + "</div>"
@@ -6731,7 +6818,7 @@
           + (isCoc7 ? '<div class="dpanel" data-panel="5"' + (detailTab === 5 ? "" : ' style="display:none"') + ">" + detailPanelBs(c) + "</div>" : "")
           + '<div class="dpanel" data-panel="4"' + (detailTab === 4 ? "" : ' style="display:none"') + ">" + detailPanel4(c) + "</div>";
 
-        // prev / next（スクロール領域の外の固定バー #detailNav に入れる）
+        // prev / next（詳細の内容の一番最後に置く。浮いた固定バーにはしない）
         // 登録順（seq順）で隣り合うキャラを前・次にする。端では止まらず
         // ループする：最後のキャラの「次」は最初のキャラ、最初のキャラの
         // 「前」は最後のキャラ（1→…→10→1 とぐるっと回る）。
@@ -6746,9 +6833,10 @@
             }
           }
         }
-        $("detailNav").innerHTML =
-          (prev ? '<button type="button" data-nav="' + prev.order + '"><span class="dir">‹ 前の探索者</span><span class="nm mincho">' + esc(prev.name) + "</span></button>" : '<button type="button" disabled><span class="dir">‹ 前の探索者</span><span class="nm">―</span></button>')
-          + (next ? '<button type="button" data-nav="' + next.order + '"><span class="dir">次の探索者 ›</span><span class="nm mincho">' + esc(next.name) + "</span></button>" : '<button type="button" disabled><span class="dir">次の探索者 ›</span><span class="nm">―</span></button>');
+        html += '<div class="prevnext" id="detailNav" aria-label="前後の探索者">'
+          + (prev ? '<button type="button" data-nav="' + prev.order + '"><span class="dir">‹ 前の探索者</span><span class="nm mincho">' + esc(prev.name) + "</span></button>" : '<button type="button" disabled><span class="dir">‹ 前の探索者</span><span class="nm">―</span></button>')
+          + (next ? '<button type="button" data-nav="' + next.order + '"><span class="dir">次の探索者 ›</span><span class="nm mincho">' + esc(next.name) + "</span></button>" : '<button type="button" disabled><span class="dir">次の探索者 ›</span><span class="nm">―</span></button>')
+          + "</div>";
 
         $("detailBody").innerHTML = html;
         $("detailWhere").textContent = "No." + dispNo(c) + "　" + c.name;
@@ -6827,6 +6915,19 @@
             saveCust();
             syncHomeArt();
             if (getHomeOrder() === c.order) renderHome();
+          });
+        }
+        /* 「編集」：このキャラを手入力フォームに読み込んで編集画面を開き、
+           フォームの先頭までスクロールする（保存ボタンは「更新する」になる） */
+        var detailEditBtn = $("detailEditBtn");
+        if (detailEditBtn) {
+          detailEditBtn.addEventListener("click", function () {
+            rgFillForm(c);
+            openReg();
+            setTimeout(function () {
+              var head = $("rgFormHead");
+              if (head && head.scrollIntoView) { try { head.scrollIntoView({ block: "start" }); } catch (e) {} }
+            }, 60);
           });
         }
         for (var i = 0; i < thumbs.length; i++) {
@@ -6975,6 +7076,16 @@
         for (var fi = 0; fi < foldHeads.length; fi++) {
           foldHeads[fi].addEventListener("click", function () {
             var fold = this.getAttribute("aria-expanded") !== "false";
+            if (this.getAttribute("data-foldsec") === "money") {
+              /* お金・資産は「最初は閉じている」側の状態管理（開いたときだけ記録する） */
+              this.setAttribute("aria-expanded", fold ? "false" : "true");
+              var secM = this.closest ? this.closest(".fold-sec") : null;
+              var bodyM = secM ? secM.querySelector(".fold-body") : null;
+              if (bodyM) bodyM.style.display = fold ? "none" : "";
+              var keyM = c.order + ":money";
+              if (fold) delete secOpenState[keyM]; else secOpenState[keyM] = true;
+              return;
+            }
             if (this.getAttribute("data-foldsec").indexOf("msub") === 0) {
               setMemoFold(this, fold);
               syncMemoFoldAllLabel();
@@ -7012,38 +7123,6 @@
             saveCust();
             if (getHomeOrder() === c.order) renderHome();
             toast(v.length ? "ホームのセリフを保存しました" : "セリフを消しました（自動のセリフに戻ります）");
-          });
-        }
-        /* 武器・所持品の編集（整形して保存）：キャラ本体のデータを書き換えて端末に保存する */
-        var wiEditBtns = $("detailBody").querySelectorAll("[data-wi-edit]");
-        for (var wi = 0; wi < wiEditBtns.length; wi++) {
-          wiEditBtns[wi].addEventListener("click", function () {
-            var kind = this.getAttribute("data-wi-edit");
-            var view = $("detailBody").querySelector('[data-wi-view="' + kind + '"]');
-            var form = $("detailBody").querySelector('[data-wi-form="' + kind + '"]');
-            if (view) view.style.display = "none";
-            if (form) form.style.display = "";
-            this.style.display = "none";
-            var ta = form ? form.querySelector("[data-wi-input]") : null;
-            if (ta) { try { ta.focus(); } catch (e) {} }
-          });
-        }
-        var wiCancelBtns = $("detailBody").querySelectorAll("[data-wi-cancel]");
-        for (var wc = 0; wc < wiCancelBtns.length; wc++) {
-          wiCancelBtns[wc].addEventListener("click", function () { refreshDetailKeep(c); });
-        }
-        var wiSaveBtns = $("detailBody").querySelectorAll("[data-wi-save]");
-        for (var ws = 0; ws < wiSaveBtns.length; ws++) {
-          wiSaveBtns[ws].addEventListener("click", function () {
-            var kind = this.getAttribute("data-wi-save");
-            var ta = $("detailBody").querySelector('[data-wi-input="' + kind + '"]');
-            if (!ta) return;
-            var lines = ta.value.replace(/\r\n?/g, "\n").split("\n").map(function (s) { return s.trim(); }).filter(function (s) { return s; });
-            if (kind === "weapons") c.weapons = lines;
-            else c.items = lines.join("\n");
-            saveChars();
-            refreshDetailKeep(c);
-            toast(kind === "weapons" ? "武器を保存しました" : "所持品を保存しました");
           });
         }
         var panel4 = $("detailBody").querySelector('[data-panel="4"]');
@@ -7188,7 +7267,9 @@
         car.addEventListener("pointerdown", function () { start(); });
         start();
       }
-      function artOf(c) { return (c.icons && c.icons.length > 1) ? c.icons[1] : (c.icons && c.icons[0]) || ""; }
+      /* ガチャ等で見せる絵：立ち絵（アイコン以外の先頭）を役割で選び、
+         立ち絵が無ければアイコンを使う */
+      function artOf(c) { return standSrcOf(c) || iconSrcsOf(c)[0] || (c.icons && c.icons[0]) || ""; }
       function playGacha() {
         if (!CHARACTERS.length) return;
         clearGachaTimers();
@@ -7283,13 +7364,14 @@
         /* ホームで切り替える画像は、詳細で「ホームの立ち絵」に選んだ画像だけ
            （並びは画像の並び順）。何も選んでいなければ初期状態として
            「立ち絵だけ」（立ち絵＋あとから追加した画像）が対象になり、
-           1枚目のアイコンはカルーセルに出てこない。
+           アイコンとして登録されている画像はカルーセルに出てこない
+           （何枚目にあるかではなく役割で判定する）。
            最初に表示する絵は homeCarouselSrcs の決め方どおり：
            今まで指定していた最初の絵（homeArtSrc）→ 前回カルーセルで
            選んだ画像（homeImgIdx）→ 選んだ中の先頭／従来どおり立ち絵 */
         var fullArt = [];
-        (c.icons || []).forEach(function (u, i) {
-          if (u) fullArt.push({ src: u, icon: i === 0 });
+        (c.icons || []).forEach(function (u) {
+          if (u) fullArt.push({ src: u, icon: isIconSrc(c, u) });
         });
         extraImages(c.order).forEach(function (u) { if (u) fullArt.push({ src: u, icon: false }); });
         var hcHome = homeCarouselSrcs(c);
@@ -7301,7 +7383,8 @@
         }
         var mainImg = artList.length ? artList[artIdx].src : "";
         var mainIsIcon = artList.length ? artList[artIdx].icon : false;
-        var miniImg = (c.icons && c.icons[0]) || "";
+        /* プレイヤー表示の小さい顔はアイコン役割の画像（無ければ先頭の画像） */
+        var miniImg = iconSrcsOf(c)[0] || (c.icons && c.icons[0]) || "";
         /* 画像が2枚以上あるときだけ、カルーセルの半透明の三角を出す（自動では回らない） */
         var artNavHTML = "";
         if (artList.length > 1) {
@@ -7315,7 +7398,7 @@
         var scenCount = 0, artCount = 0, lowSan = 0;
         CHARACTERS.forEach(function (x) {
           if (scenarioOf(x).trim()) scenCount++;
-          if (x.icons && x.icons.length > 1) artCount++;
+          if (standSrcOf(x)) artCount++;
           var s = sanOf(x); if (s != null && s <= 30) lowSan++;
         });
         var missions = [
@@ -7475,20 +7558,70 @@
             var b = $("homeBubble");
             if (!b || !vLines.length) return;
             if (document.body.classList.contains("land-ui")) { b.style.minHeight = ""; return; }
-            var cur = b.textContent;
             b.classList.remove("pop");
-            /* 実測中は土台の min-height（CSS）をインラインの 0 で
-               打ち消し、セリフ本来の高さを測る。土台が効いたまま
-               測ると全セリフが土台の高さ以上に膨らみ、短いセリフで
-               吹き出しの下に空白行が入ったように見えるため */
-            b.style.minHeight = "0px";
+            /* 実測は、表示中の吹き出しの textContent を差し替えて測る方式をやめ、
+               画面外の複製（プローブ）で測る。表示中の要素で測ると、測る瞬間の
+               幅（セリフごとに変わる shrink-to-fit）・フォント読み込み・
+               スクロールバーの有無に折り返しが引っ張られ、実際の表示より
+               1行分高く出て「空白行が入った」ように見えることがあったため。
+               プローブの幅は吹き出しが取りうる最大幅（CSSの
+               max-width: min(80%, 430px)）に固定する。その幅での行数は、
+               実際に各セリフが表示されるときの行数と一致する
+               （最大幅より短いセリフはどちらでも1行、長いセリフは
+               どちらも最大幅で折り返す）ので、高さが実測どおりになる */
             var maxH = 0;
-            for (var vi = 0; vi < vLines.length; vi++) {
-              b.textContent = vLines[vi];
-              var bh = b.offsetHeight;
-              if (bh > maxH) maxH = bh;
+            try {
+              var cs = window.getComputedStyle ? window.getComputedStyle(b) : null;
+              var parent = b.parentNode;
+              var parentW = parent ? parent.clientWidth : 0;
+              if (cs && parentW > 0) {
+                var pcs = window.getComputedStyle(parent);
+                var parentContentW = parentW - (parseFloat(pcs.paddingLeft) || 0) - (parseFloat(pcs.paddingRight) || 0);
+                var maxW = Math.min(parentContentW * 0.8, 430);
+                if (maxW > 60) {
+                  var probe = document.createElement("div");
+                  probe.style.position = "absolute";
+                  probe.style.left = "-9999px";
+                  probe.style.top = "0";
+                  probe.style.visibility = "hidden";
+                  probe.style.pointerEvents = "none";
+                  probe.style.boxSizing = "border-box";
+                  probe.style.width = maxW + "px";
+                  probe.style.fontFamily = cs.fontFamily;
+                  probe.style.fontSize = cs.fontSize;
+                  probe.style.fontWeight = cs.fontWeight;
+                  probe.style.fontStyle = cs.fontStyle;
+                  probe.style.lineHeight = cs.lineHeight;
+                  probe.style.letterSpacing = cs.letterSpacing;
+                  probe.style.whiteSpace = cs.whiteSpace;
+                  probe.style.wordBreak = cs.wordBreak;
+                  probe.style.overflowWrap = cs.overflowWrap;
+                  probe.style.padding = cs.paddingTop + " " + cs.paddingRight + " " + cs.paddingBottom + " " + cs.paddingLeft;
+                  probe.style.borderStyle = "solid";
+                  probe.style.borderColor = "transparent";
+                  probe.style.borderWidth = cs.borderTopWidth + " " + cs.borderRightWidth + " " + cs.borderBottomWidth + " " + cs.borderLeftWidth;
+                  document.body.appendChild(probe);
+                  for (var vi = 0; vi < vLines.length; vi++) {
+                    probe.textContent = vLines[vi];
+                    var bh = probe.offsetHeight;
+                    if (bh > maxH) maxH = bh;
+                  }
+                  if (probe.parentNode) probe.parentNode.removeChild(probe);
+                }
+              }
+            } catch (e) { maxH = 0; }
+            if (!maxH) {
+              /* プローブで測れなかったときの予備：表示中の要素で測る
+                 （土台の min-height はインラインの 0 で打ち消してから測る） */
+              var cur = b.textContent;
+              b.style.minHeight = "0px";
+              for (var vj = 0; vj < vLines.length; vj++) {
+                b.textContent = vLines[vj];
+                var bh2 = b.offsetHeight;
+                if (bh2 > maxH) maxH = bh2;
+              }
+              b.textContent = cur;
             }
-            b.textContent = cur;
             if (maxH) b.style.minHeight = maxH + "px";
             else b.style.minHeight = "";
             try { fitHomeArtClip(); } catch (e) {}
@@ -10074,42 +10207,97 @@ var re = new RegExp("(?:^|[\\s　,、/])" + key + "[\\s　]*[：:]?\\s*(\\d+)", 
 var m = re.exec(text);
 return m? parseInt(m[1], 10): null;
 }
-var RG_HEADS = ["プロフィール", "基本情報", "能力値", "ステータス", "技能", "戦闘技能", "探索技能", "行動技能", "交渉技能", "知識技能", "武器", "所持品", "持ち物", "お金", "財産", "資産", "メモ", "設定", "バックストーリー", "通過したシナリオ", "通過シナリオ", "遭遇した超自然の存在", "魔導書"];
-/* ［ ］・[ ]・【 】で囲まれただけの行なら、中の見出し文字列を返す（それ以外は null）。
+var RG_HEADS = ["プロフィール", "基本情報", "能力値", "ステータス", "技能", "戦闘技能", "探索技能", "行動技能", "交渉技能", "知識技能", "武器", "所持品", "持ち物", "お金", "財産", "資産", "メモ", "設定", "バックストーリー", "通過したシナリオ", "通過シナリオ", "通過したシナリオ名", "遭遇した超自然の存在", "魔導書、呪文、アーティファクト", "魔導書", "新たに得た知識・経験"];
+/* ［ ］・[ ]・【 】・〈 〉で囲まれただけの行なら、中の見出し文字列を返す（それ以外は null）。
    いあきゃら7版は小見出しに全角の［ ］を使うので、半角 [ ] と両対応にする */
 function rgBracketTitle(line) {
 var t = String(line || "").trim();
-var m = /^[\[［【]([^\]］】]+)[\]］】]$/.exec(t);
+var m = /^[\[［【〈]([^\]］】〉]+)[\]］】〉]$/.exec(t);
 return m ? m[1].trim() : null;
+}
+/* 見出しの表記ゆれを吸収する正規化：空白（半角・全角）を除き、
+   カンマ（半角 , ・全角 ，）と中点「・」を「、」にそろえる */
+function rgNormTitle(s) {
+return String(s || "").replace(/[\s　]/g, "").replace(/[，,・]/g, "、");
+}
+/* 行頭の括弧見出しを分解する：[ ]・［ ］・【 】・〈 〉の半角／全角すべてに対応し、
+   閉じ括弧の後ろに本文が続く行（例：［魔導書、呪文、アーティファクト］ネクロノミコン）
+   でも { title: 見出しの中身, rest: 後ろの本文 } を返す。行頭が括弧でなければ null。
+   登録txtの区間判定はこの括弧見出し（〈通過したシナリオ名〉〈魔導書、呪文、
+   アーティファクト〉〈遭遇した超自然の存在〉など）で行い、見出し自体は中身に入れない */
+function rgBracketHead(line) {
+var t = String(line || "").trim();
+var m = /^[\[［【〈]([^\]］】〉]+)[\]］】〉]\s*[：:]?\s*(.*)$/.exec(t);
+if (!m) return null;
+return { title: m[1].trim(), rest: (m[2] || "").trim() };
+}
+/* 見出し文字列が list のどれと一致するか（表記ゆれを吸収して完全一致のみ）を返す */
+function rgMatchHead(title, list) {
+var nt = rgNormTitle(title);
+for (var i = 0; i < list.length; i++) {
+if (rgNormTitle(list[i]) === nt) return list[i];
+}
+return null;
 }
 function rgIsHead(line) {
 var raw = String(line || "").trim();
 if (!raw) return false;
 if (raw.indexOf("■") === 0) return true;
-var bt = rgBracketTitle(raw);
-var t = bt !== null ? bt : raw.replace(/^[【■●◆]+/, "").replace(/[】]+$/, "");
-for (var i = 0; i < RG_HEADS.length; i++) {
-if (t === RG_HEADS[i] || (t.indexOf(RG_HEADS[i]) === 0 && t.length <= RG_HEADS[i].length + 4)) return true;
+/* 括弧見出しは、閉じ括弧の後ろに本文が続いていても見出しとして扱う。
+   ここで境目を見失うと、次の項目（例：遭遇した超自然の存在）の中身が
+   前の項目（例：魔導書、呪文、アーティファクト）に入り込んでしまう */
+var bh = rgBracketHead(raw);
+if (bh) {
+var bt = rgNormTitle(bh.title);
+for (var j = 0; j < RG_HEADS.length; j++) {
+var nh = rgNormTitle(RG_HEADS[j]);
+if (bt === nh || (bt.indexOf(nh) === 0 && bt.length <= nh.length + 4)) return true;
 }
 return false;
 }
-/* 見出しの後ろの本文ブロックを取り出す（次の見出しまで） */
+var t = raw.replace(/^[【〈■●◆]+/, "").replace(/[】〉]+$/, "");
+var nt = rgNormTitle(t);
+for (var i = 0; i < RG_HEADS.length; i++) {
+var nh2 = rgNormTitle(RG_HEADS[i]);
+if (nt === nh2 || (nt.indexOf(nh2) === 0 && nt.length <= nh2.length + 4)) return true;
+}
+return false;
+}
+/* 見出しの後ろの本文ブロックを取り出す（次の見出しまで）。
+   見出し行は「括弧だけの行」「括弧の後ろに本文が続く行」「見出し：本文」
+   のどの形でも開始として認識し、同行の本文も取りこぼさない。
+   終わりは rgIsHead（括弧＋同行本文の形にも対応）で判定する */
 function rgSection(text, heads) {
 var lines = String(text || "").split(/\r?\n/);
 var out = [], on = false;
+var nheads = heads.map(function (h) { return rgNormTitle(h); });
 for (var i = 0; i < lines.length; i++) {
 var line = lines[i];
 var t = line.trim();
 if (!on) {
-for (var h = 0; h < heads.length; h++) {
-if (t.indexOf(heads[h])!== -1 && t.length <= heads[h].length + 12) {
+/* 括弧見出し（半角・全角／同行に本文が続く形を含む）での開始 */
+var bh = rgBracketHead(t);
+if (bh) {
+var nt = rgNormTitle(bh.title);
+var hitB = false;
+for (var hb = 0; hb < nheads.length; hb++) {
+if (nt === nheads[hb] || (nt.indexOf(nheads[hb]) !== -1 && nt.length <= nheads[hb].length + 12)) { hitB = true; break; }
+}
+if (hitB) {
 on = true;
-                var ci = t.indexOf("：");
-                if (ci === -1) ci = t.indexOf(":");
-                if (ci !== -1) {
-                  var rest = t.slice(ci + 1).trim();
-                  if (rest) out.push(rest);
-                }
+if (bh.rest) out.push(bh.rest);
+continue;
+}
+}
+for (var h = 0; h < heads.length; h++) {
+if ((t.indexOf(heads[h]) !== -1 || rgNormTitle(t).indexOf(nheads[h]) !== -1) && t.length <= heads[h].length + 12) {
+on = true;
+var ci = t.indexOf("：");
+if (ci === -1) ci = t.indexOf(":");
+if (ci !== -1) {
+var rest = t.slice(ci + 1).trim();
+if (rest) out.push(rest);
+}
 break;
 }
 }
@@ -10143,7 +10331,7 @@ var RG_BS_HEADS = ["容姿の描写", "イデオロギー/信念", "重要な人
 function rgParseBackstory(text) {
 var lines = String(text || "").split(/\r?\n/);
 var out = {};
-var heads = RG_BS_HEADS.concat(["通過したシナリオ", "通過シナリオ"]);
+var heads = RG_BS_HEADS.concat(["通過したシナリオ", "通過シナリオ", "通過したシナリオ名"]);
 var on = false, cur = "", buf = [];
 function flush() {
 var v = buf.join("\n").trim();
@@ -10153,20 +10341,87 @@ buf = [];
 for (var i = 0; i < lines.length; i++) {
 var t = lines[i].trim();
 if (!on) {
-if (t.indexOf("バックストーリー") !== -1 && t.length <= 16 && (t.indexOf("【") === 0 || t.indexOf("［") === 0 || t.indexOf("[") === 0 || t.indexOf("■") === 0 || t.indexOf("バックストーリー") === 0)) on = true;
+if (t.indexOf("バックストーリー") !== -1 && t.length <= 16 && (t.indexOf("【") === 0 || t.indexOf("［") === 0 || t.indexOf("[") === 0 || t.indexOf("〈") === 0 || t.indexOf("■") === 0 || t.indexOf("バックストーリー") === 0)) on = true;
 continue;
 }
-/* 小見出し（［ ］／[ ]／【 】くくりで、中身が既知の小見出しのもの）で区切る */
-var m = /^[\[［【]([^\]］】]+)[\]］】]\s*(.*)$/.exec(t);
-if (m && heads.indexOf(m[1].trim()) !== -1) {
+/* 小見出し（［ ］／[ ]／【 】くくりで、中身が既知の小見出しのもの）で区切る。
+   半角・全角の括弧、カンマや空白の表記ゆれ、同行に本文が続く形にも対応する。
+   ここで小見出しを見落とすと、その中身が直前の項目（例：魔導書〜）に
+   入り込んでしまうため、括弧なしの「見出し：本文」「見出しだけの行」でも区切る */
+var bh = rgBracketHead(t);
+var canon = bh ? rgMatchHead(bh.title, heads) : null;
+if (canon) {
 flush();
-cur = m[1].trim() === "通過シナリオ" ? "通過したシナリオ" : m[1].trim();
-if (m[2]) buf.push(m[2]);
+cur = (canon === "通過シナリオ" || canon === "通過したシナリオ名") ? "通過したシナリオ" : canon;
+if (bh.rest) buf.push(bh.rest);
+continue;
+}
+var ci2 = t.indexOf("：");
+if (ci2 === -1) ci2 = t.indexOf(":");
+var candT = ci2 === -1 ? t : t.slice(0, ci2);
+var canonP = rgMatchHead(candT, heads);
+if (canonP) {
+flush();
+cur = (canonP === "通過シナリオ" || canonP === "通過したシナリオ名") ? "通過したシナリオ" : canonP;
+var restP = ci2 === -1 ? "" : t.slice(ci2 + 1).trim();
+if (restP) buf.push(restP);
 continue;
 }
 /* 次の大見出し（【 】の主要セクション・■行）が来たら終わり。［ ］の行では止めない */
 if (t.indexOf("■") === 0) break;
 if (t.indexOf("【") === 0 && rgIsHead(t)) break;
+buf.push(lines[i]);
+}
+if (on) flush();
+return out;
+}
+/* 【新たに得た知識・経験】専用の取り出し：配下の〈 〉小見出し
+   （〈通過したシナリオ名〉〈魔導書、呪文、アーティファクト〉〈遭遇した超自然の存在〉）で
+   区切って3つに分ける。見出し自体は中身に入れない。次の大見出しが来たら終わり。
+   ここで分け損なうと、全部が最後の項目（遭遇した超自然の存在）に吸い込まれてしまう */
+function rgParseKnowledge(text) {
+var lines = String(text || "").split(/\r?\n/);
+var out = {};
+var heads = ["通過したシナリオ名", "通過したシナリオ", "通過シナリオ", "魔導書、呪文、アーティファクト", "魔導書", "遭遇した超自然の存在"];
+function canonKey(canon) {
+if (canon === "通過したシナリオ名" || canon === "通過したシナリオ" || canon === "通過シナリオ") return "通過したシナリオ名";
+if (canon === "魔導書") return "魔導書、呪文、アーティファクト";
+return canon;
+}
+var on = false, cur = "", buf = [];
+function flush() {
+var v = buf.join("\n").trim();
+if (cur && v) out[cur] = out[cur] ? out[cur] + "\n" + v : v;
+buf = [];
+}
+for (var i = 0; i < lines.length; i++) {
+var t = lines[i].trim();
+if (!on) {
+if (t.indexOf("新たに得た知識・経験") !== -1 && t.length <= 14) on = true;
+continue;
+}
+var bh = rgBracketHead(t);
+var canon = bh ? rgMatchHead(bh.title, heads) : null;
+if (canon) {
+flush();
+cur = canonKey(canon);
+if (bh.rest) buf.push(bh.rest);
+continue;
+}
+var ci = t.indexOf("：");
+if (ci === -1) ci = t.indexOf(":");
+var candT = ci === -1 ? t : t.slice(0, ci);
+var canonP = rgMatchHead(candT, heads);
+if (canonP) {
+flush();
+cur = canonKey(canonP);
+var restP = ci === -1 ? "" : t.slice(ci + 1).trim();
+if (restP) buf.push(restP);
+continue;
+}
+if (t.indexOf("■") === 0) break;
+if (t.indexOf("【") === 0) break;
+if (t && rgIsHead(t)) break;
 buf.push(lines[i]);
 }
 if (on) flush();
@@ -10223,6 +10478,18 @@ if (on) block.push(lines[i]);
 if (block.length) parseBlock(block);
 }
 return skills;
+}
+/* 所持品の表の見出し行かどうか：列名だけの行（名称／単価／個数／価格）と、
+   その続きの「効果、備考など」だけの行は、所持品の中身ではないので取り除く */
+function rgIsItemHeadLine(t) {
+var s = String(t || "").replace(/[\s　\t]/g, "");
+if (!s) return false;
+if (/単価/.test(s) && /名称|個数|価格|効果/.test(s)) return true;
+if (/^(効果、備考など|効果・備考など|効果、備考|備考など)$/.test(s)) return true;
+return false;
+}
+function rgCleanItemsText(v) {
+return String(v || "").split(/\r?\n/).filter(function (l) { return !rgIsItemHeadLine(l); }).join("\n");
 }
 function parseIachara(text, sysId) {
 text = String(text || "");
@@ -10294,7 +10561,12 @@ if (ab["アイデア"] == null) { var idea = rgFldNum(text, ["アイデア"]); i
 if (ab["幸運"] == null) { var luck = rgFldNum(text, ["幸運"]); if (luck == null) { var lm = /幸運[\s　]*[：:]?\s*(\d+)/.exec(text); if (lm) luck = parseInt(lm[1], 10); } if (luck != null) ab["幸運"] = luck; }
 if (ab["知識"] == null) { var know = rgFldNum(text, ["知識"]); if (know == null) { var km = /知識[\s　]*[：:]?\s*(\d+)/.exec(text); if (km) know = parseInt(km[1], 10); } if (know != null) ab["知識"] = know; }
 if (!db) db = rgFld(text, ["ダメージボーナス", "ダメージ・ボーナス", "DB"]);
-/* 画像URL：アイコン欄の1件目＝アイコン、2件目＝立ち絵 */
+/* 画像URL：「アイコン」と書かれた行のURL＝アイコン（役割）。
+   アイコンは複数あることも、並びの1枚目でないこともあるため、
+   位置ではなく役割（iconSrcs）として別に覚えておく。
+   icons 本体は従来どおりアイコンを先頭に並べ、足りなければ
+   他の行のURLで補う。アイコンだけで2件以上埋まってしまったときは、
+   立ち絵らしき別URLがあれば1件だけ後ろに足して落とさない */
 var iconUrls = [], allUrls = [];
 text.split(/\r?\n/).forEach(function (line) {
 var us = line.match(/https?:\/\/[^\s"'）)\]]+/g) || [];
@@ -10305,6 +10577,12 @@ var icons = iconUrls.slice(0, 4);
 if (icons.length < 2) {
 allUrls.forEach(function (u) { if (icons.length < 2 && icons.indexOf(u) === -1) icons.push(u); });
 }
+if (icons.length >= 2 && icons.every(function (u) { return iconUrls.indexOf(u) >= 0; })) {
+var standCand = allUrls.filter(function (u) { return icons.indexOf(u) === -1; })[0];
+if (standCand) icons.push(standCand);
+}
+var iconSrcs = [];
+icons.forEach(function (u) { if (iconUrls.indexOf(u) >= 0 && iconSrcs.indexOf(u) === -1) iconSrcs.push(u); });
 var weapons = [];
 var wStop = false;
 rgSection(text, ["武器"]).split("\n").forEach(function (l) {
@@ -10324,16 +10602,39 @@ iLines.push(t);
 });
 items = iLines.join("\n");
 }
+items = rgCleanItemsText(items);
 var money = rgFld(text, ["お金・資産", "財産", "資産"]) || rgSection(text, ["お金・資産", "お金", "財産", "資産"]);
 var backstory = rgParseBackstory(text);
 /* 通過したシナリオは、バックストーリー内の［通過したシナリオ］小見出しからも拾う。
    拾えたらバックストーリー側からは消して、シナリオ欄だけに出す（混ざらないように） */
-var scen = rgFld(text, ["通過したシナリオ名", "通過したシナリオ", "通過シナリオ"]) || backstory["通過したシナリオ"] || rgSection(text, ["通過したシナリオ", "通過シナリオ"]);
+var know = rgParseKnowledge(text);
+var scenRaw = rgFld(text, ["通過したシナリオ名", "通過したシナリオ", "通過シナリオ"]) || know["通過したシナリオ名"] || backstory["通過したシナリオ"] || rgSection(text, ["通過したシナリオ名", "通過したシナリオ", "通過シナリオ"]);
 delete backstory["通過したシナリオ"];
-var enc = backstory["遭遇した超自然の存在"] || rgFld(text, ["遭遇した超自然の存在"]) || rgSection(text, ["遭遇した超自然の存在"]);
-var books = backstory["魔導書、呪文、アーティファクト"] || rgFld(text, ["魔導書、呪文、アーティファクト"]) || rgSection(text, ["魔導書、呪文、アーティファクト", "魔導書"]);
-/* ［ネクロノミコン］のような収蔵品の題名行は残し、紛れ込んだ見出し行だけを取り除く */
+/* 〈通過したシナリオ名〉の区間では、［ ］（半角 [ ] も）の中身がシナリオの
+   タイトル：括弧ごとに1シナリオとして拾い、"[タイトル]" の形にそろえる。
+   見出し自体はタイトルに入れない。括弧の後ろに書かれた文字はその
+   シナリオの本文として後ろに残す。括弧が1つも無い区間は、従来どおり
+   本文（1行に1シナリオの書き方など）をそのまま使う */
+var scenParts = [];
+var sre = /[\[［]([^\]］\n]+)[\]］]/g, sm2, sLast = 0, sCur = null;
+while ((sm2 = sre.exec(scenRaw)) !== null) {
+if (sCur) { sCur.body = scenRaw.slice(sLast, sm2.index).trim(); scenParts.push(sCur); }
+sCur = { title: sm2[1].trim().replace(/^[\s　、，,・]+/, "").replace(/[\s　、，,・]+$/, "").trim(), body: "" };
+sLast = sre.lastIndex;
+}
+if (sCur) { sCur.body = scenRaw.slice(sLast).trim(); scenParts.push(sCur); }
+var scen = scenParts.length ? scenParts.filter(function (p) { return !!p.title; }).map(function (p) {
+/* 括弧同士の区切り（読点・中点・空白だけ）は本文として残さない */
+var bd = (p.body || "").replace(/^[\s　、・,，]+/, "").replace(/[\s　、・,，]+$/, "").trim();
+return "[" + p.title + "]" + (bd ? " " + bd : "");
+}).join("\n") : scenRaw;
+var enc = know["遭遇した超自然の存在"] || backstory["遭遇した超自然の存在"] || rgFld(text, ["遭遇した超自然の存在"]) || rgSection(text, ["遭遇した超自然の存在"]);
+var books = know["魔導書、呪文、アーティファクト"] || backstory["魔導書、呪文、アーティファクト"] || rgFld(text, ["魔導書、呪文、アーティファクト"]) || rgSection(text, ["魔導書、呪文、アーティファクト", "魔導書"]);
+/* ［ネクロノミコン］のような収蔵品の題名行は残し、紛れ込んだ見出し行だけを取り除く。
+   見出し行は「括弧の後ろに本文が続く形」でも取り除く（表記ゆれも吸収する） */
 books = books.split("\n").filter(function (l) {
+var bh = rgBracketHead(l);
+if (bh && (rgMatchHead(bh.title, RG_HEADS) || rgMatchHead(bh.title, RG_BS_HEADS) || rgMatchHead(bh.title, ["通過したシナリオ", "通過シナリオ"]))) return false;
 var bt = rgBracketTitle(l);
 return !(bt && (RG_HEADS.indexOf(bt) !== -1 || RG_BS_HEADS.indexOf(bt) !== -1 || bt === "通過したシナリオ" || bt === "通過シナリオ"));
 }).join("\n").trim();
@@ -10343,7 +10644,7 @@ var memo = rgMemoSection(text);
 if (!memo) memo = rgSection(text, ["設定"]);
 if (!memo && sysId !== "coc7") memo = rgSection(text, ["バックストーリー"]);
 return {
-profile: prof, icons: icons, abilities: ab,
+profile: prof, icons: icons, iconSrcs: iconSrcs, abilities: ab,
 skills: rgParseSkills(text), weapons: weapons,
 items: items, money: money,
 knowledge: {
@@ -10368,7 +10669,7 @@ var x = CHARACTERS[i];
 if (sysOf(x) === c.system && x.name === c.name) {
 c.order = x.order;
 if (typeof x.seq === "number") c.seq = x.seq;
-if (!c.icons.length && x.icons) c.icons = x.icons;
+if (!c.icons.length && x.icons) { c.icons = x.icons; if (x.iconSrcs) c.iconSrcs = x.iconSrcs; }
 CHARACTERS[i] = c;
 return true;
 }
@@ -10426,11 +10727,12 @@ $("rgDb").value = c.db || "";
 rgIconData = ""; rgStandData = "";
 $("rgIconFileName").textContent = "";
 $("rgStandFileName").textContent = "";
-$("rgIconUrl").value = (c.icons && c.icons[0]) || "";
-$("rgStandUrl").value = (c.icons && c.icons[1]) || "";
+/* アイコン欄／立ち絵欄への振り分けも位置ではなく役割で行う */
+$("rgIconUrl").value = iconSrcsOf(c)[0] || "";
+$("rgStandUrl").value = standSrcOf(c) || "";
 RG_CATS.forEach(function (pair) { $(pair[1]).value = rgSkillsToText(c.skills, pair[0]);});
 $("rgWeapons").value = (c.weapons || []).join("\n");
-$("rgItems").value = c.items || "";
+$("rgItems").value = rgCleanItemsText(c.items || "");
 $("rgMoney").value = c.money || "";
 var kn = c.knowledge || {};
 $("rgScen").value = kn["通過したシナリオ名"] || "";
@@ -10470,6 +10772,10 @@ var icon = rgIconData || $("rgIconUrl").value.trim();
 var stand = rgStandData || $("rgStandUrl").value.trim();
 if (icon) icons.push(icon);
 if (stand) icons.push(stand);
+/* アイコン欄に入れた画像は「アイコン」として役割も一緒に保存する
+   （アイコン欄が空で立ち絵だけの登録なら、アイコンは無し＝空。
+   並び順ではなくこの役割でホームのカルーセルから除外する） */
+var iconSrcs = icon ? [icon] : [];
 var skills = [];
 RG_CATS.forEach(function (pair) { skills = skills.concat(rgTextToSkills($(pair[1]).value, pair[0]));});
 var weapons = $("rgWeapons").value.split(/\r?\n/).map(function (s) { return s.trim();}).filter(function (s) { return s;});
@@ -10486,8 +10792,8 @@ for (var bk in bsrc) bs[bk] = bsrc[bk];
 if ($("rgBooks").value.trim()) bs["魔導書、呪文、アーティファクト"] = $("rgBooks").value; else delete bs["魔導書、呪文、アーティファクト"];
 if ($("rgEnc").value.trim()) bs["遭遇した超自然の存在"] = $("rgEnc").value; else delete bs["遭遇した超自然の存在"];
 return {
-profile: prof, icons: icons, abilities: ab, skills: skills, weapons: weapons, backstory: bs,
-items: $("rgItems").value, money: $("rgMoney").value,
+profile: prof, icons: icons, iconSrcs: iconSrcs, abilities: ab, skills: skills, weapons: weapons, backstory: bs,
+items: rgCleanItemsText($("rgItems").value), money: $("rgMoney").value,
 knowledge: {
 "魔導書、呪文、アーティファクト": $("rgBooks").value,
 "遭遇した超自然の存在": $("rgEnc").value,
@@ -10680,24 +10986,9 @@ return '<div class="rg-list-item" data-rgitem="' + c.order + '">'
 : '<span class="rg-list-ini">' + initial + "</span>")
 + '<div class="rg-list-main"><div class="rg-list-name"><span class="rg-badge">' + esc(RG_SYS_LABEL[sysOf(c)] || "") + "</span>" + esc(c.name) + "</div>"
 + '<div class="rg-list-sub">No.' + (idx + 1) + (jobOf(c) ? " ・ " + esc(jobOf(c)) : "") + "</div></div>"
-+ (rgEditingOrder && c.order === rgEditingOrder
-? '<button type="button" class="entry-btn sub" data-rgcancel="' + c.order + '">キャンセル</button>'
-: '<button type="button" class="entry-btn sub" data-rgedit="' + c.order + '">編集</button>')
 + '<button type="button" class="entry-btn sub danger" data-rgdel="' + c.order + '">削除</button>'
 + '<span class="rg-grip" aria-hidden="true">≡</span></div>';
 }).join("");
-var edits = box.querySelectorAll("[data-rgedit]");
-for (var i = 0; i < edits.length; i++) {
-edits[i].addEventListener("click", function () {
-var c = charByOrder(parseInt(this.getAttribute("data-rgedit"), 10));
-if (!c) return;
-rgFillForm(c);
-renderRegList();
-var head = $("rgFormHead");
-if (head && head.scrollIntoView) head.scrollIntoView({ block: "start"});
-toast("「" + c.name + "」をフォームに読み込みました");
-});
-}
 var dels = box.querySelectorAll("[data-rgdel]");
 for (var j = 0; j < dels.length; j++) {
 dels[j].addEventListener("click", function () {
@@ -10710,14 +11001,6 @@ this.textContent = "もう一度押すと削除";
 var self = this;
 setTimeout(function () { self.removeAttribute("data-armed"); self.textContent = "削除";}, 3000);
 }
-});
-}
-var cancels = box.querySelectorAll("[data-rgcancel]");
-for (var ci = 0; ci < cancels.length; ci++) {
-cancels[ci].addEventListener("click", function () {
-rgClearForm();
-renderRegList();
-toast("編集をやめました");
 });
 }
 rgInitReorderDrag(box);
@@ -10802,6 +11085,7 @@ var arr = JSON.parse(v);
 if (!Array.isArray(arr)) return v;
 arr.forEach(function (c) {
 if (c && Array.isArray(c.icons)) c.icons = c.icons.filter(function (u) { return !rgIsDataImg(u); });
+if (c && Array.isArray(c.iconSrcs)) c.iconSrcs = c.iconSrcs.filter(function (u) { return !rgIsDataImg(u); });
 });
 return JSON.stringify(arr);
 } catch (e) { return v; }
@@ -10999,6 +11283,10 @@ updated = rgUpsertParsed(c);
 }
 saveChars();
 rgAfterDataChange();
+/* 詳細画面から「編集」で入った場合は、裏で開いたままの詳細も描き直す。
+   これをしないと、フォームを閉じて詳細に戻ったときに保存前の内容が
+   表示されたままになり「更新されていない」ように見えてしまう */
+try { if (currentView === "detail" && detailOrder === c.order) { var savedC = charByOrder(c.order); if (savedC) refreshDetailKeep(savedC); } } catch (e) {}
 renderRegList();
 rgFillForm(charByOrder(c.order) || c);
 toast(updated? "更新しました：" + c.name: "登録しました：" + c.name);
@@ -11006,6 +11294,19 @@ toast(updated? "更新しました：" + c.name: "登録しました：" + c.nam
 $("rgClearBtn").addEventListener("click", function () {
 rgClearForm();
 toast("フォームを空にしました");
+});
+$("rgCancelBtn").addEventListener("click", function () {
+/* キャンセル：編集内容は保存せず破棄する。編集中のキャラは保存済みの
+   内容でフォームを元に戻し、新規入力中はフォームを空にしてから、
+   登録画面を閉じて前の画面に戻る */
+if (rgEditingOrder) {
+var orig = charByOrder(rgEditingOrder);
+if (orig) rgFillForm(orig); else rgClearForm();
+} else {
+rgClearForm();
+}
+closeReg();
+toast("編集をキャンセルしました");
 });
 $("rgResetBtn").addEventListener("click", function () {
 $("rgPaste").value = "";
