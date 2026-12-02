@@ -431,6 +431,32 @@
       }
       @keyframes floaty { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
       @media (prefers-reduced-motion: reduce) { .home-art img { animation: none; } }
+      /* ホーム立ち絵カルーセル：自動では回らず、矢印・ドット・スワイプの手動操作だけで切り替える。
+         見た目はバナーカルーセルの矢印・ドットに合わせる */
+      .art-arrow {
+        position: absolute; top: 50%; transform: translateY(-50%); z-index: 6;
+        width: 30px; height: 30px; border-radius: 50%; padding: 0; cursor: pointer;
+        border: 1px solid var(--line); background: rgba(255, 255, 255, .88);
+        color: var(--accent); display: flex; align-items: center; justify-content: center;
+        box-shadow: 0 2px 6px rgba(70, 100, 115, .20);
+        -webkit-tap-highlight-color: transparent;
+      }
+      .art-arrow svg { width: 15px; height: 15px; display: block; }
+      .art-arrow.prev { left: 8px; }
+      .art-arrow.next { right: 8px; }
+      .art-arrow:active { background: #ffffff; transform: translateY(-50%) scale(.94); }
+      body.ui-dark .art-arrow { background: rgba(51, 55, 61, .92); }
+      .art-dots {
+        position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+        display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; z-index: 6; max-width: 70%;
+      }
+      .art-dot {
+        width: 8px; height: 8px; flex: 0 0 auto; border-radius: 999px; border: none; padding: 0; cursor: pointer;
+        background: rgba(var(--accent-rgb), .30); transition: width .25s ease, background .25s ease;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .art-dot.is-active { width: 18px; background: var(--accent); }
+      @media (prefers-reduced-motion: reduce) { .art-dot { transition: none; } }
       .home-nameplate { position: relative; z-index: 4; max-width: 100%; padding: 8px 2px 4px; }
       .home-nameplate .hn-order { color: var(--accent); font-size: 11.5px; font-weight: 700; letter-spacing: .16em; }
       .home-nameplate .hn-name { font-size: 30px; font-weight: 800; line-height: 1.2; text-shadow: 0 1px 8px rgba(255, 255, 255, .75), 0 0 2px rgba(255, 255, 255, .9); }
@@ -2102,10 +2128,10 @@
       .play-btn.primary { background: var(--accent); border-color: var(--accent); color: #ffffff; }
       .play-btn.primary:active { background: var(--accent); opacity: .85; }
       .play-hint { font-size: 12px; color: var(--muted); margin: 0 2px 10px; }
-      .axis-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
-      .axis-grid label { display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 700; color: var(--muted); }
+      .axis-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; width: 100%; max-width: 100%; }
+      .axis-grid label { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 12.5px; font-weight: 700; color: var(--muted); }
       .axis-grid input {
-        flex: 1 1 auto; min-width: 0; min-height: 40px; padding: 7px 10px; font: inherit; font-size: 14px;
+        flex: 1 1 auto; width: 100%; max-width: 100%; min-width: 0; min-height: 40px; padding: 7px 10px; font: inherit; font-size: 14px;
         border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink);
       }
       .axis-grid input:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
@@ -2194,7 +2220,7 @@
       body.land-ui .home-body .menu-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 
       /* ================================================================
-         詳細タブ／レーダーチャート／カラー設定／ログ
+         詳細タブ／レーダーチャート／カラー設定／ログ／色相環
          ================================================================ */
       /* ---------- 詳細内タブ ---------- */
       .dtabs {
@@ -2706,6 +2732,100 @@
         padding: 14px; max-width: 720px; width: 100%; margin: 0 auto;
       }
       .import-body .lines-input { margin-top: 12px; }
+
+      /* ---------- 色相環（色相＝まわりの角度／明度＝上下の小さなずれ） ---------- */
+      /* 環そのものは正円。アイコンは色相の角度で正円のまわりにつき、
+         明度は上下への小さなずれとしてだけ残す（明るい色ほど少し上、
+         暗い色ほど少し下） */
+      .hue-layout {
+        display: flex; gap: 8px; align-items: stretch;
+        width: min(96vw, 580px); margin: 6px auto 0;
+      }
+      .hue-axis {
+        flex: 0 0 30px; display: flex; flex-direction: column; align-items: center; gap: 5px;
+        padding: 2px 0;
+      }
+      .hue-axis-title {
+        writing-mode: vertical-rl; font-size: 11px; font-weight: 800; letter-spacing: .3em; color: var(--ink);
+      }
+      .hue-axis-lab { font-size: 9.5px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+      .hue-axis-bar {
+        flex: 1 1 auto; width: 12px; border-radius: 6px; border: 1px solid var(--line);
+        background: linear-gradient(180deg, #ffffff 0%, #d9d9d9 45%, #6a6a6a 78%, #000000 100%);
+      }
+      /* モノトーン帯：一番左の縦の列。環には載せず、明度だけで並べる
+         （上が明るい・下が暗い。帯の地色も明度の目安） */
+      .hue-mono-col {
+        flex: 0 0 56px; display: flex; flex-direction: column; gap: 5px; padding: 2px 0;
+      }
+      .hue-mono-title {
+        font-size: 9.5px; font-weight: 800; color: var(--muted); text-align: center;
+        white-space: nowrap; line-height: 1.3;
+      }
+      .hue-mono-strip {
+        position: relative; flex: 1 1 auto; border-radius: 999px;
+        border: 1px solid var(--line);
+        background: linear-gradient(180deg, #ffffff 0%, #d9d9d9 45%, #6a6a6a 78%, #000000 100%);
+      }
+      .hue-mono-ic { width: 42px; height: 42px; border-width: 3px; }
+      @media (max-width: 480px) {
+        .hue-mono-col { flex-basis: 50px; }
+        .hue-mono-ic { width: 38px; height: 38px; }
+      }
+      .hue-stage { position: relative; flex: 1 1 auto; min-width: 0; aspect-ratio: 1 / 1; }
+      .hue-guide {
+        position: absolute; left: 3%; right: 3%; border-top: 1px dashed var(--line); z-index: 1; opacity: .85;
+      }
+      .hue-guide span {
+        position: absolute; right: 0; top: -8px; font-size: 9px; color: var(--muted);
+        background: rgba(255, 255, 255, .88); padding: 0 3px; border-radius: 3px;
+      }
+      .hue-ring {
+        position: absolute; z-index: 0; left: 50%; top: 50%; width: 88%; height: 88%;
+        transform: translate(-50%, -50%); border-radius: 50%;
+        background: conic-gradient(from 0deg, #ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000);
+        box-shadow: var(--shadow);
+      }
+      .hue-ring::after {
+        content: ""; position: absolute; inset: 18%; border-radius: 50%;
+        background: var(--bg); box-shadow: inset 0 0 0 1px var(--line);
+      }
+      .hue-center {
+        position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 3;
+        display: flex; gap: 5px; flex-wrap: wrap; justify-content: center; width: 56%;
+      }
+      .hue-center button {
+        min-height: 34px; padding: 5px 11px; border-radius: 999px; cursor: pointer; font: inherit;
+        border: 1px solid var(--line); background: var(--bg); color: var(--muted);
+        font-size: 11.5px; font-weight: 800; white-space: nowrap;
+      }
+      .hue-center button.active { background: var(--ink); border-color: var(--ink); color: #ffffff; }
+      .hue-ic {
+        position: absolute; z-index: 2; width: 46px; height: 46px; border-radius: 50%;
+        padding: 0; border: 3px solid var(--line); background: var(--surface2); cursor: pointer;
+        transform: translate(-50%, -50%); overflow: hidden;
+        box-shadow: 0 2px 8px rgba(70, 100, 115, .3);
+      }
+      .hue-ic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+      .hue-initial {
+        width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+        color: var(--accent); font-size: 19px; font-weight: 800;
+      }
+      @media (max-width: 480px) { .hue-ic { width: 42px; height: 42px; } }
+      .hue-tray { display: flex; flex-wrap: wrap; gap: 6px 4px; }
+      .hue-tray-ic {
+        display: flex; flex-direction: column; align-items: center; gap: 3px; width: 62px;
+        background: none; border: none; cursor: pointer; font: inherit; padding: 3px 1px;
+      }
+      .hue-tray-ic img {
+        width: 48px; height: 48px; border-radius: 50%; object-fit: cover; display: block;
+        border: 2px solid var(--line); background: var(--surface2);
+      }
+      .hue-tray-ic .hue-initial { width: 48px; height: 48px; border-radius: 50%; border: 2px solid var(--line); }
+      .hue-tray-name {
+        font-size: 9.5px; color: var(--muted); line-height: 1.25; max-width: 62px;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      }
 
       /* ================================================================
          詳細ビューは「戻るバー／スクロールする中身／前後バー」の3段固定。
@@ -3605,7 +3725,7 @@
       <div class="plan-wrap" id="planBody"></div>
     </div>
 
-    <!-- ======== あそぶ view（ランキング／ティア表／4象限マトリックス） ======== -->
+    <!-- ======== あそぶ view（ランキング／ティア表／4象限マトリックス／色相環） ======== -->
     <div id="rankView">
       <div class="toolbar">
         <div class="toolbar-inner">
@@ -3617,6 +3737,7 @@
             <button type="button" data-play="rank" class="active" role="tab">ランキング</button>
             <button type="button" data-play="tier" role="tab">ティア表</button>
             <button type="button" data-play="matrix" role="tab">4象限</button>
+            <button type="button" data-play="hue" role="tab">色相環</button>
           </div>
           <div id="rankControls">
             <div class="controls">
@@ -3689,6 +3810,37 @@
         </div>
         <div class="tray-label">未配置</div>
         <div class="tray" id="matrixTray"></div>
+      </div>
+      <!-- ======== 色相環 ======== -->
+      <div class="play-wrap" id="playHue" style="display:none">
+        <p class="play-hint">色を設定した探索者が、色相環のまわりに並びます。まわりの位置が色相です。明度は上下への小さなずれで表します（明るい色ほど少し上、暗い色ほど少し下）。白・黒・グレーなどのモノトーンは環には載せず、一番左の帯に明度だけで並べます（上が明るい、下が暗い）。色は各キャラの詳細「カラー設定」で付けられます。</p>
+        <div class="hue-layout">
+          <div class="hue-mono-col" id="hueMonoCol" style="display:none">
+            <div class="hue-mono-title">モノトーン</div>
+            <div class="hue-mono-strip" id="hueMono"></div>
+          </div>
+          <div class="hue-axis" aria-hidden="true">
+            <span class="hue-axis-lab">明るい</span>
+            <div class="hue-axis-bar"></div>
+            <span class="hue-axis-lab">暗い</span>
+            <span class="hue-axis-title">明度</span>
+          </div>
+          <div class="hue-stage" id="hueStage">
+            <div class="hue-guide" style="top:16%"><span>明度 高</span></div>
+            <div class="hue-guide" style="top:50%"><span>中</span></div>
+            <div class="hue-guide" style="top:84%"><span>明度 低</span></div>
+            <div class="hue-ring"></div>
+            <div class="hue-center" id="hueCenter">
+              <button type="button" data-hueslot="image">イメージカラー</button>
+              <button type="button" data-hueslot="hair">髪色</button>
+              <button type="button" data-hueslot="eye">目の色</button>
+            </div>
+            <div id="hueIcons"></div>
+          </div>
+        </div>
+        <p class="rank-note" id="hueCount" style="margin-top:12px"></p>
+        <div class="tray-label">まだ色が設定されていない探索者</div>
+        <div class="hue-tray" id="hueTray"></div>
       </div>
     </div>
 
@@ -3856,7 +4008,7 @@
           <button type="button" class="entry-btn sub" id="rgClearBtn">リセット</button>
         </div>
         <div class="set-hist-label">登録済みキャラ</div>
-        <p class="mini-note">キャラを長押しすると並べ替えモードになります。そのままドラッグすると登録順を入れ替えられます。</p>
+        <p class="mini-note">キャラを長く長押しすると並べ替えモードになります。そのままドラッグすると登録順を入れ替えられます。</p>
         <div id="rgListBar"></div>
         <div id="rgList"></div>
         <div class="set-hist-label">データの書き出し・読み込み</div>
@@ -4935,7 +5087,11 @@
         /* ランキングの項目（技能リスト）はシステムごとに違うので作り直させる */
         var sel = $("rankSel");
         if (sel) sel.removeAttribute("data-built-for");
-        renderRank();
+        /* ランキングを表示中なら描き直す。色相環はランキングの選択に
+           合わせるので、表示中ならそちらも描き直す（項目リストの作り直しは
+           ランキングに戻ったとき renderRank 内の buildRankSelect が行う） */
+        if (typeof playMode !== "undefined" && playMode === "hue") renderHue();
+        else renderRank();
       }
       function setTierSystem(id) {
         if (tierSystem === id) { renderTierSysTabs(); return; }
@@ -6238,9 +6394,33 @@
         var c = homeChar();
         var ab = c.abilities || {};
         var san = sanOf(c);
-        var mainImg = (c.icons && c.icons.length > 1) ? c.icons[1] : (c.icons && c.icons[0]) || "";
-        var mainIsIcon = !(c.icons && c.icons.length > 1);
+        /* ホームで切り替える画像は、そのキャラの全画像（最初からある画像＋あとから追加した画像）。
+           既定の表示は従来どおり立ち絵（icons の2件目）、無ければアイコン。
+           前回カルーセルで選んだ画像があれば、それをそのキャラのホーム表示として開く */
+        var artList = [], defArtIdx = 0;
+        (c.icons || []).forEach(function (u, i) {
+          if (!u) return;
+          if (i === 1) defArtIdx = artList.length;
+          artList.push({ src: u, icon: i === 0 });
+        });
+        extraImages(c.order).forEach(function (u) { if (u) artList.push({ src: u, icon: false }); });
+        var savedArtIdx = getCust(c.order).homeImgIdx;
+        var artIdx = (typeof savedArtIdx === "number" && savedArtIdx >= 0 && savedArtIdx < artList.length) ? savedArtIdx : defArtIdx;
+        var mainImg = artList.length ? artList[artIdx].src : "";
+        var mainIsIcon = artList.length ? artList[artIdx].icon : false;
         var miniImg = (c.icons && c.icons[0]) || "";
+        /* 画像が2枚以上あるときだけ、カルーセルの矢印とドットを出す（自動では回らない） */
+        var artNavHTML = "";
+        if (artList.length > 1) {
+          var dotsHTML = "";
+          for (var di = 0; di < artList.length; di++) {
+            dotsHTML += '<button type="button" class="art-dot' + (di === artIdx ? " is-active" : "") + '" data-art-dot="' + di + '" aria-label="画像 ' + (di + 1) + " / " + artList.length + '"></button>';
+          }
+          artNavHTML =
+            '<button type="button" class="art-arrow prev" id="homeArtPrev" aria-label="前の画像"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5 8 12l6.5 7"/></svg></button>'
+            + '<button type="button" class="art-arrow next" id="homeArtNext" aria-label="次の画像"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 5 16 12l-6.5 7"/></svg></button>'
+            + '<div class="art-dots">' + dotsHTML + "</div>";
+        }
         var vLines = voiceLines(c);
 
         // missions (実データから集計)
@@ -6289,6 +6469,7 @@
           + (mainImg
               ? '<img id="homeCharImg" class="' + (mainIsIcon ? "is-icon" : "is-art") + '" src="' + esc(mainImg) + '" alt="' + esc(c.name) + '">'
               : '<span class="initial mincho" style="font-size:120px;color:#7ba7bc">' + initial + "</span>")
+          + artNavHTML
           + '<span class="art-hint">タップでセリフ</span>'
           + "</div>"
           + '<div class="home-nameplate">'
@@ -6387,10 +6568,15 @@
         for (var i = 0; i < tiles.length; i++) {
           tiles[i].addEventListener("click", function () { showView(this.getAttribute("data-goto")); });
         }
-        /* ホームのキャラ絵タップ：拡大はせず、吹き出しのセリフを切り替える */
+        /* ホームのキャラ絵タップ：拡大はせず、吹き出しのセリフを切り替える。
+           画像が複数あるキャラは、矢印・ドット・左右スワイプでも切り替えられる
+           （自動では回らない手動カルーセル）。選んだ画像はそのキャラの
+           ホーム表示として保存し、次に開いたときも同じ画像から始める。
+           スワイプとタップは動いた距離で区別し、セリフ送りとはぶつからない */
         var hart = $("homeView").querySelector(".home-art");
         if (hart) {
           var vIdx = 0;
+          var suppressTap = false;
           var sayNext = function () {
             vIdx = (vIdx + 1) % vLines.length;
             var b = $("homeBubble");
@@ -6400,9 +6586,57 @@
             void b.offsetWidth;
             b.classList.add("pop");
           };
-          hart.addEventListener("click", sayNext);
+          hart.addEventListener("click", function () {
+            if (suppressTap) { suppressTap = false; return; }
+            sayNext();
+          });
+          var setArt = null;
+          if (artList.length > 1) {
+            var hImg = $("homeCharImg");
+            var dotEls = hart.querySelectorAll("[data-art-dot]");
+            setArt = function (n) {
+              artIdx = ((n % artList.length) + artList.length) % artList.length;
+              if (hImg) {
+                hImg.src = artList[artIdx].src;
+                hImg.className = artList[artIdx].icon ? "is-icon" : "is-art";
+              }
+              for (var d = 0; d < dotEls.length; d++) dotEls[d].classList.toggle("is-active", d === artIdx);
+              var cu = getCust(c.order);
+              cu.homeImgIdx = artIdx;
+              saveCust();
+            };
+            var pB = $("homeArtPrev"), nB = $("homeArtNext");
+            if (pB) pB.addEventListener("click", function (e) { e.stopPropagation(); setArt(artIdx - 1); });
+            if (nB) nB.addEventListener("click", function (e) { e.stopPropagation(); setArt(artIdx + 1); });
+            for (var db = 0; db < dotEls.length; db++) {
+              dotEls[db].addEventListener("click", function (e) {
+                e.stopPropagation();
+                setArt(parseInt(this.getAttribute("data-art-dot"), 10));
+              });
+            }
+            /* 左右スワイプ：横の移動が大きく、縦より横が勝ったときだけ切り替える */
+            var swX = null, swY = null;
+            hart.addEventListener("touchstart", function (e) {
+              if (e.touches.length === 1) { swX = e.touches[0].clientX; swY = e.touches[0].clientY; }
+            }, { passive: true });
+            hart.addEventListener("touchend", function (e) {
+              if (swX == null) return;
+              var dx = e.changedTouches[0].clientX - swX;
+              var dy = e.changedTouches[0].clientY - swY;
+              swX = null;
+              if (Math.abs(dx) >= 42 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+                suppressTap = true;
+                setArt(artIdx + (dx < 0 ? 1 : -1));
+                setTimeout(function () { suppressTap = false; }, 400);
+              }
+            }, { passive: true });
+            /* 切り替えが引っかからないよう、ほかの画像を先読みしておく */
+            artList.forEach(function (a) { var pre = new Image(); pre.src = a.src; });
+          }
           hart.addEventListener("keydown", function (e) {
-            if (e.key === "Enter" || e.key === " ") { e.preventDefault(); sayNext(); }
+            if (setArt && e.key === "ArrowLeft") { e.preventDefault(); setArt(artIdx - 1); }
+            else if (setArt && e.key === "ArrowRight") { e.preventDefault(); setArt(artIdx + 1); }
+            else if ((e.key === "Enter" || e.key === " ") && e.target === hart) { e.preventDefault(); sayNext(); }
           });
         }
       }
@@ -7102,6 +7336,142 @@
         renderRank();
       }
 
+      /* ================================================================
+         色相環（あそぶタブの追加モード）
+         ================================================================ */
+      var hueSlot = "image";
+      function renderHue() {
+        var iconsBox = $("hueIcons");
+        if (!iconsBox) return;
+        /* 色相環はランキング用タブの選択に合わせて表示する */
+        renderRankSysTabs();
+        var placed = [], mono = [], unset = [];
+        rankChars().forEach(function (c) {
+          var col = getColor(c.order, hueSlot);
+          if (col) {
+            var hsv = hexToHsv(col);
+            var item = { c: c, col: col, hue: hsv.h, sat: hsv.s, bri: hsv.v };
+            /* モノトーン（彩度がほぼない白・黒・グレー系）は色相が定まらないので
+               環には載せず、一番左の帯へ回す。帯では明度だけを見る */
+            if (hsv.s < 0.12) mono.push(item);
+            else placed.push(item);
+          } else unset.push(c);
+        });
+        placed.sort(function (a, b) { return (a.hue - b.hue) || (a.c.order - b.c.order); });
+        /* 配置：色相＝正円のまわりの角度（横・縦とも同じ半径で正円に並ぶ）。
+           明度は上下への小さなずれとしてだけ残す（明るい色ほど少し上、
+           暗い色ほど少し下）。環そのものは正円のまま */
+        placed.forEach(function (p) {
+          var rad = p.hue * Math.PI / 180;
+          p.x = 50 + 42 * Math.sin(rad);
+          p.y = 50 - 42 * Math.cos(rad) - (p.bri - 0.5) * 14;
+        });
+        /* 近すぎるアイコン同士は少しだけ押し広げて重なりをほどく
+           （元の色相・明度の位置からは大きく動かさない） */
+        for (var it = 0; it < 60; it++) {
+          var moved = false;
+          for (var i = 0; i < placed.length; i++) {
+            for (var j = i + 1; j < placed.length; j++) {
+              var a = placed[i], b = placed[j];
+              var dx = b.x - a.x, dy = b.y - a.y;
+              var dist = Math.sqrt(dx * dx + dy * dy);
+              if (dist < 10.5) {
+                if (dist < 0.01) { dx = (j % 2 ? 1 : -1); dy = 0.6; dist = Math.sqrt(dx * dx + dy * dy); }
+                var push = (10.5 - dist) / 2 + 0.1;
+                var ux = dx / dist, uy = dy / dist;
+                a.x -= ux * push; a.y -= uy * push;
+                b.x += ux * push; b.y += uy * push;
+                moved = true;
+              }
+            }
+          }
+          placed.forEach(function (p) {
+            p.x = Math.max(6.5, Math.min(93.5, p.x));
+            p.y = Math.max(6.5, Math.min(93.5, p.y));
+          });
+          if (!moved) break;
+        }
+        /* モノトーン帯の配置：横は帯の真ん中で固定し、縦だけを明度で決める
+           （明度100%＝一番上、0%＝一番下）。明度が近い同士は縦に少しずらして重なりをほどく。
+           人数が多くて明度どおりに置くと収まらないときは、明度の順番（明るい順＝上から）を
+           保ったまま等間隔に並べ替える */
+        mono.sort(function (a, b) { return (b.bri - a.bri) || (a.c.order - b.c.order); });
+        if (mono.length > 8) {
+          mono.forEach(function (p, idx) {
+            p.x = 50;
+            p.y = mono.length === 1 ? 50 : 7 + idx * (86 / (mono.length - 1));
+          });
+        } else {
+          mono.forEach(function (p) {
+            p.x = 50;
+            p.y = 7 + (1 - p.bri) * 86;
+          });
+          for (var mit = 0; mit < 80; mit++) {
+            var mmoved = false;
+            for (var mi = 1; mi < mono.length; mi++) {
+              if (mono[mi].y - mono[mi - 1].y < 11) { mono[mi].y = mono[mi - 1].y + 11; mmoved = true; }
+            }
+            if (mono.length && mono[mono.length - 1].y > 93) {
+              var over = mono[mono.length - 1].y - 93;
+              mono.forEach(function (p) { p.y -= over; });
+              if (mono[0].y < 7) {
+                var under = 7 - mono[0].y;
+                mono.forEach(function (p) { p.y += under; });
+              }
+              mmoved = true;
+            }
+            if (mono.length && mono[0].y < 7) {
+              var under2 = 7 - mono[0].y;
+              mono.forEach(function (p) { p.y += under2; });
+              mmoved = true;
+            }
+            if (!mmoved) break;
+          }
+          mono.forEach(function (p) { p.y = Math.max(7, Math.min(93, p.y)); });
+        }
+        var html = "";
+        placed.forEach(function (p) {
+          var briPct = Math.round(p.bri * 100);
+          html += '<button type="button" class="hue-ic" data-order="' + p.c.order + '" title="' + esc(p.c.name) + " " + esc(p.col) + " 明度" + briPct + '%" style="left:' + p.x.toFixed(1) + "%;top:" + p.y.toFixed(1) + "%;border-color:" + esc(p.col) + '">'
+            + (p.c.icons && p.c.icons[0]
+                ? '<img src="' + esc(p.c.icons[0]) + '" alt="' + esc(p.c.name) + '" loading="lazy">'
+                : '<span class="hue-initial">' + esc(p.c.name.replace(/[\s　]/g, "").charAt(0) || "?") + "</span>")
+            + "</button>";
+        });
+        iconsBox.innerHTML = html;
+        var monoBox = $("hueMono");
+        var monoCol = $("hueMonoCol");
+        if (monoBox && monoCol) {
+          var mhtml = "";
+          mono.forEach(function (p) {
+            var briPct = Math.round(p.bri * 100);
+            mhtml += '<button type="button" class="hue-ic hue-mono-ic" data-order="' + p.c.order + '" title="' + esc(p.c.name) + " " + esc(p.col) + " モノトーン 明度" + briPct + '%" style="left:' + p.x.toFixed(1) + "%;top:" + p.y.toFixed(1) + "%;border-color:" + esc(p.col) + '">'
+              + (p.c.icons && p.c.icons[0]
+                  ? '<img src="' + esc(p.c.icons[0]) + '" alt="' + esc(p.c.name) + '" loading="lazy">'
+                  : '<span class="hue-initial">' + esc(p.c.name.replace(/[\s　]/g, "").charAt(0) || "?") + "</span>")
+              + "</button>";
+          });
+          monoBox.innerHTML = mhtml;
+          monoCol.style.display = mono.length ? "flex" : "none";
+        }
+        $("hueTray").innerHTML = unset.length
+          ? unset.map(function (c) {
+              return '<button type="button" class="hue-tray-ic" data-order="' + c.order + '" title="' + esc(c.name) + '">'
+                + (c.icons && c.icons[0]
+                    ? '<img src="' + esc(c.icons[0]) + '" alt="" loading="lazy">'
+                    : '<span class="hue-initial">' + esc(c.name.replace(/[\s　]/g, "").charAt(0) || "?") + "</span>")
+                + '<span class="hue-tray-name">' + esc(c.name) + "</span></button>";
+            }).join("")
+          : '<span class="mini-note">全員設定ずみです</span>';
+        $("hueCount").textContent = "設定ずみ " + (placed.length + mono.length) + " 人（色相環 " + placed.length + " 人／モノトーン " + mono.length + " 人）／ 未設定 " + unset.length + " 人（アイコンをタップすると詳細が開きます）";
+        var btns = $("hueCenter").querySelectorAll("button");
+        for (var b = 0; b < btns.length; b++) btns[b].classList.toggle("active", btns[b].getAttribute("data-hueslot") === hueSlot);
+        var all = $("playHue").querySelectorAll("[data-order]");
+        for (var i = 0; i < all.length; i++) {
+          all[i].addEventListener("click", function () { openDetail(parseInt(this.getAttribute("data-order"), 10)); });
+        }
+      }
+
       /* ---------- あそぶコーナー：モード切替 ---------- */
       var playMode = "rank";
       function setPlayMode(mode) {
@@ -7109,6 +7479,7 @@
         $("playRank").style.display = mode === "rank" ? "block" : "none";
         $("playTier").style.display = mode === "tier" ? "block" : "none";
         $("playMatrix").style.display = mode === "matrix" ? "block" : "none";
+        $("playHue").style.display = mode === "hue" ? "block" : "none";
         $("rankControls").style.display = mode === "rank" ? "block" : "none";
         var btns = $("playTabs").querySelectorAll("button");
         for (var i = 0; i < btns.length; i++) {
@@ -7116,6 +7487,7 @@
         }
         if (mode === "rank") renderRank();
         else if (mode === "tier") { $("rankSub").textContent = tierSysMeta().label + " ・ アイコンを並べてティア表づくり"; renderTier(); }
+        else if (mode === "hue") { $("rankSub").textContent = rankSysMeta().label + " ・ 色相は環のまわり、明度で少し上下にずれる円環"; renderHue(); }
         else { $("rankSub").textContent = matrixSysMeta().label + " ・ アイコンを自由に配置する4象限"; renderMatrix(); }
         try { $("rankView").scrollTop = 0; } catch (e) {}
       }
@@ -8499,6 +8871,13 @@
       for (var pt = 0; pt < playTabBtns.length; pt++) {
         playTabBtns[pt].addEventListener("click", function () { setPlayMode(this.getAttribute("data-play")); });
       }
+      var hueBtns = $("hueCenter") ? $("hueCenter").querySelectorAll("button") : [];
+      for (var hb = 0; hb < hueBtns.length; hb++) {
+        hueBtns[hb].addEventListener("click", function () {
+          hueSlot = this.getAttribute("data-hueslot");
+          renderHue();
+        });
+      }
       $("tierTitle").addEventListener("input", function () { if (!tierState) tierState = defaultTierState(); tierState.title = this.value; });
       $("tierAddRow").addEventListener("click", function () {
         if (!tierState) tierState = defaultTierState();
@@ -9198,7 +9577,7 @@ renderRegList();
 if (navigator.vibrate) { try { navigator.vibrate(12); } catch (err) {} }
 var nel = box.querySelector('[data-rgitem="' + p.id + '"]');
 if (nel) startDrag(p.ev, nel, p.id);
-}, 450);
+}, 950);
 });
 window.addEventListener("pointermove", function (e) {
 if (pending) {
