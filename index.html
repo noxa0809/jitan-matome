@@ -725,6 +725,9 @@
         .home-actions { padding-bottom: 12px; }
         .home-subbtns { margin-top: 8px; }
         .home-subbtns button { min-height: 38px; }
+        .home-empty { padding: 28px 24px 36px; gap: 8px; }
+        .home-usage { padding: 12px 16px 10px; }
+        .home-usage-list { font-size: 12px; line-height: 1.6; }
       }
       /* ---------- home: 横画面レイアウトの手動強制（body.force-land） ---------- */
       /* アプリ側フレームが横向きを渡さず orientation 検出が効かない環境向け。
@@ -3295,6 +3298,64 @@
         background: var(--accent); border: none; border-radius: 999px;
         padding: 12px 26px; cursor: pointer; box-shadow: var(--shadow);
       }
+      .home-usage {
+        width: 100%; max-width: 560px; margin-top: 6px; text-align: left;
+        background: rgba(255, 255, 255, .72); border: 1px solid var(--line);
+        border-radius: 14px; padding: 16px 18px 14px;
+      }
+      .home-usage-title { font-size: 15px; font-weight: 800; color: var(--ink); margin: 0 0 8px; }
+      .home-usage-list { margin: 0; padding-left: 1.4em; font-size: 13px; line-height: 1.75; color: var(--ink); }
+      .home-usage-list li { margin: 2px 0; }
+      .home-usage-list li::marker { color: var(--accent); font-weight: 800; }
+      .home-notes-list { margin: 0; padding-left: 1.2em; font-size: 13px; line-height: 1.75; color: var(--ink); }
+      .home-notes-list li { margin: 2px 0; }
+      .home-notes-list li::marker { color: var(--accent); }
+
+      /* ---------- 設定「注意事項」タブの「戻る」ボタン ----------
+         初回登録後の案内でのみ表示し、押すと設定を閉じてホームへ戻る */
+      .notice-back {
+        display: block; width: 100%; margin-top: 20px;
+        font: inherit; font-weight: 800; font-size: 15px; color: #ffffff;
+        background: var(--accent); border: none; border-radius: 999px;
+        padding: 14px 26px; cursor: pointer; box-shadow: var(--shadow);
+      }
+
+      /* ---------- 画面ごとの初回チュートリアル ---------- */
+      .tut-overlay {
+        position: fixed; inset: 0; z-index: 90; display: none;
+        align-items: center; justify-content: center;
+        background: rgba(43, 63, 73, .45); padding: 20px 16px;
+      }
+      .tut-overlay.show { display: flex; }
+      .tut-card {
+        background: var(--bg); border-radius: 16px; box-shadow: var(--shadow);
+        width: 100%; max-width: 440px; max-height: 82vh; overflow-y: auto;
+        padding: 20px 20px 16px;
+      }
+      .tut-title {
+        font-size: 17px; font-weight: 800; margin: 0 0 10px;
+        padding-bottom: 7px; border-bottom: 2px solid var(--accent);
+      }
+      .tut-list { margin: 0; padding-left: 1.2em; font-size: 13.5px; line-height: 1.8; color: var(--ink); }
+      .tut-list li { margin: 3px 0; }
+      .tut-list li::marker { color: var(--accent); }
+      .tut-close {
+        display: block; width: 100%; margin-top: 16px;
+        font: inherit; font-weight: 800; font-size: 14.5px; color: #ffffff;
+        background: var(--accent); border: none; border-radius: 999px;
+        padding: 12px 20px; cursor: pointer;
+      }
+
+      /* ---------- 0人のホーム（最初の画面） ----------
+         読み物が縦に長いので、ステージは画面ぴったりの固定高さにせず
+         中身に合わせて伸ばし、ホーム全体をスクロールできるようにする
+         （固定高さ＋overflow:hidden のままだと、いちばん下のボタンが
+         ステージの外に切り取られて押せなくなってしまうため） */
+      body:not(.land-ui) .home-stage.home-stage-empty { height: auto; min-height: 100%; }
+      .home-stage.home-stage-empty { flex: 0 0 auto; min-height: 100%; }
+      .home-flex:has(.home-stage-empty) { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+      /* 最初の画面では歯車（設定）も出さない */
+      body.first-screen .settings-fab { display: none; }
 
       /* ---------- ZIP一括登録の結果：高さ固定・中だけスクロール ---------- */
       /* 件数が多くても結果ボックスが画面いっぱいに伸びないよう、
@@ -4153,6 +4214,7 @@
         <div class="settings-tabs" id="settingsTabs" role="tablist" aria-label="設定の切り替え">
           <button type="button" data-stab="look" class="active" role="tab" aria-selected="true">見た目</button>
           <button type="button" data-stab="notes" role="tab" aria-selected="false">注意事項</button>
+          <button type="button" data-stab="chars" role="tab" aria-selected="false">キャラ管理</button>
           <button type="button" data-stab="other" role="tab" aria-selected="false">その他</button>
         </div>
         <div class="settings-pane" id="setPaneLook">
@@ -4263,6 +4325,13 @@
             </div>
           </li>
         </ul>
+        <button type="button" class="notice-back" id="notesBack" style="display:none">戻る</button>
+        </div>
+        <div class="settings-pane" id="setPaneChars" style="display:none">
+        <div class="settings-sec">登録済みキャラの管理</div>
+        <p class="mini-note">「編集」で内容を直せます。キャラを長く長押しすると並べ替えモードになり、そのままドラッグすると登録順を入れ替えられます。</p>
+        <div id="rgListBar"></div>
+        <div id="rgList"></div>
         </div>
       </div>
     </div>
@@ -4353,10 +4422,6 @@
           <button type="button" class="entry-btn sub" id="rgCancelBtn">キャンセル</button>
           <button type="button" class="entry-btn sub" id="rgClearBtn">リセット</button>
         </div>
-        <div class="set-hist-label">登録済みキャラ</div>
-        <p class="mini-note">キャラを長く長押しすると並べ替えモードになります。そのままドラッグすると登録順を入れ替えられます。</p>
-        <div id="rgListBar"></div>
-        <div id="rgList"></div>
         <div class="set-hist-label">データの書き出し・読み込み</div>
         <p class="mini-note">キャラ・設定・セッション記録などをまとめてJSONファイルに書き出せます。機種変更のときは、書き出したファイルを読み込んでください（読み込むと今のデータは置き換わります）。手動でアップロードした画像は書き出しに含まれません。</p>
         <div class="img-add-row">
@@ -4392,6 +4457,15 @@
     </div>
 
     <div class="toast" id="toast" role="status"></div>
+
+    <!-- ======== 画面ごとの初回チュートリアル（画面ごとに1回だけ） ======== -->
+    <div class="tut-overlay" id="tutOverlay" role="dialog" aria-label="画面の説明" aria-hidden="true">
+      <div class="tut-card">
+        <p class="tut-title" id="tutTitle"></p>
+        <ul class="tut-list" id="tutList"></ul>
+        <button type="button" class="tut-close" id="tutClose">とじる</button>
+      </div>
+    </div>
 
     <!-- ======== lightbox ======== -->
     <div class="lightbox" id="lightbox" role="dialog" aria-label="画像の拡大表示">
@@ -5132,6 +5206,9 @@
         var ov = $("settingsOverlay");
         ov.classList.remove("show");
         ov.setAttribute("aria-hidden", "true");
+        /* 初回登録後の案内でのみ出す「戻る」は、設定を閉じたら隠す */
+        var nb = $("notesBack");
+        if (nb) nb.style.display = "none";
       }
       /* ---------- キャラ登録画面（一覧の＋タイルから開く独立画面） ---------- */
       function openReg() {
@@ -5429,9 +5506,13 @@
           tabs[i].classList.toggle("active", tabs[i].getAttribute("data-view") === name);
         }
         /* 下のタブメニューは詳細画面を含めて全画面で常時表示し、
-           どの画面からでも切り替えられるようにする */
-        $("tabBar").classList.toggle("show", true);
-        document.body.classList.toggle("tabbed", true);
+           どの画面からでも切り替えられるようにする。
+           ただし登録0人のホーム（最初の画面）だけは出さない：
+           登録が済めば、次に画面を切り替えたときから通常どおり出る */
+        var firstScreen = name === "home" && !CHARACTERS.length;
+        $("tabBar").classList.toggle("show", !firstScreen);
+        document.body.classList.toggle("tabbed", !firstScreen);
+        document.body.classList.toggle("first-screen", firstScreen);
         /* 「縦に戻す」常駐ボタンはホームには出さない（ホームにはボタン列に
            切替があるため）。出し分けは body.view-home クラスで画面切替と
            連動させ、CSS の body.force-land:not(.view-home) 条件で表示する。
@@ -5443,7 +5524,85 @@
         /* ホームは表示のたびに描き直す。詳細画面で追加・削除した画像など、
            他の画面で変わった内容をホームのカルーセルにも反映するため */
         if (name === "home") { try { renderHome(); } catch (e) {} try { refreshNextPlan(); } catch (e) {} try { layoutHomeBg(); } catch (e) {} }
+        try { maybeShowTutorial(name); } catch (e) {}
         if (!keepScroll) { try { window.scrollTo(0, 0); var rf0 = $("rotFrame"); if (rf0 && rf0.scrollTo) rf0.scrollTo(0, 0); ["listView", "sessionView", "rankView", "planView", "detailView", "detailBody"].forEach(function (id) { var el = $(id); if (el) el.scrollTop = 0; }); } catch (e) {} }
+      }
+
+      /* ---------- 画面ごとの初回チュートリアル ----------
+         各画面に初めて行ったときだけ、その画面の主なボタンと機能を
+         やさしく短く説明する。閉じたら、その画面では二度と出さない
+         （見たかどうかは端末内に画面ごとに記録する） */
+      var TUT_KEY = "haifu-tut-v1";
+      var TUTORIALS = {
+        home: { title: "ホーム", lines: [
+          "立ち絵をタップすると、吹き出しのセリフが切り替わります",
+          "画像が複数あるときは、左右の三角やスワイプで立ち絵を切り替えられます",
+          "大きな「セッション」ボタンで、このキャラのセッション記録へ進めます",
+          "バナーからはガチャや「あそぶ」に行けます",
+          "右上の歯車から、背景などの設定を変えられます"
+        ] },
+        list: { title: "探索者一覧", lines: [
+          "上のタブで、6版と7版を切り替えられます",
+          "検索や絞り込みで、探したいキャラを絞れます",
+          "カードをタップすると、そのキャラの詳細が開きます",
+          "いちばん最後の「＋」から、新しいキャラを登録できます"
+        ] },
+        session: { title: "セッション記録", lines: [
+          "キャラを選ぶと、その子の通過シナリオや履歴が見られます",
+          "シナリオごとに、ココフォリアのログやYouTubeのリンクを残せます",
+          "自分がKPした卓や、観戦した卓の置き場もあります"
+        ] },
+        plan: { title: "卓予定", lines: [
+          "卓の予定をカレンダーで見られます。キャラの誕生日も表示されます",
+          "日付を選ぶと、その日の予定を追加できます"
+        ] },
+        rank: { title: "あそぶ", lines: [
+          "上のタブで、ランキング・ティア表・4象限・色相環を切り替えられます",
+          "ランキングでは、能力値などの順位が見られます",
+          "ティア表と4象限は、アイコンを動かして自由に並べられます。画像として保存もできます"
+        ] },
+        detail: { title: "探索者の詳細", lines: [
+          "上のタブで、プロフィール・技能・メモ・記録を切り替えられます",
+          "サムネイルをタップすると、表示する画像が切り替わります",
+          "「編集」ボタンで、内容を直せます",
+          "いちばん下のボタンで、前・次の探索者へ移動できます"
+        ] }
+      };
+      var tutCurrent = "";
+      var tutTimer = null;
+      function maybeShowTutorial(name) {
+        var t = TUTORIALS[name];
+        if (!t) return;
+        if (document.body.classList.contains("pw-locked")) return;
+        /* ホームのチュートリアルは「登録→注意事項→ホームチュートリアル」の
+           順で最後に出す。まだ誰も登録されていない最初の画面では出さず、
+           見たことにもしない。登録が済んで注意事項の「戻る」でホームに
+           来たときに、ここで初めて出る */
+        if (name === "home" && !CHARACTERS.length) return;
+        var seen = loadJSON(TUT_KEY);
+        if (seen[name]) return;
+        if (tutTimer) clearTimeout(tutTimer);
+        tutTimer = setTimeout(function () {
+          if (currentView !== name) return;
+          var regOv = $("regOverlay"), setOv = $("settingsOverlay"), gaOv = $("gachaOverlay");
+          if ((regOv && regOv.classList.contains("show")) || (setOv && setOv.classList.contains("show")) || (gaOv && gaOv.classList.contains("show"))) return;
+          tutCurrent = name;
+          $("tutTitle").textContent = t.title;
+          $("tutList").innerHTML = t.lines.map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("");
+          var ov = $("tutOverlay");
+          ov.classList.add("show");
+          ov.setAttribute("aria-hidden", "false");
+        }, 400);
+      }
+      function closeTutorial() {
+        var ov = $("tutOverlay");
+        if (ov) { ov.classList.remove("show"); ov.setAttribute("aria-hidden", "true"); }
+        if (tutCurrent) {
+          var seen = loadJSON(TUT_KEY);
+          seen[tutCurrent] = 1;
+          saveJSON(TUT_KEY, seen);
+          tutCurrent = "";
+        }
       }
 
       function esc(s) {
@@ -7333,26 +7492,29 @@
       function renderHomeEmpty() {
         stopBannerAuto();
         var html = ""
-          + '<div class="home-flex"><div class="home-stage">'
+          + '<div class="home-flex"><div class="home-stage home-stage-empty">'
           + '<div class="home-bg" aria-hidden="true"></div>'
           + '<div class="home-empty">'
           + '<p class="home-empty-title mincho">まだ探索者が登録されていません</p>'
           + '<p class="home-empty-text">いあきゃらテキストの貼り付け・ZIPの一括登録・手入力に対応しています。</p>'
+          + '<div class="home-usage"><p class="home-usage-title">使い方</p><ol class="home-usage-list">'
+          + '<li>「登録画面を開く」ボタン、または探索者一覧のいちばん最後にある「＋」から登録できます</li>'
+          + '<li>いあきゃらで出したテキストを貼り付けるだけ。ZIPならまとめて登録もできます。手入力でも大丈夫です</li>'
+          + '<li>登録した探索者は、一覧や詳細でいつでも見られます。更新したテキストを再度登録すれば上書き更新もできて、手動での編集も可能です</li>'
+          + '<li>セッションのログも残せて、ココフォリアのログ出力を貼るとチャットみたいに読み返せます。YouTubeのリンクもシナリオごとにまとめられます</li>'
+          + '<li>データはこの端末の中に保存されます。ときどき設定の「書き出し」でバックアップを取っておくのがおすすめです</li>'
+          + "</ol></div>"
+          + '<div class="home-usage"><p class="home-usage-title">注意事項</p><ul class="home-notes-list">'
+          + '<li>データはこの端末の中に保存されます。ブラウザのデータを消すと消えてしまうので、バックアップを取っておくのがおすすめです</li>'
+          + '<li>パスワードや住所など、大事な情報は書かないでください</li>'
+          + '<li>画像は元のURLを表示しています。元の画像が消えると、こちらでも表示されなくなります</li>'
+          + '<li>他の人が描いた絵など、権利のある画像は勝手に使わないでください</li>'
+          + "</ul></div>"
           + '<button type="button" class="home-empty-btn" id="homeEmptyReg">登録画面を開く</button>'
-          + "</div></div>"
-          + '<div class="home-body"><div class="menu-grid">'
-          + '<button type="button" class="menu-tile" data-goto="list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg><span class="t-name">探索者一覧</span><span class="t-sub">登録した探索者が並びます</span></button>'
-          + '<button type="button" class="menu-tile" data-goto="session"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3.5h11L20.5 8v12.5h-15.5z"/><path d="M15.5 3.5v5h5"/><path d="M8.5 12.5h7M8.5 16h7"/></svg><span class="t-name">セッション記録</span><span class="t-sub">通過シナリオやログの記録</span></button>'
-          + '<button type="button" class="menu-tile" data-goto="plan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="16" rx="2.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/></svg><span class="t-name">予定</span><span class="t-sub">卓予定のカレンダー</span></button>'
-          + '<button type="button" class="menu-tile" data-goto="rank"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.6" cy="8.6" r="1.15" fill="currentColor" stroke="none"/><circle cx="15.4" cy="8.6" r="1.15" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.15" fill="currentColor" stroke="none"/><circle cx="8.6" cy="15.4" r="1.15" fill="currentColor" stroke="none"/><circle cx="15.4" cy="15.4" r="1.15" fill="currentColor" stroke="none"/></svg><span class="t-name">あそぶ</span><span class="t-sub">番付・ティア表・4象限で遊べる</span></button>'
           + "</div></div></div>";
         $("homeView").innerHTML = html;
         var regBtn = $("homeEmptyReg");
         if (regBtn) regBtn.addEventListener("click", function () { openReg(); });
-        var tiles = $("homeView").querySelectorAll("[data-goto]");
-        for (var i = 0; i < tiles.length; i++) {
-          tiles[i].addEventListener("click", function () { showView(this.getAttribute("data-goto")); });
-        }
         applyLandMode();
       }
 
@@ -10079,6 +10241,27 @@ try { renderMatrix();} catch (e) {}
 try { refreshSettingsUI();} catch (e) {}
 }
 
+/* ---------- 初回登録後の注意事項 ----------
+   初めてキャラが1人登録されたときだけ、設定の「注意事項」タブを開く。
+   専用の簡易画面は使わない。注意事項タブの下に「戻る」ボタンが出て、
+   押すと設定が閉じてホームへ戻る（そのときホームのチュートリアルが
+   出るので、順番は 登録→注意事項→ホームチュートリアル になる）。
+   出したかどうかは端末内に記録し、2回目以降の登録では出さない */
+var NOTICE_KEY = "haifu-notice-v1";
+function showFirstNotice() {
+try { closeReg();} catch (e) {}
+try { showView("home");} catch (e) {}
+try { openSettings();} catch (e) {}
+try { setSettingsTab("notes");} catch (e) {}
+var nb = $("notesBack");
+if (nb) nb.style.display = "";
+}
+function maybeShowFirstNotice() {
+if (!CHARACTERS.length) return;
+try { if (storeGet(NOTICE_KEY) === "1") return; storeSet(NOTICE_KEY, "1");} catch (e) {}
+showFirstNotice();
+}
+
 /* ---------- いあきゃらテキスト読み取り ---------- */
 function rgDetectSystem(text) {
   var t = String(text || "");
@@ -10335,6 +10518,37 @@ function rgParseSkills(text) {
   });
   return skills;
 }
+/* 名前の末尾にくっついた「（よみ）」を名前から外し、よみに振り分ける。
+   括弧が複数付いている場合も全部外し、よみが空なら最初の括弧の中身をよみにする。
+   空の括弧は中身なしで外す。名前全体が括弧だけのときはそのまま残す */
+function rgSplitNameYomi(name, yomi) {
+name = String(name == null ? "" : name).trim();
+yomi = String(yomi == null ? "" : yomi).trim();
+var groups = [];
+var rest = name;
+var m;
+while ((m = /^(.*?)[\s　]*[（(]([^）)]*)[）)]\s*$/.exec(rest)) && m[1].trim()) {
+groups.unshift(m[2].trim());
+rest = m[1].trim();
+}
+if (groups.length) {
+name = rest;
+if (!yomi) {
+for (var i = 0; i < groups.length; i++) { if (groups[i]) { yomi = groups[i]; break; } }
+}
+}
+return { name: name, yomi: yomi };
+}
+/* 保存済みデータの名前に括弧が残っているキャラを、よみへ振り分けて直す */
+function rgNormalizeNames() {
+var changed = false;
+CHARACTERS.forEach(function (c) {
+if (!c || !c.name) return;
+var ny = rgSplitNameYomi(c.name, c.yomi || "");
+if (ny.name !== c.name || ny.yomi !== (c.yomi || "")) { c.name = ny.name; c.yomi = ny.yomi; changed = true; }
+});
+if (changed) saveChars();
+}
 function parseIachara(text, sysId) {
   text = String(text || "");
   var nameRaw = rgFld(text, ["キャラクター名", "探索者名", "名前", "名称"]);
@@ -10342,12 +10556,11 @@ function parseIachara(text, sysId) {
      「/」の前だけを名前として扱う */
   var slashAt = nameRaw.search(/[/／]/);
   if (slashAt !== -1) nameRaw = nameRaw.slice(0, slashAt).trim();
-  /* 空のよみ括弧「リラ ()」は括弧ごと落とす */
-  nameRaw = nameRaw.replace(/[\s　]*[（(][\s　]*[）)]\s*$/, "").trim();
   var yomi = rgFld(text, ["ふりがな", "フリガナ", "よみ", "読み"]);
   var name = nameRaw;
-  var mName = /^(.*?)[（(]([^）)]+)[）)]\s*$/.exec(nameRaw);
-  if (mName) { name = mName[1].trim(); if (!yomi) yomi = mName[2].trim(); }
+  /* 名前の末尾の「（よみ）」は名前から外してよみに回す（複数・空括弧もまとめて） */
+  var nySplit = rgSplitNameYomi(name, yomi);
+  name = nySplit.name; yomi = nySplit.yomi;
   if (!name) {
     var firstLine = text.split("\n")[0] || "";
     var oi = firstLine.indexOf("【"), ci2 = firstLine.indexOf("】");
@@ -10512,8 +10725,9 @@ rgEditingOrder = c.order || 0;
 rgFormSys = sysOf(c);
 rgSetSeg("rgFormSeg", "data-rgform", rgFormSys);
 var prof = c.profile || {};
-$("rgName").value = c.name || "";
-$("rgYomi").value = c.yomi || "";
+var nyFill = rgSplitNameYomi(c.name || "", c.yomi || "");
+$("rgName").value = nyFill.name;
+$("rgYomi").value = nyFill.yomi;
 $("rgJob").value = prof["職業"] || "";
 $("rgTag").value = prof["タグ"] || "";
 $("rgAge").value = prof["年齢"] || "";
@@ -10556,6 +10770,10 @@ return isNaN(n)? null: n;
 function rgReadForm() {
 var name = $("rgName").value.trim();
 var yomi = $("rgYomi").value.trim();
+/* 名前欄に「名前（よみ）」の形で入っていても、括弧は名前から外してよみに回す。
+   よみを消して保存すれば、括弧も一緒に消える */
+var nyRead = rgSplitNameYomi(name, yomi);
+name = nyRead.name; yomi = nyRead.yomi;
 var prof = {};
 prof["職業"] = $("rgJob").value.trim();
 prof["タグ"] = $("rgTag").value.trim();
@@ -10792,9 +11010,21 @@ return '<div class="rg-list-item" data-rgitem="' + c.order + '">'
 : '<span class="rg-list-ini">' + initial + "</span>")
 + '<div class="rg-list-main"><div class="rg-list-name"><span class="rg-badge">' + esc(RG_SYS_LABEL[sysOf(c)] || "") + "</span>" + esc(c.name) + "</div>"
 + '<div class="rg-list-sub">No.' + (idx + 1) + (jobOf(c) ? " ・ " + esc(jobOf(c)) : "") + "</div></div>"
++ '<button type="button" class="entry-btn sub" data-rgedit="' + c.order + '">編集</button>'
 + '<button type="button" class="entry-btn sub danger" data-rgdel="' + c.order + '">削除</button>'
 + '<span class="rg-grip" aria-hidden="true">≡</span></div>';
 }).join("");
+var edits = box.querySelectorAll("[data-rgedit]");
+for (var k2 = 0; k2 < edits.length; k2++) {
+edits[k2].addEventListener("click", function () {
+var c = charByOrder(parseInt(this.getAttribute("data-rgedit"), 10));
+if (!c) return;
+rgFillForm(c);
+try { closeSettings(); } catch (e) {}
+openReg();
+setTimeout(function () { var head = $("rgFormHead"); if (head && head.scrollIntoView) { try { head.scrollIntoView({ block: "start" }); } catch (e) {} } }, 60);
+});
+}
 var dels = box.querySelectorAll("[data-rgdel]");
 for (var j = 0; j < dels.length; j++) {
 dels[j].addEventListener("click", function () {
@@ -10825,6 +11055,7 @@ return '<div class="rg-zip-line"><span class="st ' + (r.ok? "ok": "ng") + '">' +
 return h;
 }
 function rgBulkRegisterZip(file) {
+var wasEmpty = CHARACTERS.length === 0;
 var box = $("rgZipResult");
 if (!window.JSZip) {
 box.innerHTML = '<div class="rg-zip-box"><div class="rg-zip-sum">ZIPを読み込めませんでした</div><p class="mini-note">通信環境を確認して、もう一度お試しください。</p></div>';
@@ -10872,6 +11103,7 @@ renderRegList();
 box.innerHTML = rgZipResultHTML(results);
 var ok = results.filter(function (r) { return r.ok;}).length;
 toast("一括登録が終わりました（成功 " + ok + "件）");
+if (wasEmpty && ok > 0) maybeShowFirstNotice();
 });
 }).catch(function () {
 box.innerHTML = '<div class="rg-zip-box"><div class="rg-zip-sum">ZIPを開けませんでした</div><p class="mini-note">ファイルが壊れているか、ZIP形式ではないかもしれません。</p></div>';
@@ -10880,7 +11112,7 @@ box.innerHTML = '<div class="rg-zip-box"><div class="rg-zip-sum">ZIPを開けま
 
 /* ---------- データの書き出し・読み込み ---------- */
 function rgStoreKeys() {
-return [CHARS_KEY, CUST_KEY, IMGS_KEY, BGIMG_KEY, LOGS_KEY, MARKS_KEY, SETTINGS_KEY, STAND_KEY, PLAN_KEY, PRESET_KEY, BGHIST_KEY, HOME_KEY, LAND_KEY];
+return [CHARS_KEY, CUST_KEY, IMGS_KEY, BGIMG_KEY, LOGS_KEY, MARKS_KEY, SETTINGS_KEY, STAND_KEY, PLAN_KEY, PRESET_KEY, BGHIST_KEY, HOME_KEY, LAND_KEY, NOTICE_KEY, TUT_KEY];
 }
 /* 手動でアップロードした画像（ファイルで追加した画像）かどうか。
    ファイルから追加した画像は data: の形で保存されるので、それで判定する */
@@ -10949,6 +11181,7 @@ toast("書き出しました");
 }
 function rgReloadFromStore() {
 CHARACTERS = loadArray(CHARS_KEY);
+rgNormalizeNames();
 custAll = loadJSON(CUST_KEY);
 imgsAll = loadJSON(IMGS_KEY);
 bgimgAll = loadJSON(BGIMG_KEY);
@@ -11003,7 +11236,7 @@ if (del) del.style.display = has? "": "none";
 
 /* ---------- 設定のタブ切り替え ---------- */
 function setSettingsTab(name) {
-var panes = { look: "setPaneLook", other: "setPaneOther", notes: "setPaneNotes" };
+var panes = { look: "setPaneLook", other: "setPaneOther", notes: "setPaneNotes", chars: "setPaneChars" };
 Object.keys(panes).forEach(function (k) {
 var p = $(panes[k]);
 if (p) p.style.display = k === name ? "" : "none";
@@ -11016,6 +11249,7 @@ var on = btns[i].getAttribute("data-stab") === name;
 btns[i].classList.toggle("active", on);
 btns[i].setAttribute("aria-selected", on ? "true" : "false");
 }
+if (name === "chars") { try { renderRegList(); } catch (e) {} }
 }
 
 /* ---------- 配線 ---------- */
@@ -11040,12 +11274,14 @@ if (!text.trim()) { toast("テキストを貼ってください"); return;}
 var sys = rgPasteSys === "auto"? rgDetectSystem(text): rgPasteSys;
 var c = parseIachara(text, sys);
 if (!c.name) { toast("名前が読み取れませんでした。テキストを確認してください"); return;}
+var wasEmpty = CHARACTERS.length === 0;
 var updated = rgUpsertParsed(c);
 saveChars();
 rgAfterDataChange();
 renderRegList();
 $("rgPaste").value = "";
 toast((updated? "更新しました：": "登録しました：") + c.name + "（" + RG_SYS_LABEL[sys] + "）");
+if (wasEmpty) maybeShowFirstNotice();
 });
 $("rgZipFile").addEventListener("change", function () {
 var f = this.files && this.files[0];
@@ -11077,6 +11313,7 @@ $("rgStandFileName").textContent = f.name + "（選択中）";
 $("rgSaveBtn").addEventListener("click", function () {
 var c = rgReadForm();
 if (!c.name) { toast("名前を入れてください"); $("rgName").focus(); return;}
+var wasEmpty = CHARACTERS.length === 0;
 var updated = false;
 if (rgEditingOrder) {
 c.order = rgEditingOrder;
@@ -11096,6 +11333,7 @@ try { if (currentView === "detail" && detailOrder === c.order) { var savedC = ch
 renderRegList();
 rgFillForm(charByOrder(c.order) || c);
 toast(updated? "更新しました：" + c.name: "登録しました：" + c.name);
+if (wasEmpty) maybeShowFirstNotice();
 });
 $("rgClearBtn").addEventListener("click", function () {
 rgClearForm();
@@ -11167,6 +11405,9 @@ rgPwRefreshState();
          経由に統一してあるので、ここはその最終防衛線 */
       function initStep(fn) { try { fn(); } catch (e) {} }
       initStep(function () { showView("home"); });
+      initStep(function () { $("notesBack").addEventListener("click", function () { closeSettings(); showView("home"); }); });
+      initStep(function () { $("tutClose").addEventListener("click", closeTutorial); });
+      initStep(rgNormalizeNames);
       initStep(buildJobFilter);
       initStep(renderList);
       initStep(applyUiTheme);
