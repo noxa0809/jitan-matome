@@ -446,13 +446,18 @@
       .home-player .p-no { font-size: 10px; color: var(--accent); letter-spacing: .08em; line-height: 1.2; }
       .home-player .p-name { font-size: 13px; font-weight: 800; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 34vw; }
       .home-gauges { margin-left: auto; display: flex; gap: 6px; }
+      /* ラベル／数値／バーは必ず縦に積む（flex の縦並びで構造的に固定する）。
+         以前はラベルが素のテキスト＋数値が span で、横に流れて幅に収まる
+         1桁のときだけ「HP 9」のように横並びになってしまった */
       .gauge {
+        display: flex; flex-direction: column;
         background: rgba(255, 255, 255, .75); border: 1px solid var(--line);
         border-radius: 8px; padding: 3px 8px 5px; font-size: 10px; font-weight: 700;
         letter-spacing: .06em; line-height: 1.3; text-align: center; min-width: 52px;
       }
-      .gauge .gv { font-size: 14px; font-weight: 800; }
-      .gauge .gbar { height: 4px; border-radius: 2px; background: var(--surface2); margin-top: 3px; overflow: hidden; }
+      .gauge .gl { display: block; }
+      .gauge .gv { display: block; font-size: 14px; font-weight: 800; }
+      .gauge .gbar { width: 100%; height: 4px; border-radius: 2px; background: var(--surface2); margin-top: 3px; overflow: hidden; }
       .gauge .gbar i { display: block; height: 100%; background: var(--accent); border-radius: 2px; }
       .gauge.san .gbar i { background: #cfa14f; }
       .gauge.san.low .gv { color: var(--danger); }
@@ -1854,27 +1859,39 @@
       body.land-ui .tabbar button { padding: 4px 4px 5px; font-size: 10px; gap: 1px; }
       body.land-ui .tabbar button svg { width: 18px; height: 18px; }
 
-      /* ---------- 「縦に戻す」フローティングボタン（手動横画面ON時のみ） ---------- */
-      /* #rotFrame の直下に置く position:fixed なので、回転フレーム内でも画面の
-         右下（回転後のUI基準）に常駐し、どの画面（詳細・一覧・セッション）でも
-         必ず押せる。手動ONが localStorage に残っていてもここから必ず戻れる */
+      /* ---------- 「縦に戻す」常駐ボタン（手動横画面ON時・ホーム以外） ---------- */
+      /* 画面の右下に常駐させる。#rotFrame の直下に置く position:fixed なので、
+         回転フレーム内でも画面の右下（回転後のUI基準）に常駐し、一覧・
+         セッション・予定・あそぶ・詳細のどの画面でも必ず押せる。
+         下端のバー（タブバー／詳細の前後バー）の上に浮かせて、バーの
+         ボタンを隠さない。見た目はホームの回転ボタンが横画面（ON）の
+         ときの色付き状態（アクセント色ベタ＋白マーク）にそろえる。
+         ホームでは出さない（ホームのボタン列に切替があるため。出し分けは
+         showView が body.view-home クラスで切り替え、CSS 側の
+         :not(.view-home) 条件と合わせて二重に効かせる）。
+         手動ONが保存されていて横画面のまま開いても、ここから必ず戻れる */
       .land-exit-fab {
-        display: none; position: fixed; z-index: 65;
+        display: none; position: fixed; z-index: 66;
         right: 12px; bottom: calc(64px + env(safe-area-inset-bottom, 0px));
         align-items: center; justify-content: center;
-        width: 44px; height: 44px; padding: 0; border-radius: 50%;
-        background: var(--accent); border: 1px solid var(--accent-deep); color: #ffffff;
-        box-shadow: 0 6px 18px rgba(70, 100, 115, .38); cursor: pointer;
+        width: 42px; height: 42px; padding: 0; border-radius: 50%;
+        background: var(--accent); border: 1px solid var(--accent); color: #ffffff;
+        box-shadow: 0 4px 14px rgba(70, 100, 115, .28); cursor: pointer;
+        -webkit-tap-highlight-color: transparent; touch-action: manipulation;
       }
-      body.force-land .land-exit-fab { display: inline-flex; }
-      body.rot-frame .land-exit-fab { bottom: 62px; }
+      body.force-land:not(.view-home) .land-exit-fab { display: inline-flex; }
+      /* 詳細は前後バー（約74px＋下余白）がタブバーより背が高いので、その分だけ上げる */
+      body.force-land:not(.tabbed):not(.view-home) .land-exit-fab { bottom: calc(88px + env(safe-area-inset-bottom, 0px)); }
+      body.rot-frame .land-exit-fab { bottom: 54px; }
+      body.rot-frame:not(.tabbed):not(.view-home) .land-exit-fab { bottom: 82px; }
+      body.ui-dark .land-exit-fab { background: var(--accent); border-color: var(--accent); color: #ffffff; }
       /* 背の低い横画面／回転フレームではガチャのボタン行も少し圧縮して画面内に収める */
       @media (orientation: landscape) and (min-width: 560px) and (max-height: 600px) {
         .gacha-btns .gacha-go, .gacha-btns .gacha-close2 { margin-top: 10px; min-height: 44px; padding: 9px 20px; }
       }
       body.rot-frame .gacha-btns .gacha-go, body.rot-frame .gacha-btns .gacha-close2 { margin-top: 10px; min-height: 44px; padding: 9px 20px; }
-      .land-exit-fab svg { width: 19px; height: 19px; flex: 0 0 auto; }
-      .land-exit-fab:active { transform: scale(.96); }
+      .land-exit-fab svg { width: 20px; height: 20px; flex: 0 0 auto; }
+      .land-exit-fab:active { transform: scale(.95); background: var(--accent-deep); border-color: var(--accent-deep); }
 
       /* ---------- 横画面でもトグルはマークだけの小さい正方形（最終指定） ---------- */
       /* 文字ラベルは付けず、回転マークのみ。ON（横画面）のときは水色に反転して
@@ -3291,12 +3308,12 @@
       html { background: var(--surface); }
       #rotFrame { position: fixed; inset: 0; height: auto; }
       body.force-land #rotFrame { height: auto; }
-      /* スタンドアロン時は、JS（applyLandMode）が「実際に見えている画面」の
-         実寸を --sa-w / --sa-h と #rotFrame のインライン寸法で与える。
-         dvh 単位や inset 任せだと短く解釈された高さに合ってしまい、
-         下に帯が残るため、クラス側でも実寸を受ける形にしておく
-         （インライン寸法が最優先。ブラウザ表示では .standalone は付かない） */
-      body.standalone #rotFrame { width: var(--sa-w, auto); height: var(--sa-h, auto); }
+      /* フレームの寸法は、JS（applyLandMode）が「実際に見えている領域」
+         （visualViewport）ぴったりの実寸を与える。見えている領域より
+         大きくすると、その分だけ下端が画面の外へ押し出され、縦画面では
+         タブバーのラベルが、回転時は端のボタンが見切れてしまう。
+         小さくもしすぎないよう単位任せにはせず実寸で合わせ、万一すき間が
+         見えても地色がタブバーと同じ色なので帯には見えない形にする */
       body:not(.land-ui) .tabbar { padding-bottom: env(safe-area-inset-bottom, 0px); }
 
       /* ---------- ホームのアクションボタンのアイコン ----------
@@ -3628,7 +3645,7 @@
       .home-art img { -webkit-user-drag: none; -webkit-user-select: none; user-select: none; }
     </style>
   </head>
-  <body>
+  <body class="view-home">
     <!-- ======== パスワードロック ======== -->
     <div class="pw-lock" id="pwLock" role="dialog" aria-label="パスワード入力">
       <div class="pw-card">
@@ -4089,9 +4106,10 @@
         </button>
       </div>
     </nav>
-    <!-- 手動横画面ONの間だけ全画面共通で常時表示する、縦画面に戻すボタン（マークのみ）。
-         切替ボタンはホームのボタン行にしか無いため、詳細・一覧・セッションにいると
-         戻す手段が消えてしまう。その状態でも必ず押せる場所に置く -->
+    <!-- 手動横画面ONの間、ホーム以外の画面で常時表示する、縦画面に戻すボタン
+         （マークのみ・色付き）。画面の右下（下端のバーの上）に置き、一覧・
+         セッション・予定・あそぶ・詳細のどの画面でも必ず押せるようにする。
+         ホームでは出さない（ホームのボタン行に切替があるため） -->
     <button type="button" class="land-exit-fab" id="landExitFab" aria-label="縦画面レイアウトに戻す" title="縦画面に戻す">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9a8 8 0 0 1 14.5-3L20 7.5"/><path d="M20 3v4.5h-4.5"/><path d="M20 15a8 8 0 0 1-14.5 3L4 16.5"/><path d="M4 21v-4.5h4.5"/></svg>
     </button>
@@ -5253,8 +5271,12 @@
         }
         $("tabBar").classList.toggle("show", name !== "detail");
         document.body.classList.toggle("tabbed", name !== "detail");
-        /* 「縦に戻す」フローティングボタンはホームには出さない（ホームには
-           アクションボタン側に切替ボタンがあるため）。他の画面では今までどおり出す */
+        /* 「縦に戻す」常駐ボタンはホームには出さない（ホームにはボタン列に
+           切替があるため）。出し分けは body.view-home クラスで画面切替と
+           連動させ、CSS の body.force-land:not(.view-home) 条件で表示する。
+           起動直後（JS実行前）は body タグ側の初期クラスでホーム扱いにし、
+           手動回転ONのまま開いてもホームにボタンが出ないようにする */
+        document.body.classList.toggle("view-home", name === "home");
         var lef = $("landExitFab");
         if (lef) lef.style.display = name === "home" ? "none" : "";
         /* ホームは表示のたびに描き直す。詳細画面で追加・削除した画像など、
@@ -6828,7 +6850,7 @@
       /* ---------- home ---------- */
       function gaugeHTML(label, val, max, cls) {
         var pct = val == null || !max ? 0 : Math.max(0, Math.min(100, Math.round(val / max * 100)));
-        return '<div class="gauge ' + (cls || "") + '">' + label + ' <span class="gv">' + (val == null ? "―" : val) + '</span>'
+        return '<div class="gauge ' + (cls || "") + '"><div class="gl">' + label + '</div><div class="gv">' + (val == null ? "―" : val) + '</div>'
           + '<div class="gbar"><i style="width:' + pct + '%"></i></div></div>';
       }
 
@@ -9420,37 +9442,6 @@
       var LAND_KEY = "haifu-land-mode";
       var landManual = false;
       landManual = storeGet(LAND_KEY) === "1";
-      /* スタンドアロン（ホーム画面に追加して「アプリとして」開く）ときの実寸。
-         iOSのスタンドアロンでは、ビューポートの高さ（innerHeight /
-         visualViewport.height / dvh単位）が実際の画面よりステータスバーの
-         高さ分だけ短く返ることがあり、その短い高さにシェルが合ってしまうと
-         下に一定量の白い帯が残る（縦・手動回転の横のどちらでも同じ量）。
-         ブラウザで開いたときの高さは正しいので、この補正はスタンドアロンの
-         ときだけ使う。候補（visualViewport / innerHeight / clientHeight）の
-         最大値を「実際に見えている大きさ」とし、iOSでは画面そのものの
-         大きさ（screen）も候補に含める。短く返る量はステータスバー分
-         （最大でも140px程度）に収まるため、それを超える差は採用しない */
-      function standaloneFullSize(vw, vh, portrait) {
-        var w = vw, h = vh;
-        try {
-          if (window.innerWidth) w = Math.max(w, window.innerWidth);
-          if (window.innerHeight) h = Math.max(h, window.innerHeight);
-          var de = document.documentElement;
-          if (de) {
-            if (de.clientWidth) w = Math.max(w, de.clientWidth);
-            if (de.clientHeight) h = Math.max(h, de.clientHeight);
-          }
-          if (window.navigator && window.navigator.standalone === true && window.screen) {
-            var sLong = Math.max(window.screen.width || 0, window.screen.height || 0);
-            var sShort = Math.min(window.screen.width || 0, window.screen.height || 0);
-            var candH = portrait ? sLong : sShort;
-            var candW = portrait ? sShort : sLong;
-            if (candH > h && candH - h <= 140) h = candH;
-            if (candW > w && candW - w <= 140) w = candW;
-          }
-        } catch (e) {}
-        return { w: Math.round(w), h: Math.round(h) };
-      }
       function applyLandMode() {
         /* 寸法は「実際に見えている領域」（visualViewport）を基準にする。
            アプリ内WebViewでは innerHeight がアプリのバーの裏まで含む全高を
@@ -9464,19 +9455,6 @@
           }
         } catch (e) {}
         var portrait = vh >= vw;
-        var sa = false;
-        try { sa = isStandalone(); } catch (e) {}
-        document.body.classList.toggle("standalone", sa);
-        var full = sa ? standaloneFullSize(vw, vh, portrait) : null;
-        try {
-          if (full) {
-            document.documentElement.style.setProperty("--sa-w", full.w + "px");
-            document.documentElement.style.setProperty("--sa-h", full.h + "px");
-          } else {
-            document.documentElement.style.removeProperty("--sa-w");
-            document.documentElement.style.removeProperty("--sa-h");
-          }
-        } catch (e) {}
         document.body.classList.toggle("force-land", landManual);
         document.body.classList.toggle("rot-frame", landManual && portrait);
         /* 横画面ホームの寸法は body.land-ui を単一の起点にして CSS 側で一元管理する。
@@ -9490,31 +9468,32 @@
         if (rf) {
           if (landManual && portrait) {
             /* フレームの幅（＝回転後の横の長さ）は見えている高さに合わせる。
-               スタンドアロンでは、短く返るビューポート高ではなく実寸
-               （standaloneFullSize）を使い、回転後の下端＝元の画面の
-               下端までフレームが届くようにする。アプリ内WebViewで
-               visualViewport が innerHeight とほぼ同じ場合は、バーの
-               裏まで含む全高を掴んでいる可能性があるため安全マージンを引く */
+               アプリ内WebViewでは visualViewport の高さが innerHeight と
+               ほぼ同じでも、実際はアプリのバーの裏まで含む全高を掴んで
+               いることがあり、そのまま使うと回転後の端がはみ出してしまう。
+               そのため、2つがほぼ同じ場合は安全マージン（0.87倍）を引く
+               元の計算に戻す（個人用と同じ比率）。
+               フレームを見えている領域より大きくする補正はしない：
+               大きくした分だけ下端が画面の外へ押し出され、縦画面では
+               タブバーのラベルが、回転時は端のボタンが見切れてしまう */
             var frameW = Math.round(vh);
-            if (sa && full) {
-              frameW = full.h;
-            } else if (!sa && Math.abs(vh - window.innerHeight) < 4) {
+            if (Math.abs(vh - window.innerHeight) < 4) {
               frameW = Math.round(window.innerHeight * 0.87);
             }
-            var frameH = (sa && full) ? full.w : Math.round(vw);
+            var frameH = Math.round(vw);
             rf.style.width = frameW + "px";
             rf.style.height = frameH + "px";
             rf.style.transform = "translateX(" + frameH + "px) rotate(90deg)";
-          } else if (sa && full) {
-            /* スタンドアロン通常表示：dvh／inset 任せだと短く解釈された
-               高さに合ってしまい下に帯が残るため、実寸を直接与えて
-               画面の最下端までタブバーが届くようにする */
-            rf.style.width = full.w + "px";
-            rf.style.height = full.h + "px";
-            rf.style.transform = "";
           } else {
-            rf.style.width = "";
-            rf.style.height = "";
+            /* 通常表示：フレームの大きさは「実際に見えている領域」
+               （visualViewport）ぴったりにする。100dvh や inset 任せだと、
+               アプリ内WebViewなどでは見えている高さよりフレームが長く
+               なり、下端のタブバーのラベルが見切れたり、下に白い帯が
+               出たりする。見えている範囲の内側にだけ収め、ステータスバー
+               やホームバー等の不可侵の領域には、ツールバー／タブバーの
+               セーフエリア余白で中身が入らない形を維持する */
+            rf.style.width = Math.round(vw) + "px";
+            rf.style.height = Math.round(vh) + "px";
             rf.style.transform = "";
           }
         }
