@@ -2040,9 +2040,7 @@
          （上端揃えなので頭は切れない）。立ち絵が無くスクエアアイコンを
          流用するキャラは顔が切れないよう控えめな倍率にする */
       body:not(.land-ui) .home-char { padding: 4px 6px 0; }
-      /* 吹き出しと立ち絵の間を広めに空け、吹き出し（しっぽ含む）が
-         立ち絵の顔に被らないようにする（吹き出しの大きさ自体は変えない） */
-      body:not(.land-ui) .home-bubble { margin-bottom: 24px; }
+      body:not(.land-ui) .home-bubble { margin-bottom: 6px; }
       /* 腰までしっかり見せて、キャラを画面いっぱいに大きくする
          （ユーザーの希望：「ここやだ」「ちゃんと見える方がいい」
          「セッションボタンまで全部、腰の方まで見えるように」＋
@@ -3206,6 +3204,18 @@
          重なった部分でもタップはボタン側が受ける */
       body:not(.land-ui) .home-nameplate { z-index: 5; }
       body:not(.land-ui) .home-actions { position: relative; z-index: 6; }
+
+      /* ---- 吹き出し：縦画面では立ち絵の上に重ねず、立ち絵エリアの
+         上に専用の段（通常フロー）として置く。
+         重ねると立ち絵の顔・頭に被ってしまうため（実機スクショで指摘）、
+         吹き出しはフロー内の右寄せの段に戻し、その下から立ち絵が
+         始まるようにする。吹き出しの大きさ（文字・余白・最大幅）は
+         従来のまま変えない。しっぽが顔に届かないよう下マージンも確保 ---- */
+      body:not(.land-ui):not(.force-land) .home-bubble {
+        position: relative; top: auto; right: auto; left: auto; bottom: auto;
+        align-self: flex-end; z-index: 6;
+        margin: 6px 12px 14px; max-width: min(80%, 430px);
+      }
 
       /* ---- 横画面：寄った構図は維持しつつ、下端は画面下端の裏へ ---- */
       /* 箱をカラム寸法の約110%＋31pxに拡大し、下端をエリアの外
@@ -7138,8 +7148,20 @@
       /* ホームのセリフ：メモ内の「…」のセリフを優先して拾う（タップのたびに切り替え）。
          セリフが無いキャラはメモの短い行、それも無ければ汎用の短いセリフを使う */
       function voiceLines(c) {
+        /* 自分で設定したセリフも、読み取り時に必ず整える（改行・空白の
+           並びは1つの空白に畳み、前後を切って、空の行は落とす）。
+           保存済みデータに改行や空白行が残っていると、そのまま吹き出しに
+           余分な行が入って、高さがセリフの行数と合わなくなるため、
+           ここで吸収してから渡す */
         var custLines = getCust(c.order).lines;
-        if (custLines && custLines.length) return custLines.slice();
+        if (custLines && custLines.length) {
+          var cleaned = [];
+          custLines.forEach(function (t) {
+            t = String(t || "").replace(/\s+/g, " ").trim();
+            if (t) cleaned.push(t);
+          });
+          if (cleaned.length) return cleaned;
+        }
         var lines = [];
         var push = function (t) {
           t = String(t || "").replace(/\s+/g, " ").trim();
