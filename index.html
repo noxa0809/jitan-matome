@@ -2413,13 +2413,22 @@
         font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 16px;
       }
       .cp-hex:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+      .cp-drop-pick-label { font-size: 12.5px; font-weight: 800; color: var(--muted); margin-top: 2px; }
       .cp-drop-thumbs { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 10px; }
       .cp-drop-thumbs button {
+        position: relative;
         width: 52px; height: 52px; padding: 0; border-radius: 9px; overflow: hidden;
         border: 2px solid var(--line); background: var(--surface2); cursor: pointer;
       }
       .cp-drop-thumbs button.active { border-color: var(--accent); }
       .cp-drop-thumbs img { width: 100%; height: 100%; object-fit: cover; display: block; }
+      /* サムネイル下端の種類ラベル（アイコン／立ち絵／追加） */
+      .cp-drop-kind {
+        position: absolute; left: 0; right: 0; bottom: 0; pointer-events: none;
+        background: rgba(43, 63, 73, .78); color: #f2f7f9;
+        font-size: 9px; font-weight: 700; line-height: 1.6; text-align: center;
+      }
+      .cp-drop-thumbs button.active .cp-drop-kind { background: var(--accent); }
       .cp-drop-stage {
         position: relative;
         border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface2);
@@ -3210,16 +3219,26 @@
       .settings-tabs button.active { background: var(--bg); color: var(--accent); box-shadow: var(--shadow); }
 
       /* ---------- 設定「注意事項」タブ ---------- */
-      .note-list { list-style: none; margin: 10px 0 2px; padding: 0; }
+      /* 1項目＝1カード。左にアイコンチップ、見出しの前に自動で番号（01〜）が付く */
+      .note-list { list-style: none; margin: 10px 0 2px; padding: 0; counter-reset: note; display: grid; gap: 8px; }
       .note-list li {
-        position: relative; padding: 9px 0 9px 22px; font-size: 13.5px; line-height: 1.65;
-        border-top: 1px dashed var(--line);
+        counter-increment: note;
+        display: flex; gap: 11px; align-items: flex-start;
+        background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+        padding: 11px 12px;
       }
-      .note-list li:first-child { border-top: none; }
-      .note-list li::before {
-        content: ""; position: absolute; left: 4px; top: 17px;
-        width: 7px; height: 7px; border-radius: 50%; background: var(--accent);
+      .note-ic {
+        flex: 0 0 auto; width: 36px; height: 36px; border-radius: 10px;
+        display: flex; align-items: center; justify-content: center;
+        background: rgba(var(--accent-rgb), .14); color: var(--accent);
       }
+      .note-ic svg { width: 20px; height: 20px; display: block; }
+      .note-main { flex: 1 1 auto; min-width: 0; }
+      .note-head { display: flex; align-items: baseline; gap: 7px; }
+      .note-no { font-size: 11px; font-weight: 900; letter-spacing: .08em; color: var(--accent); }
+      .note-no::before { content: counter(note, decimal-leading-zero); }
+      .note-title { font-size: 13.5px; font-weight: 800; color: var(--ink); }
+      .note-text { margin: 3px 0 0; font-size: 13px; line-height: 1.7; color: var(--ink); }
 
       /* ---------- キャラ登録・編集フォーム（登録画面内・配布用） ---------- */
       .rg-textarea { width: 100%; box-sizing: border-box; margin-top: 8px; }
@@ -3655,6 +3674,17 @@
       }
       .home-art { touch-action: manipulation; }
       .home-art img { -webkit-user-drag: none; -webkit-user-select: none; user-select: none; }
+
+      /* ---------- 画像の保存防止（サイト内の全画像） ----------
+         長押しで出る保存メニュー（-webkit-touch-callout）と、ドラッグでの
+         保存・コピーを、全ての画像で無効にする。右クリック／長押しの
+         メニュー自体は JS 側（画像上での contextmenu 抑制）でも止める */
+      img {
+        -webkit-touch-callout: none;
+        -webkit-user-drag: none;
+        -webkit-user-select: none;
+        user-select: none;
+      }
     </style>
   </head>
   <body class="view-home">
@@ -4137,8 +4167,8 @@
         </div>
         <div class="settings-tabs" id="settingsTabs" role="tablist" aria-label="設定の切り替え">
           <button type="button" data-stab="look" class="active" role="tab" aria-selected="true">見た目</button>
-          <button type="button" data-stab="other" role="tab" aria-selected="false">その他</button>
           <button type="button" data-stab="notes" role="tab" aria-selected="false">注意事項</button>
+          <button type="button" data-stab="other" role="tab" aria-selected="false">その他</button>
         </div>
         <div class="settings-pane" id="setPaneLook">
         <div class="settings-sec">ホーム画面の背景</div>
@@ -4177,11 +4207,76 @@
         <div class="settings-pane" id="setPaneNotes" style="display:none">
         <div class="settings-sec">使う前に</div>
         <ul class="note-list">
-          <li>データはこの端末・ブラウザの中に保存されます。履歴を消したり、ブラウザを変えたりするとデータは消えてしまいます。大切なデータは、ときどき書き出してバックアップしてください。</li>
-          <li>個人で楽しむ範囲で使ってください。</li>
-          <li>機密事項など、人に見られて困る情報は書かないでください。</li>
-          <li>ネタバレへの配慮はしていません。画面を人に見せるときは気をつけてください。</li>
-          <li>このURLの二次配布はやめてください。</li>
+          <li>
+            <span class="note-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></span>
+            <div class="note-main">
+              <div class="note-head"><span class="note-no" aria-hidden="true"></span><span class="note-title">データの保存先</span></div>
+              <p class="note-text">データはこの端末・ブラウザの中に保存されます。履歴を消したり、ブラウザを変えたりするとデータは消えてしまいます。</p>
+            </div>
+          </li>
+          <li>
+            <span class="note-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11"/><path d="M7 10l5 5 5-5"/><path d="M3.5 19.5h17"/></svg></span>
+            <div class="note-main">
+              <div class="note-head"><span class="note-no" aria-hidden="true"></span><span class="note-title">バックアップのおすすめ</span></div>
+              <p class="note-text">消えたときのために、書き出しでバックアップを取っておくのがおすすめです。手動でアップロードした画像は書き出しに含まれません。</p>
+            </div>
+          </li>
+          <li>
+            <span class="note-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1.4-3.8 4.3-5.5 7.5-5.5s6.1 1.7 7.5 5.5"/></svg></span>
+            <div class="note-main">
+              <div class="note-head"><span class="note-no" aria-hidden="true"></span><span class="note-title">個人利用の範囲で</span></div>
+              <p class="note-text">個人で楽しむ範囲で使ってください。</p>
+            </div>
+          </li>
+          <li>
+            <span class="note-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 5.9A10.8 10.8 0 0 1 12 5.5c6.5 0 10 6.5 10 6.5a17.6 17.6 0 0 1-3.3 3.9M6.6 6.9A16.9 16.9 0 0 0 2 12s3.5 6.5 10 6.5c1.5 0 2.9-.4 4.1-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></span>
+            <div class="note-main">
+              <div class="note-head"><span class="note-no" aria-hidden="true"></span><span class="note-title">機密情報は書かない</span></div>
+              <p class="note-text">機密事項など、人に見られて困る情報は書かないでください。</p>
+            </div>
+          </li>
+          <li>
+            <span class="note-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 2.8 19.5h18.4L12 3.5z"/><path d="M12 10v4.2"/><path d="M12 17.2v.1"/></svg></span>
+            <div class="note-main">
+              <div class="note-head"><span class="note-no" aria-hidden="true"></span><span class="note-title">ネタバレ注意</span></div>
+              <p class="note-text">ネタバレへの配慮はしていません。画面を人に見せるときは気をつけてください。</p>
+            </div>
+          </li>
+          <li>
+            <span class="note-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1.7-1.7"/><path d="M4 4l16 16"/></svg></span>
+            <div class="note-main">
+              <div class="note-head"><span class="note-no" aria-hidden="true"></span><span class="note-title">URLの二次配布は禁止</span></div>
+              <p class="note-text">このURLの二次配布はやめてください。</p>
+            </div>
+          </li>
+          <li>
+            <span class="note-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/><path d="M12 15.2v1.6"/></svg></span>
+            <div class="note-main">
+              <div class="note-head"><span class="note-no" aria-hidden="true"></span><span class="note-title">パスワードは簡易ロック</span></div>
+              <p class="note-text">パスワードは目隠し程度の簡易ロックです。大事な情報の保護にはなりません。</p>
+            </div>
+          </li>
+          <li>
+            <span class="note-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M3.5 17.5 9 12.5l4 3.5 3.5-3L21 17"/></svg></span>
+            <div class="note-main">
+              <div class="note-head"><span class="note-no" aria-hidden="true"></span><span class="note-title">画像は元のURLを表示</span></div>
+              <p class="note-text">画像は元のURLのものを表示しています。元の画像が消えると表示されなくなります。</p>
+            </div>
+          </li>
+          <li>
+            <span class="note-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M15.3 9.6a4.3 4.3 0 1 0 0 4.8"/></svg></span>
+            <div class="note-main">
+              <div class="note-head"><span class="note-no" aria-hidden="true"></span><span class="note-title">画像の権利に注意</span></div>
+              <p class="note-text">他の人が描いた絵など、権利のある画像を勝手に使わないでください。</p>
+            </div>
+          </li>
+          <li>
+            <span class="note-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.4 2.6a2.12 2.12 0 0 1 3 3L12 15l-4.2 1.2L9 12l9.4-9.4Z"/><path d="M5.5 16.5c-1.8.4-2.8 1.6-3 3.5 1.9-.2 3.1-1.2 3.5-3"/></svg></span>
+            <div class="note-main">
+              <div class="note-head"><span class="note-no" aria-hidden="true"></span><span class="note-title">スポイトと外部サービス</span></div>
+              <p class="note-text">スポイトで色を取るとき、画像を読み込むために外部の画像中継サービス（weserv）を使います。そのとき画像のURLがそのサービスに送られます。</p>
+            </div>
+          </li>
         </ul>
         </div>
       </div>
@@ -4263,7 +4358,7 @@
         <label class="rg-field">武器（1行に1つ）<textarea id="rgWeapons" class="lines-input rg-textarea" rows="2"></textarea></label>
         <label class="rg-field">所持品<textarea id="rgItems" class="lines-input rg-textarea" rows="3"></textarea></label>
         <label class="rg-field">お金・資産<textarea id="rgMoney" class="lines-input rg-textarea" rows="2"></textarea></label>
-        <label class="rg-field">通過したシナリオ<textarea id="rgScen" class="lines-input rg-textarea" rows="2"></textarea></label>
+        <label class="rg-field">通過したシナリオ<textarea id="rgScen" class="lines-input rg-textarea" rows="2" placeholder="[シナリオ名] の形、または1行に1シナリオで書いてください"></textarea></label>
         <label class="rg-field">遭遇した超自然の存在<textarea id="rgEnc" class="lines-input rg-textarea" rows="2"></textarea></label>
         <label class="rg-field">魔導書・呪文・アーティファクト<textarea id="rgBooks" class="lines-input rg-textarea" rows="2"></textarea></label>
         <label class="rg-field">メモ・設定<textarea id="rgMemo" class="lines-input rg-textarea" rows="4"></textarea></label>
@@ -4277,7 +4372,7 @@
         <div id="rgListBar"></div>
         <div id="rgList"></div>
         <div class="set-hist-label">データの書き出し・読み込み</div>
-        <p class="mini-note">キャラ・設定・セッション記録などをまとめてJSONファイルに書き出せます。機種変更のときは、書き出したファイルを読み込んでください（読み込むと今のデータは置き換わります）。</p>
+        <p class="mini-note">キャラ・設定・セッション記録などをまとめてJSONファイルに書き出せます。機種変更のときは、書き出したファイルを読み込んでください（読み込むと今のデータは置き換わります）。手動でアップロードした画像は書き出しに含まれません。</p>
         <div class="img-add-row">
           <button type="button" class="entry-btn sub" id="rgExportBtn">データを書き出す</button>
           <label class="img-add-btn">データを読み込む<input type="file" id="rgImportFile" accept=".json,application/json" hidden></label>
@@ -5588,6 +5683,15 @@
       var UNLOCK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>';
       function colorSectionHTML(c) {
         var cust = getCust(c.order);
+        /* スポイトの対象に選べる画像＝そのキャラの全画像（アイコン・立ち絵・
+           あとから追加した画像）。空のものは除き、種類ラベルを付けて並べる */
+        var iconLen = (c.icons || []).length;
+        var dropList = [];
+        allImages(c).forEach(function (u, i) {
+          if (!u) return;
+          var kind = i < iconLen ? (i === 0 ? "アイコン" : (i === 1 ? "立ち絵" : "画像" + (i + 1))) : "追加" + (i - iconLen + 1);
+          dropList.push({ src: u, kind: kind });
+        });
         var html = '<section class="block" id="colorSection"><h2 class="sec">カラー設定</h2><div class="slot-row" id="slotRow">';
         COLOR_SLOTS.forEach(function (s) {
           var col = cust.colors[s.id];
@@ -5609,16 +5713,17 @@
           + '<input class="cp-hex" id="cpHex" type="text" maxlength="7" spellcheck="false" autocomplete="off" autocapitalize="none" aria-label="カラーコード">'
           + '<button type="button" class="entry-btn sub" id="cpClear">クリア</button></div>'
           + "</div>"
-          + '<h3 class="cat">立ち絵から色を取る（スポイト）</h3>'
-          + '<div class="cp-drop-thumbs" id="cpDropThumbs">'
-          + allImages(c).map(function (u, i) { return '<button type="button" data-dropsrc="' + esc(u) + '"' + (i === 0 ? ' class="active"' : "") + ' aria-label="色を取る画像 ' + (i + 1) + '"><img src="' + esc(u) + '" alt="" loading="lazy"></button>'; }).join("")
+          + '<h3 class="cat">画像から色を取る（スポイト）</h3>'
+          + (dropList.length > 1 ? '<div class="cp-drop-pick-label">色を取る画像を選ぶ</div>' : "")
+          + '<div class="cp-drop-thumbs" id="cpDropThumbs" role="group" aria-label="色を取る画像を選ぶ">'
+          + dropList.map(function (d, i) { return '<button type="button" data-dropidx="' + i + '"' + (i === 0 ? ' class="active"' : "") + ' aria-label="色を取る画像：' + esc(d.kind) + '"><img src="' + esc(d.src) + '" alt="" loading="lazy"><span class="cp-drop-kind">' + esc(d.kind) + "</span></button>"; }).join("")
           + "</div>"
-          + '<div class="cp-drop-stage" id="cpDropStage"><img id="cpDropImg" src="' + esc(allImages(c)[0] || "") + '" alt="色を取る対象の画像" draggable="false">'
+          + '<div class="cp-drop-stage" id="cpDropStage"><img id="cpDropImg" src="' + esc(dropList.length ? dropList[0].src : "") + '" alt="色を取る対象の画像" draggable="false">'
           + '<div class="cp-drop-dot" id="cpDropDot" hidden></div>'
           + '<div class="cp-loupe" id="cpLoupe" hidden><canvas class="cp-loupe-cv" id="cpLoupeCv" width="74" height="74"></canvas><span class="cp-loupe-hex" id="cpLoupeHex"></span></div></div>'
           + '<p class="cp-drop-note" id="cpDropNote" hidden><b>この画像からはスポイトで色を取れません。</b>画像が置いてある外部サイト側の制限で、色の読み取りが止められています。上のカラーピッカーかカラーコード入力で色を選んでください。画像から取りたいときは、その画像を端末に保存して、詳細画面の「画像を追加」からファイルとして追加すると、追加した画像からはスポイトで取れるようになります。</p>'
-          + '<p class="mini-note">画像の上を指でなぞると、指の少し上にルーペが出て、通った場所の色がいま選んでいるスロット（イメカラ／髪色／目の色）にそのまま入ります。指を離すと決まります。</p>'
-          + '<div class="cp-cand-title">色の候補（立ち絵の上半分から自動抽出）</div>'
+          + '<p class="mini-note">上のサムネイルで、アイコン・立ち絵・追加した画像の中から色を取りたい画像を選べます。画像の上を指でなぞると、指の少し上にルーペが出て、通った場所の色がいま選んでいるスロット（イメカラ／髪色／目の色）にそのまま入ります。指を離すと決まります。ピッカー・スポイト・候補のどれでも、色を決めると自動で次の色（イメカラ→髪色→目の色）の設定に切り替わります（鍵のかかった色は飛ばします）。</p>'
+          + '<div class="cp-cand-title">色の候補（選んだ画像の上半分から自動抽出）</div>'
           + '<div class="cp-cands" id="cpCands"><span class="mini-note">読み込み中…</span></div>'
           + '<p class="mini-note">ホーム画面の背景は、画面右上の歯車ボタン（全体設定）から変えられます。</p>'
           + "</section>";
@@ -5737,6 +5842,20 @@
           paintPicker();
           refreshSlotRow();
         }
+        /* 色を1つ決めたら、自動で次のスロット（イメージカラー→髪色→目の色）へ進む。
+           鍵のかかったスロットは飛ばす。後ろに進めるスロットが無ければそのまま留まる */
+        function advanceSlot() {
+          var idx = -1;
+          for (var i = 0; i < COLOR_SLOTS.length; i++) if (COLOR_SLOTS[i].id === picker.slot) idx = i;
+          for (var j = idx + 1; j < COLOR_SLOTS.length; j++) {
+            if (!isColorLocked(c.order, COLOR_SLOTS[j].id)) {
+              picker.slot = COLOR_SLOTS[j].id;
+              syncFromSlot();
+              return true;
+            }
+          }
+          return false;
+        }
         var slotBtns = $("slotRow").querySelectorAll(".slot-btn");
         for (var i = 0; i < slotBtns.length; i++) {
           slotBtns[i].addEventListener("click", function () {
@@ -5789,7 +5908,12 @@
           onPointerMove(e);
         });
         ring.addEventListener("pointermove", onPointerMove);
-        ring.addEventListener("pointerup", function () { dragMode = null; });
+        ring.addEventListener("pointerup", function () {
+          var wasDrag = !!dragMode;
+          dragMode = null;
+          /* 指を離して色が決まったら、次のスロットへ自動で進む */
+          if (wasDrag) advanceSlot();
+        });
         ring.addEventListener("pointercancel", function () { dragMode = null; });
         $("cpHex").addEventListener("change", function () {
           if (currentLocked()) { notifyLocked(); paintPicker(); refreshLockUI(); return; }
@@ -5798,7 +5922,7 @@
           if (hexToRgb(v)) {
             var hsv = hexToHsv(v);
             picker.h = hsv.h; picker.s = hsv.s; picker.v = hsv.v;
-            applyColor();
+            if (applyColor()) advanceSlot();
           } else {
             paintPicker();
           }
@@ -5856,7 +5980,7 @@
                 if (currentLocked()) { notifyLocked(); return; }
                 var hsv = hexToHsv(this.getAttribute("data-cand"));
                 picker.h = hsv.h; picker.s = hsv.s; picker.v = hsv.v;
-                if (applyColor()) toast("候補の色を設定しました：" + this.getAttribute("data-cand"));
+                if (applyColor()) { advanceSlot(); toast("候補の色を設定しました：" + this.getAttribute("data-cand")); }
               });
             }
             refreshLockUI();
@@ -5957,12 +6081,20 @@
             });
           }
         }
-        var dropThumbs = $("cpDropThumbs").querySelectorAll("button");
+        /* スポイト対象の切り替え：サムネイルは colorSectionHTML が全画像
+           （アイコン・立ち絵・追加画像）から作る。選択は並び順の番号で持ち、
+           巨大な data: URL を属性に複製せず、ここの配列から読み直す */
+        var dropSrcs = [];
+        allImages(c).forEach(function (u) { if (u) dropSrcs.push(u); });
+        var dropThumbsBox = $("cpDropThumbs");
+        var dropThumbs = dropThumbsBox ? dropThumbsBox.querySelectorAll("button") : [];
         for (var d = 0; d < dropThumbs.length; d++) {
           dropThumbs[d].addEventListener("click", function () {
-            var all = $("cpDropThumbs").querySelectorAll("button");
+            var idx = parseInt(this.getAttribute("data-dropidx"), 10);
+            if (isNaN(idx) || !dropSrcs[idx]) return;
+            var all = dropThumbsBox.querySelectorAll("button");
             for (var j = 0; j < all.length; j++) all[j].classList.toggle("active", all[j] === this);
-            loadDrop(this.getAttribute("data-dropsrc"));
+            loadDrop(dropSrcs[idx]);
           });
         }
         /* スポイト：タップ／ドラッグで連続サンプリング。
@@ -6049,14 +6181,14 @@
             dropDrag = false;
             if (loupe) loupe.hidden = true;
             if (dropDot) dropDot.hidden = true;
-            if (dropLastHex) toast("色を取りました：" + dropLastHex);
+            if (dropLastHex) { advanceSlot(); toast("色を取りました：" + dropLastHex); }
             else toast("透明な場所です。色のある場所をタップしてください");
           };
           stageImg.addEventListener("pointerup", endDrop);
           stageImg.addEventListener("pointercancel", endDrop);
           stageImg.addEventListener("contextmenu", function (e) { e.preventDefault(); });
         }
-        if (allImages(c).length) loadDrop(allImages(c)[0]);
+        if (dropSrcs.length) loadDrop(dropSrcs[0]);
         /* ホーム背景 */
         var bgBtns = $("bgModeBtns") ? $("bgModeBtns").querySelectorAll("button") : [];
         for (var b = 0; b < bgBtns.length; b++) {
@@ -6103,11 +6235,43 @@
         }
         syncFromSlot();
       }
+      /* ---------- スクロール位置の保持 ----------
+         再描画で中身を丸ごと差し替えると、中身の高さが一瞬縮んで
+         ブラウザにスクロール位置を切り捨てられ、画面が一番上に戻って
+         しまう。差し替え前に全スクローラの位置を控え、直後と次の
+         フレームで戻す（ログやURLの保存後の再描画で使う） */
+      function scrollSnapshot() {
+        var snap = { win: 0, byId: {}, sessionList: null };
+        try { snap.win = window.scrollY || 0; } catch (e) {}
+        ["rotFrame", "detailBody", "sessionView", "listView", "planView", "rankView", "homeView"].forEach(function (id) {
+          var el = $(id);
+          if (el) snap.byId[id] = el.scrollTop || 0;
+        });
+        var sl = document.querySelector(".session-list");
+        if (sl) snap.sessionList = sl.scrollTop || 0;
+        return snap;
+      }
+      function scrollRestore(snap) {
+        if (!snap) return;
+        var apply = function () {
+          try { if (snap.win) window.scrollTo(0, snap.win); } catch (e) {}
+          Object.keys(snap.byId).forEach(function (id) {
+            var el = $(id);
+            if (el && snap.byId[id]) el.scrollTop = snap.byId[id];
+          });
+          if (snap.sessionList) {
+            var sl = document.querySelector(".session-list");
+            if (sl) sl.scrollTop = snap.sessionList;
+          }
+        };
+        apply();
+        if (window.requestAnimationFrame) requestAnimationFrame(apply);
+      }
       /* 詳細を開いたまま中身だけ描き直す（スクロール位置とタブを保持） */
       function refreshDetailKeep(c) {
-        var st = $("detailBody").scrollTop || 0;
+        var snap = scrollSnapshot();
         openDetail(c.order, false);
-        $("detailBody").scrollTop = st;
+        scrollRestore(snap);
       }
 
       function detailPanel1(c) {
@@ -6340,7 +6504,13 @@
       }
 
       /* ---------- タブ4：通過シナリオ・遭遇記録（ログURL／ログ付き） ---------- */
-      function parseEntries(text) {
+      function cleanLineTitle(s) {
+        var v = String(s || "").trim().replace(/^[・\-＊※●○\s　]+/, "");
+        var mm = /^[\[［【「『](.+)[\]］】」』]$/.exec(v);
+        if (mm) v = mm[1].trim();
+        return v;
+      }
+      function parseEntries(text, lineTitles) {
         var t = String(text == null ? "" : text);
         var entries = [];
         var re = /[\[［]([^\]］\n]+)[\]］]/g;
@@ -6357,6 +6527,26 @@
           entries.unshift({ title: "", body: t.slice(0, firstIdx).trim() });
         }
         if (!entries.length && t.trim()) entries.push({ title: "", body: t.trim() });
+        if (lineTitles) {
+          /* シナリオ名の拾い漏れ対策：[ ] くくりのタイトルが1つも無い
+             行だけの並び（手入力で1行に1シナリオ書いた場合など）は、
+             1行＝1件のタイトルとして拾う。タイトルが入らないままだと
+             本文に埋もれて、ログやURLをシナリオごとに付けられない */
+          var hasTitle = entries.some(function (e) { return !!e.title; });
+          if (!hasTitle && entries.length === 1 && entries[0].body) {
+            var lines = entries[0].body.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(function (s) { return s; });
+            if (lines.length) {
+              entries = lines.map(function (ln) { return { title: cleanLineTitle(ln), body: "" }; });
+            }
+          } else if (entries.length && !entries[0].title && entries[0].body) {
+            /* 先頭のタイトル無し本文が複数行なら、行ごとにタイトル化して前に並べる */
+            var pre = entries[0].body.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(function (s) { return s; });
+            if (pre.length > 1) {
+              var head = pre.map(function (ln) { return { title: cleanLineTitle(ln), body: "" }; });
+              entries = head.concat(entries.slice(1));
+            }
+          }
+        }
         return entries;
       }
       function entryKeyTitle(e) { return e.title || (e.body || "").slice(0, 40); }
@@ -6404,7 +6594,7 @@
       }
       function detailPanel4(c) {
         var html = '<section class="block"><h2 class="sec">通過したシナリオ</h2>';
-        var scen = parseEntries(scenarioOf(c));
+        var scen = parseEntries(scenarioOf(c), true);
         if (scen.length) scen.forEach(function (e) { html += entryHTML(c, "scen", e); });
         else html += '<p class="mini-note">通過したシナリオの記録はまだありません。</p>';
         html += '</section><section class="block"><h2 class="sec">遭遇した超自然の存在</h2>';
@@ -6422,13 +6612,15 @@
       function refreshPanel4(c) {
         var p = $("detailBody").querySelector('[data-panel="4"]');
         if (p) {
+          var snap = scrollSnapshot();
           p.innerHTML = detailPanel4(c);
           bindEntryActions(p, function () { refreshPanel4(c); });
+          scrollRestore(snap);
         }
       }
       /* セッションタブの展開パネル用（同じエントリ部品を使う） */
       function sessionEntriesHTML(c) {
-        var scen = parseEntries(scenarioOf(c));
+        var scen = parseEntries(scenarioOf(c), true);
         var enc = parseEntries((c.knowledge || {})["遭遇した超自然の存在"] || "");
         var free = freeLogTitles(c.order);
         var html = "";
@@ -7343,7 +7535,13 @@
 
       /* ---------- session ---------- */
       var sessionOpenOrder = 0;
+      var lastSessionSys = null;
       function renderSession() {
+        /* ログやURLの保存で再描画しても、今見ている位置のままにする。
+           システム切り替えのときだけ、キャラ一覧の枠内スクロールは戻す */
+        var scrollSnap = scrollSnapshot();
+        if (lastSessionSys !== null && lastSessionSys !== state.system) scrollSnap.sessionList = null;
+        lastSessionSys = state.system;
         renderSysTabs();
         /* セッションも一覧と同じシステム切り替えに合わせ、選んだシステムのキャラだけを出す */
         var chars = sysChars();
@@ -7428,6 +7626,7 @@
         }
         bindEntryActions($("sessionBody"), function () { renderSession(); });
         bindStandActions($("sessionBody"));
+        scrollRestore(scrollSnap);
       }
 
       /* ================================================================
@@ -7580,9 +7779,11 @@
       function refreshPanel1(c) {
         var p = $("detailBody").querySelector('[data-panel="1"]');
         if (p) {
+          var snap = scrollSnapshot();
           p.innerHTML = detailPanel1(c);
           bindColorSection(c);
           bindBirthdaySection(c);
+          scrollRestore(snap);
         }
       }
       function bindBirthdaySection(c) {
@@ -7919,7 +8120,7 @@
           (c.skills || []).forEach(function (s) { if (s.name === nm) found = rankNum(s.total); });
           return found;
         }
-        if (id === "rec:scen") return countBracketTitles(scenarioOf(c));
+        if (id === "rec:scen") return parseEntries(scenarioOf(c), true).filter(function (e) { return !!e.title; }).length;
         if (id === "rec:enc") return countBracketTitles((c.knowledge || {})["遭遇した超自然の存在"] || "");
         if (id === "rec:skillSum") {
           var st = 0, sok = false;
@@ -7991,7 +8192,7 @@
         $("rankSub").textContent = rankSysMeta().label + " ・ " + meta.label + " が高い順 ／ " + rows.length + " 人";
         var note = "";
         if (rankMetricId.indexOf("sk:") === 0) note = "この技能の記録がある " + rows.length + " 人が対象です（持っていない人は含まれません）。";
-        else if (rankMetricId === "rec:scen") note = "「通過したシナリオ名」に記録された [ ] 付きのタイトルを数えた件数です。";
+        else if (rankMetricId === "rec:scen") note = "「通過したシナリオ名」に記録されたシナリオを数えた件数です（[ ] 付きのタイトル、または1行に1つ書かれた名前を数えます）。";
         else if (rankMetricId === "rec:enc") note = "「遭遇した超自然の存在」に記録された [ ] 付きのタイトルを数えた件数です。";
         else if (rankMetricId === "ab:SUM") note = "STR・CON・POW・DEX・APP・SIZ・INT・EDU の8項目の合計です。";
         else if (rankMetricId === "rec:skillSum") note = "その探索者が持つ全技能の数値を合計したものです。";
@@ -9452,6 +9653,18 @@
         }, true);
       }
 
+      /* ---------- 画像の保存防止 ----------
+         画像の上での右クリック／長押しメニューと、ドラッグ開始を止める。
+         委譲で受けるので、あとから描き直された画像にもそのまま効く */
+      document.addEventListener("contextmenu", function (e) {
+        var t = e.target;
+        if (t && (t.tagName === "IMG" || (t.closest && t.closest("img")))) e.preventDefault();
+      });
+      document.addEventListener("dragstart", function (e) {
+        var t = e.target;
+        if (t && t.tagName === "IMG") e.preventDefault();
+      });
+
       /* ---------- pick mode ---------- */
       function setPickMode(on) {
         pickMode = on;
@@ -10558,12 +10771,59 @@ box.innerHTML = '<div class="rg-zip-box"><div class="rg-zip-sum">ZIPを開けま
 function rgStoreKeys() {
 return [CHARS_KEY, CUST_KEY, IMGS_KEY, BGIMG_KEY, LOGS_KEY, MARKS_KEY, SETTINGS_KEY, STAND_KEY, PLAN_KEY, PRESET_KEY, BGHIST_KEY, HOME_KEY, LAND_KEY];
 }
+/* 手動でアップロードした画像（ファイルで追加した画像）かどうか。
+   ファイルから追加した画像は data: の形で保存されるので、それで判定する */
+function rgIsDataImg(u) { return typeof u === "string" && /^data:/i.test(u); }
+function rgStripUploadedFromChars(v) {
+try {
+var arr = JSON.parse(v);
+if (!Array.isArray(arr)) return v;
+arr.forEach(function (c) {
+if (c && Array.isArray(c.icons)) c.icons = c.icons.filter(function (u) { return !rgIsDataImg(u); });
+});
+return JSON.stringify(arr);
+} catch (e) { return v; }
+}
+function rgStripUploadedFromCust(v) {
+try {
+var o = JSON.parse(v);
+if (!o || typeof o !== "object") return v;
+Object.keys(o).forEach(function (key) {
+var cu = o[key];
+if (!cu || typeof cu !== "object") return;
+if (rgIsDataImg(cu.homeArtSrc)) delete cu.homeArtSrc;
+if (Array.isArray(cu.homeArtSrcs)) {
+cu.homeArtSrcs = cu.homeArtSrcs.filter(function (u) { return !rgIsDataImg(u); });
+if (!cu.homeArtSrcs.length) delete cu.homeArtSrcs;
+}
+});
+return JSON.stringify(o);
+} catch (e) { return v; }
+}
+function rgStripUploadedFromSettings(v) {
+try {
+var o = JSON.parse(v);
+if (!o || typeof o !== "object") return v;
+if (o.homeBg && rgIsDataImg(o.homeBg.img)) delete o.homeBg.img;
+return JSON.stringify(o);
+} catch (e) { return v; }
+}
 function rgExportData() {
 var data = { app: "tansuo-haifu", version: 2, exportedAt: new Date().toISOString(), store: {}};
+/* 手動でアップロードした画像は書き出しに含めない：画像データそのものを
+   持つ保存キー（追加画像・キャラ別背景画像・背景の履歴）は丸ごと除き、
+   キャラのアイコン／立ち絵や全体設定の背景に data: で埋まっている分も
+   取り除く。URLで登録された画像は今までどおり含める */
+var skipKeys = [IMGS_KEY, BGIMG_KEY, BGHIST_KEY];
 rgStoreKeys().forEach(function (k) {
+if (skipKeys.indexOf(k) !== -1) return;
 var v = null;
 try { v = storeGet(k);} catch (e) {}
-if (v!= null) data.store[k] = v;
+if (v == null) return;
+if (k === CHARS_KEY) v = rgStripUploadedFromChars(v);
+else if (k === CUST_KEY) v = rgStripUploadedFromCust(v);
+else if (k === SETTINGS_KEY) v = rgStripUploadedFromSettings(v);
+if (v != null) data.store[k] = v;
 });
 var blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json"});
 var a = document.createElement("a");
