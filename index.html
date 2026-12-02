@@ -2600,14 +2600,61 @@
         flex: 0 0 auto; padding: 8px 12px; border-bottom: 1px solid var(--line);
         background: var(--surface); display: flex; flex-direction: column; gap: 8px;
       }
-      .log-speakers { display: flex; gap: 6px; flex-wrap: wrap; }
-      .spk-chip {
-        display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 11px;
-        border-radius: 999px; border: 1px solid var(--line); background: var(--bg);
-        font: inherit; font-size: 12px; font-weight: 700; color: var(--ink); cursor: pointer;
+      .log-drawer-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+      .log-drawer-sec {
+        padding: 14px 12px 0; font-size: 13.5px; font-weight: 800; color: var(--muted);
       }
-      .spk-chip i { width: 10px; height: 10px; border-radius: 50%; display: block; flex: 0 0 auto; }
-      .spk-chip.off { opacity: .35; }
+      .log-spk-dot { width: 11px; height: 11px; border-radius: 50%; flex: 0 0 auto; display: block; }
+      /* チャンネル切り替えドロワー（左上のメニューボタンから開く） */
+      .log-menu-btn {
+        flex: 0 0 auto; width: 42px; height: 42px; border-radius: 50%; cursor: pointer;
+        border: 1px solid var(--line); background: var(--bg); color: var(--ink);
+        display: inline-flex; align-items: center; justify-content: center; position: relative;
+        -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+      }
+      .log-menu-btn svg { width: 20px; height: 20px; }
+      .log-menu-btn.filtered::after {
+        content: ""; position: absolute; top: 7px; right: 7px; width: 9px; height: 9px;
+        border-radius: 50%; background: var(--danger); border: 1.5px solid var(--bg);
+      }
+      .log-drawer-backdrop {
+        position: absolute; inset: 0; z-index: 5; background: rgba(43, 63, 73, .38);
+        opacity: 0; pointer-events: none; transition: opacity .2s ease;
+      }
+      .log-drawer-backdrop.show { opacity: 1; pointer-events: auto; }
+      .log-drawer {
+        position: absolute; top: 0; left: 0; bottom: 0; z-index: 6; width: min(300px, 84vw);
+        background: var(--bg); color: var(--ink); border-right: 1px solid var(--line);
+        box-shadow: 8px 0 24px rgba(70, 100, 115, .18);
+        transform: translateX(-105%); transition: transform .22s ease;
+        display: flex; flex-direction: column;
+        padding-top: env(safe-area-inset-top, 0px);
+      }
+      .log-drawer.show { transform: translateX(0); }
+      @media (prefers-reduced-motion: reduce) { .log-drawer, .log-drawer-backdrop { transition: none; } }
+      .log-drawer-head {
+        flex: 0 0 auto; display: flex; align-items: center; gap: 8px;
+        padding: 10px 12px; border-bottom: 1px solid var(--line); background: var(--surface);
+        font-size: 15px; font-weight: 800;
+      }
+      .log-drawer-head .log-x { margin-left: auto; width: 38px; height: 38px; font-size: 18px; }
+      .log-bulk { flex: 0 0 auto; display: flex; gap: 6px; padding: 10px 12px 2px; }
+      .log-drawer .mini-note { padding: 6px 12px 0; }
+      .log-ch-list { padding: 6px 6px 4px; }
+      .log-drawer-body > .log-ch-list:last-child { padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
+      .log-ch-row {
+        display: flex; align-items: center; gap: 9px; min-height: 46px; padding: 6px 8px;
+        border-radius: 9px; cursor: pointer; font-size: 14px;
+      }
+      .log-ch-row:active { background: var(--surface); }
+      .log-ch-row input { width: 21px; height: 21px; flex: 0 0 auto; accent-color: var(--accent); cursor: pointer; margin: 0; }
+      .log-ch-row .log-ch-name { flex: 1 1 auto; font-weight: 700; word-break: break-word; }
+      .log-ch-row .log-ch-count { flex: 0 0 auto; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+      .log-ch-row.off .log-ch-name { color: var(--muted); }
+      .log-ch-secret {
+        flex: 0 0 auto; font-size: 10px; font-weight: 800; color: var(--danger);
+        border: 1px solid var(--danger); border-radius: 4px; padding: 0 5px; line-height: 1.7;
+      }
       .log-toolrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
       .log-toolrow .mini-note { margin: 0; }
       .log-tools-right { margin-left: auto; display: inline-flex; gap: 6px; flex-wrap: wrap; }
@@ -2638,6 +2685,7 @@
         font-size: 10px; color: var(--muted); border: 1px solid var(--line);
         border-radius: 4px; padding: 0 5px; line-height: 1.7; flex: 0 0 auto;
       }
+      .log-tab.secret { color: var(--danger); border-color: var(--danger); font-weight: 700; }
       .log-name { font-weight: 800; font-size: 13.5px; }
       .log-text { font-size: 14px; line-height: 1.7; white-space: pre-wrap; word-break: break-word; margin-top: 2px; }
       .log-msg.dice .log-text { color: var(--muted); font-size: 13px; }
@@ -2932,6 +2980,318 @@
         font: inherit; font-weight: 800; font-size: 14.5px; color: #ffffff;
         background: var(--accent); border: none; border-radius: 999px;
         padding: 12px 26px; cursor: pointer; box-shadow: var(--shadow);
+      }
+
+      /* ---------- ZIP一括登録の結果：高さ固定・中だけスクロール ---------- */
+      /* 件数が多くても結果ボックスが画面いっぱいに伸びないよう、
+         行の部分だけを最大高さで区切って内側スクロールにする（件数サマリは固定） */
+      .rg-zip-lines {
+        max-height: 220px; overflow-y: auto; -webkit-overflow-scrolling: touch;
+        overscroll-behavior: contain;
+      }
+      .rg-zip-lines .rg-zip-line:first-child { border-top: none; }
+
+      /* ---------- 登録済みキャラ一覧：高さ固定・中だけスクロール ---------- */
+      #rgList {
+        max-height: min(46vh, 320px); overflow-y: auto; -webkit-overflow-scrolling: touch;
+        overscroll-behavior: contain; position: relative;
+      }
+      #rgList .rg-list-ic { -webkit-user-drag: none; }
+      .rg-reorder-bar {
+        display: flex; align-items: center; gap: 8px; padding: 9px 2px;
+        font-size: 12.5px; font-weight: 700; color: var(--accent);
+      }
+      .rg-reorder-bar .entry-btn { margin-left: auto; flex: 0 0 auto; }
+      .rg-grip { display: none; flex: 0 0 auto; color: var(--muted); font-size: 17px; line-height: 1; padding: 0 2px; }
+      /* 並べ替えモード：iOSホーム画面風に少し揺らし、掴んだ行は浮かせる。
+         モード中は行に触れたらスクロールでなくドラッグを優先する（touch-action:none） */
+      #rgList.rg-reorder .rg-grip { display: block; }
+      #rgList.rg-reorder .rg-list-item {
+        touch-action: none; -webkit-user-select: none; user-select: none;
+        -webkit-touch-callout: none; cursor: grab;
+        animation: rgJiggle .26s ease-in-out infinite alternate;
+      }
+      #rgList.rg-reorder .rg-list-item:nth-child(even) { animation-delay: .13s; }
+      #rgList.rg-reorder .rg-list-item .entry-btn { display: none; }
+      #rgList.rg-dragging-now .rg-list-item { animation: none; }
+      #rgList .rg-list-item.rg-shift { transition: transform .18s ease; }
+      #rgList .rg-list-item.rg-dragging {
+        animation: none; position: relative; z-index: 6; background: var(--surface);
+        border-radius: 10px; box-shadow: 0 10px 24px rgba(70, 100, 115, .30);
+        opacity: .97; cursor: grabbing; transition: none;
+      }
+      @keyframes rgJiggle { from { transform: rotate(-.55deg); } to { transform: rotate(.55deg); } }
+      @media (prefers-reduced-motion: reduce) { #rgList.rg-reorder .rg-list-item { animation: none; } }
+
+      /* ================================================================
+         スタンドアロン（ホーム画面から「アプリとして」開く）表示の端対策
+         ----------------------------------------------------------------
+         アプリとして開くと、dvh 単位の高さが実際の画面より短く解釈され、
+         下部タブバーの下に地の色の帯が出ることがある。対策：
+           ・#rotFrame をビューポート四辺に固定（position:fixed; inset:0）し、
+             単位の解釈に頼らず画面いっぱいに広げる。タブバーはフレックス
+             最下段にドックしたままなので、画面の最下端まで届く
+           ・タブバーの下端パディングはセーフエリア分を確保し、ホーム
+             インジケータの領域までタブバーの背景色で埋める
+           ・html の地色をタブバーと同じ --surface にし、万一すき間が
+             見えても白い帯にならないようにする（--surface は
+             applyUiTheme が html 要素にも反映するので基調・色に追随する）
+         回転フレーム（body.rot-frame）の寸法は従来どおり
+         body.rot-frame ルールと JS のインライン指定が優先される。
+         ================================================================ */
+      html { background: var(--surface); }
+      #rotFrame { position: fixed; inset: 0; height: auto; }
+      body.force-land #rotFrame { height: auto; }
+      body:not(.land-ui) .tabbar { padding-bottom: env(safe-area-inset-bottom, 0px); }
+
+      /* ---------- ホームのアクションボタンのアイコン ----------
+         「キャラ詳細」「ホームキャラ変更」「おまかせ配置」は文字の左に
+         アイコンを並べる（個人用と同じ見た目）。横画面（land-ui）では
+         少し小さくして、文字なしアイコンボタン（回転・全画面）には
+         触れないよう専用クラス subbtn-ic の付いたボタンだけを対象にする */
+      .home-subbtns button.subbtn-ic {
+        display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      }
+      .home-subbtns button.subbtn-ic svg { width: 17px; height: 17px; flex: 0 0 auto; }
+      body.land-ui .home-subbtns button.subbtn-ic svg { width: 15px; height: 15px; }
+      /* 横画面のホームでもアクションボタンはアイコン＋文字ラベル付きで
+         表示する（【最終決定】アイコンだけの表示にはしない。元の形のまま） */
+
+      /* ---------- ホームのアクションボタンのアイコンはサブカラー連動 ----------
+         アイコン（SVG）は currentColor で描かれるので、svg の color を
+         サブカラー変数 --accent に合わせる。設定でサブカラーを変えると
+         applyUiTheme が --accent を差し替えるため、アイコンも一緒に変わる。
+         縦画面・横画面どちらにも効くよう land-ui では限定しない。
+         切替ボタン類が ON（反転表示）のときは地がサブカラーになるので、
+         アイコンは白のままにして潰れないようにする */
+      .home-subbtns button svg { color: var(--accent); }
+      .home-subbtns button[aria-pressed="true"] svg { color: #ffffff; }
+
+      /* ---------- 縦横切替ボタンは元の配置（ボタン列の中）に戻す ----------
+         【訂正】「歯車の真下に固定」はなし。ボタンはもともとの位置＝
+         ホームのボタン列（.home-subbtns）の中、ガチャバナーの横に
+         並ぶ形に戻す。見た目は前方の指定どおり（縦画面は38px四方、
+         横画面は枠連動の小さい正方形・マークのみ） */
+
+      /* ---------- 横画面ホーム：下段メニュー列を消し、ガチャバナーを大きく ----------
+         【最終決定】「キャラ詳細」「ホームキャラ変更」「おまかせ配置」の
+         3ボタンは消さない。アイコンだけにもせず、文字ラベル付きで表示する。
+         消すのは下段のメニュータイル列だけで、これは下の大きいタブバーと
+         役割が被るため列ごと出さない（指定はこの直下）。縦横切替ボタンは
+         【訂正】「ホームで隠す」もなしにし、横画面ホームでもボタン列の中
+         （ガチャバナーの横）の元の位置に表示する。
+         空いた分、ガチャバナーを下方向に長く伸ばし、細帯では隠していた
+         サブ文とピックアップの顔アイコンも出す */
+      /* 下段のメニュータイル列（探索者一覧／セッション／あそぶ／ホームキャラ詳細／
+         ホームキャラ変更）は、下の大きいタブバーと役割が被るため、
+         横画面ホームでは列ごと出さない。空いた分はガチャバナーが伸びて埋める */
+      body.land-ui .home-body .menu-grid { display: none; }
+      /* ガチャバナーを「長く」：右ゾーンの余りは従来スペーサー行（3行目）が
+         吸っていたのをやめ、下段（5行目）を伸縮行にして、バナーが
+         列の長さいっぱいに広がるようにする（メニュータイル列を消した分も
+         バナーが伸びて埋める） */
+      body.land-ui .home-flex { grid-template-rows: auto auto auto auto minmax(0, 1fr); }
+      body.land-ui .home-body { min-height: 0; }
+      body.land-ui .home-body .gacha-banner {
+        display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
+        flex: 1 1 auto; position: relative; text-align: left;
+        height: auto; min-height: 78px; min-height: clamp(78px, 23cqh, 112px);
+        padding: 9px 124px 9px 12px;
+      }
+      /* バナーの文字が「細い線」に潰れる対策：バナーは縦フレックスで、
+         高さが足りないと overflow:hidden の付いたタイトル／説明文が
+         フレックスの縮小で数pxまで潰れて読めなくなっていた（チップと
+         顔アイコンは縮まないので出ていた）。文字行は絶対に縮ませず、
+         バナーの最低高さも「チップ＋タイトル＋説明文」が丸ごと入る
+         高さに引き上げる。余った高さは従来どおりバナーが伸びて埋める */
+      body.land-ui .home-body .gacha-banner .gacha-ribbon,
+      body.land-ui .home-body .gacha-banner .gacha-title,
+      body.land-ui .home-body .gacha-banner .gacha-sub { flex: 0 0 auto; }
+      body.land-ui .home-body .gacha-banner .gacha-title {
+        font-size: 15px; font-size: clamp(15px, 4.4cqh, 20px); margin-top: 4px; line-height: 1.3;
+        max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      }
+      body.land-ui .home-body .gacha-banner .gacha-sub {
+        display: block; font-size: 10.5px; font-size: clamp(10.5px, 2.9cqh, 12.5px);
+        margin-top: 2px; max-width: 100%; line-height: 1.4;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      }
+      /* バナーが最低高さを確保しても列全体が画面内に収まるよう、
+         予定パネル（.next-plan）も枠の高さ連動で少し締める
+         （これまで縦画面用の固定サイズのままで、背の低い横画面では
+         バナー側の行を圧迫していた）。文字サイズは読める範囲を維持 */
+      body.land-ui .next-plan {
+        padding: 8px 14px 9px;
+        padding-top: clamp(7px, 2cqh, 12px); padding-bottom: clamp(8px, 2.2cqh, 13px);
+      }
+      body.land-ui .next-plan .np-label { font-size: 10.5px; font-size: clamp(9.5px, 2.7cqh, 10.5px); }
+      body.land-ui .next-plan .np-main { font-size: 16px; font-size: clamp(15px, 4.6cqh, 20px); }
+      body.land-ui .next-plan .np-sub { font-size: 11px; font-size: clamp(10.5px, 3cqh, 12.5px); }
+      body.land-ui .home-body .gacha-banner .gacha-faces {
+        display: flex; position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+      }
+      body.land-ui .home-body .gacha-banner .gacha-faces img {
+        width: 32px; width: clamp(32px, 9.5cqh, 46px);
+        height: 32px; height: clamp(32px, 9.5cqh, 46px);
+        border-radius: 50%; object-fit: cover;
+        border: 2px solid #ffffff; background: var(--surface2); margin-left: -12px;
+        box-shadow: 0 3px 8px rgba(70, 100, 115, .30);
+      }
+      body.land-ui .home-body .gacha-banner .gacha-faces img:first-child { margin-left: 0; }
+      body.land-ui .home-body .gacha-banner::after { display: none; }
+
+      /* ================================================================
+         ホームのバナー：自動で回るカルーセル化＋画面内ガード（最終）
+         ----------------------------------------------------------------
+         ・従来のガチャバナー1枚を .banner-carousel の1枚目にし、宣伝
+           バナー（ティア表／ランキング／4象限）を足して数秒ごとに
+           自動で切り替える。下にドット、左右に三角ボタンを置く。
+         ・スライドは絶対配置で枠いっぱいに重ね、枠の高さは「今のバナー
+           の場所・大きさ」が決める（縦画面＝固定高、横画面＝右ゾーン
+           下段の伸縮行）。スライド側に最低高さを持たせないので、背の
+           低い横画面でもバナーが下にはみ出して押せなくなることがない。
+           代わりに背の低い枠では周りの行を少し締めて高さを確保する。
+         ================================================================ */
+      .banner-carousel { position: relative; width: 100%; height: 140px; }
+      body .home-body .banner-carousel .banner-slide {
+        position: absolute; inset: 0; width: 100%; height: 100%; margin: 0;
+        display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
+        opacity: 0; visibility: hidden; pointer-events: none; transform: translateX(12px);
+        transition: opacity .45s ease, transform .45s ease, visibility 0s linear .45s;
+      }
+      body .home-body .banner-carousel .banner-slide.is-active {
+        opacity: 1; visibility: visible; pointer-events: auto; transform: none;
+        transition: opacity .45s ease, transform .45s ease;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        body .home-body .banner-carousel .banner-slide { transition: none; }
+      }
+      /* 矢印・ドットと重ならないよう、顔アイコンと宣伝アイコンは内側へずらす */
+      .banner-carousel .gacha-faces { right: 44px; }
+      .banner-carousel .banner-slide { padding-left: 40px; padding-bottom: 18px; }
+      .promo-ic {
+        position: absolute; right: 46px; top: 50%; transform: translateY(-50%);
+        width: 46px; height: 46px; color: var(--accent); opacity: .85;
+        display: flex; align-items: center; justify-content: center; pointer-events: none;
+      }
+      .promo-ic svg { width: 100%; height: 100%; display: block; }
+      .promo-banner.promo-tier {
+        background:
+          radial-gradient(80% 120% at 88% 0%, rgba(207, 161, 79, .45), rgba(207, 161, 79, 0) 55%),
+          linear-gradient(100deg, #fdf6dd 0%, var(--tint-a) 58%, #fdf6dd 100%);
+      }
+      .promo-banner.promo-tier .promo-ic { color: #bf9427; }
+      .promo-banner.promo-rank {
+        background:
+          radial-gradient(80% 120% at 88% 0%, rgba(var(--accent-rgb), .55), rgba(var(--accent-rgb), 0) 55%),
+          linear-gradient(100deg, var(--tint-c) 0%, var(--tint-a) 58%, var(--tint-c) 100%);
+      }
+      .promo-banner.promo-matrix .promo-ic { color: var(--accent-deep, var(--accent)); }
+      /* 左右の三角ボタン：バナーの両端に重ねる小さな丸ボタン */
+      .banner-arrow {
+        position: absolute; top: 50%; transform: translateY(-50%); z-index: 4;
+        width: 28px; height: 28px; border-radius: 50%; padding: 0; cursor: pointer;
+        border: 1px solid var(--line); background: rgba(255, 255, 255, .88);
+        color: var(--accent); display: flex; align-items: center; justify-content: center;
+        box-shadow: 0 2px 6px rgba(70, 100, 115, .20);
+        -webkit-tap-highlight-color: transparent;
+      }
+      .banner-arrow svg { width: 14px; height: 14px; display: block; }
+      .banner-arrow.prev { left: 6px; }
+      .banner-arrow.next { right: 6px; }
+      .banner-arrow:active { background: #ffffff; transform: translateY(-50%) scale(.94); }
+      /* 下のドット目印 */
+      .banner-dots {
+        position: absolute; left: 50%; bottom: 5px; transform: translateX(-50%);
+        display: flex; gap: 6px; z-index: 4;
+      }
+      .banner-dot {
+        width: 8px; height: 8px; border-radius: 999px; border: none; padding: 0; cursor: pointer;
+        background: rgba(var(--accent-rgb), .30); transition: width .25s ease, background .25s ease;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .banner-dot.is-active { width: 18px; background: var(--accent); }
+      @media (prefers-reduced-motion: reduce) { .banner-dot { transition: none; } }
+      /* 横画面：カルーセル枠が今のバナーの場所・大きさ（右ゾーン下段の伸縮行）をそのまま受け継ぐ。
+         枠は min-height を持たず行の高さに収まるため、バナーが画面下へ
+         押し出されてタップできなくなることがない */
+      body.land-ui .home-body .banner-carousel {
+        flex: 1 1 auto; min-height: 0; height: auto; width: 100%;
+      }
+      body.land-ui .home-body { overflow: hidden; }
+      body.land-ui .home-body .banner-carousel .banner-slide {
+        height: 100%; min-height: 0; padding: 9px 124px 16px 42px;
+      }
+      body.land-ui .banner-carousel .promo-ic { right: 46px; width: 38px; height: 38px; }
+      body.land-ui .home-body .banner-carousel .gacha-faces { right: 44px; }
+      /* 背の低い横画面では周りの行を少し締めて、バナーの高さを確保する */
+      @container (max-height: 470px) {
+        body.land-ui .home-status { padding-top: 1cqh; }
+        body.land-ui .home-nameplate { margin-top: .6cqh; }
+        body.land-ui .home-nameplate .hn-name { font-size: clamp(17px, 5cqh, 24px); }
+        body.land-ui .next-plan { padding-top: 5px; padding-bottom: 6px; }
+        body.land-ui .next-plan .np-main { font-size: clamp(13.5px, 4.2cqh, 17px); }
+        body.land-ui .home-subbtns button { min-height: clamp(24px, 7cqh, 32px); }
+        body.land-ui .banner-carousel .banner-slide .gacha-title { font-size: clamp(13.5px, 4.2cqh, 17px); }
+        body.land-ui .banner-carousel .gacha-faces img {
+          width: 28px; height: 28px;
+          width: clamp(28px, 8.5cqh, 38px); height: clamp(28px, 8.5cqh, 38px);
+        }
+      }
+
+      /* ---------- バナー：薄めの色（色をいじる前のティント）に戻す ---------- */
+      /* 以前試した「サブカラー1色ベタ塗り」はやめ、色をいじる前の薄めの
+         色に戻す。地色・文字色・リボン・ドットは .gacha-banner 本来の
+         指定（ティントのグラデーション＋濃い文字＋赤リボン）を使い、
+         宣伝バナーはそれぞれの薄色（.promo-tier / .promo-rank）を
+         そのまま使う。UIの色（--accent / --tint-*）を変えれば、
+         薄色のトーンも一緒に追従する */
+      /* 横画面では角ばった形のままにする */
+      body.land-ui .home-body .banner-carousel .banner-slide { border-radius: 4px; }
+
+      /* ---------- 縦画面カルーセル：外枠はそのまま、中身を収める ---------- */
+      /* 枠（.banner-carousel の高さ140px・幅）は変えない。縦画面では
+         顔アイコンが右側中央にあると文字の折り返しとぶつかり、枠から
+         はみ出して見えた。そこで縦画面だけ、顔アイコンを右下の内側に
+         小さく収め、文字は左寄せで幅いっぱい使う。説明文・注記は
+         最大2行までに抑え、リボン＋タイトル＋説明文＋注記が
+         140pxの枠に全部入りきるようにする。横画面（land-ui /
+         force-land）には触らない */
+      body:not(.land-ui):not(.force-land) .banner-carousel { overflow: hidden; border-radius: 14px; }
+      body:not(.land-ui):not(.force-land) .home-body .banner-carousel .banner-slide {
+        padding: 10px 14px 15px 40px; justify-content: center;
+      }
+      body:not(.land-ui):not(.force-land) .home-body .banner-carousel .gacha-title {
+        font-size: 19px; line-height: 1.25; margin-top: 5px;
+      }
+      body:not(.land-ui):not(.force-land) .home-body .banner-carousel .gacha-sub {
+        font-size: 11.5px; line-height: 1.45; margin-top: 2px;
+        display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+      }
+      body:not(.land-ui):not(.force-land) .home-body .banner-carousel .gacha-note {
+        font-size: 9.5px; line-height: 1.4; margin-top: 5px; max-width: calc(100% - 134px);
+        display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+      }
+      /* 顔アイコン：右下の内側に置き、大きさも枠に収まる範囲に抑える。
+         右端の三角ボタン（右6px・幅28px）とは重ならない位置にする */
+      body:not(.land-ui):not(.force-land) .home-body .banner-carousel .gacha-faces {
+        top: auto; bottom: 15px; right: 40px; transform: none;
+      }
+      body:not(.land-ui):not(.force-land) .home-body .banner-carousel .gacha-faces img {
+        width: 38px; height: 38px; margin-left: -11px;
+      }
+      body:not(.land-ui):not(.force-land) .home-body .banner-carousel .gacha-faces img:first-child { margin-left: 0; }
+
+      /* ---------- 手入力フォーム：高さ固定・中だけスクロール ---------- */
+      /* 登録済み一覧（#rgList）やZIP結果（.rg-zip-lines）と同じ方式。
+         フォームが縦に伸びて設定画面を押し広げないよう、長めの固定高さで
+         区切り、項目だけを内側スクロールにする（登録ボタンは枠の外に残し、
+         いつでも押せるようにする） */
+      .rg-form-scroll {
+        height: min(58vh, 480px); overflow-y: auto; -webkit-overflow-scrolling: touch;
+        overscroll-behavior: contain;
+        border: 1px solid var(--line); border-radius: 10px; background: var(--surface);
+        padding: 2px 12px 12px; margin-top: 10px;
       }
     </style>
   </head>
@@ -3432,6 +3792,7 @@
           <button type="button" data-rgform="coc6" class="active">6版</button>
           <button type="button" data-rgform="coc7">7版</button>
         </div>
+        <div class="rg-form-scroll" id="rgFormScroll">
         <div class="rg-grid">
           <label class="rg-field">名前<input id="rgName" type="text" autocomplete="off"></label>
           <label class="rg-field">よみ<input id="rgYomi" type="text" autocomplete="off"></label>
@@ -3483,11 +3844,14 @@
         <label class="rg-field">遭遇した超自然の存在<textarea id="rgEnc" class="lines-input rg-textarea" rows="2"></textarea></label>
         <label class="rg-field">魔導書・呪文・アーティファクト<textarea id="rgBooks" class="lines-input rg-textarea" rows="2"></textarea></label>
         <label class="rg-field">メモ・設定<textarea id="rgMemo" class="lines-input rg-textarea" rows="4"></textarea></label>
+        </div>
         <div class="img-add-row">
           <button type="button" class="entry-btn filled" id="rgSaveBtn">登録する</button>
           <button type="button" class="entry-btn sub" id="rgClearBtn">リセット</button>
         </div>
         <div class="set-hist-label">登録済みキャラ</div>
+        <p class="mini-note">キャラを長押しすると並べ替えモードになります。そのままドラッグすると登録順を入れ替えられます。</p>
+        <div id="rgListBar"></div>
         <div id="rgList"></div>
         <div class="set-hist-label">データの書き出し・読み込み</div>
         <p class="mini-note">キャラ・設定・セッション記録などをまとめてJSONファイルに書き出せます。機種変更のときは、書き出したファイルを読み込んでください（読み込むと今のデータは置き換わります）。</p>
@@ -3566,7 +3930,7 @@
         <button type="button" class="log-x" id="logImportClose" aria-label="閉じる">×</button>
       </div>
       <div class="import-body">
-        <p class="mini-note">ココフォリアのチャットログ（HTMLファイル）を選ぶか、ログの内容をそのまま貼り付けてください。保存はこの端末の中だけです。</p>
+        <p class="mini-note">ココフォリアのチャットログ（HTMLファイル）を選ぶか、ログの内容をそのまま貼り付けてください。ダイス結果だけでなく、セリフや地の文も含めて全ての発言を取り込みます。メイン・雑談・情報・秘匿（HO1／HO2など）のチャンネルは、読むときに左上のメニューから切り替えられます。保存はこの端末の中だけです。</p>
         <div class="img-add-row">
           <label class="img-add-btn">HTMLファイルを選ぶ<input type="file" id="logFile" accept=".html,.htm,.txt,text/html,text/plain" hidden></label>
           <span class="mini-note" id="logFileName"></span>
@@ -3582,11 +3946,31 @@
     <!-- ======== ログビューア ======== -->
     <div class="log-overlay" id="logViewer" role="dialog" aria-label="セッションログ">
       <div class="log-head">
+        <button type="button" class="log-menu-btn" id="logMenuBtn" aria-label="表示切り替えメニューを開く" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
         <div class="log-titlewrap"><div class="log-title" id="logViewTitle">ログ</div><div class="log-sub" id="logViewSub"></div></div>
         <button type="button" class="log-x" id="logClose" aria-label="閉じる">×</button>
       </div>
+      <div class="log-drawer-backdrop" id="logDrawerBackdrop"></div>
+      <aside class="log-drawer" id="logDrawer" aria-label="表示切り替えメニュー">
+        <div class="log-drawer-head"><span>表示の切り替え</span><button type="button" class="log-x" id="logDrawerClose" aria-label="メニューを閉じる">×</button></div>
+        <div class="log-drawer-body">
+          <div class="log-drawer-sec">チャンネル</div>
+          <div class="log-bulk">
+            <button type="button" class="entry-btn sub" id="logChAllOn">すべて表示</button>
+            <button type="button" class="entry-btn sub" id="logChAllOff">すべて隠す</button>
+          </div>
+          <p class="mini-note">チェックを付けたチャンネルだけを表示します。複数まとめて表示もできます。</p>
+          <div class="log-ch-list" id="logChannelList"></div>
+          <div class="log-drawer-sec">発言者</div>
+          <div class="log-bulk">
+            <button type="button" class="entry-btn sub" id="logSpkAllOn">すべて表示</button>
+            <button type="button" class="entry-btn sub" id="logSpkAllOff">すべて隠す</button>
+          </div>
+          <p class="mini-note">チェックを付けた発言者だけを表示します。</p>
+          <div class="log-ch-list" id="logSpeakerList"></div>
+        </div>
+      </aside>
       <div class="log-tools">
-        <div class="log-speakers" id="logSpeakers"></div>
         <div class="log-toolrow">
           <button type="button" class="entry-btn sub" id="logDiceBtn" aria-pressed="true">ダイス・システム表示：ON</button>
           <div class="log-search">
@@ -4321,6 +4705,7 @@
         if (rgb) bs.setProperty("--accent-rgb", rgb.r + ", " + rgb.g + ", " + rgb.b);
         if (t.base === "dark") {
           bs.setProperty("--surface", mixHex(acc, "#26292D", 0.90));
+          root.setProperty("--surface", mixHex(acc, "#26292D", 0.90));
           bs.setProperty("--surface2", mixHex(acc, "#26292D", 0.82));
           bs.setProperty("--line", mixHex(acc, "#26292D", 0.68));
           bs.setProperty("--tint-a", mixHex(acc, "#26292D", 0.84));
@@ -4330,6 +4715,7 @@
           bs.removeProperty("--shadow");
         } else {
           bs.setProperty("--surface", mixHex(acc, "#FFFFFF", 0.93));
+          root.setProperty("--surface", mixHex(acc, "#FFFFFF", 0.93));
           bs.setProperty("--surface2", mixHex(acc, "#FFFFFF", 0.85));
           bs.setProperty("--line", mixHex(acc, "#FFFFFF", 0.70));
           bs.setProperty("--muted", mixHex(acc, "#66737C", 0.30));
@@ -4372,6 +4758,18 @@
         CHARACTERS.forEach(function (x) { if (x.order === order) found = x; });
         return found;
       }
+      /* ---------- 登録順（並べ替え用） ----------
+         order は色・画像・ログなど全部の紐付けキーなので変えず、
+         表示上の登録順は seq で持つ（無いキャラは order で代用する）。
+         No. は seq 順に並べたときの位置（1から）で表示する */
+      function seqOf(c) { return (c && typeof c.seq === "number") ? c.seq : (c ? c.order : 0); }
+      function bySeq(a, b) { return seqOf(a) - seqOf(b) || a.order - b.order; }
+      function dispNo(c) {
+        if (!c) return 0;
+        var arr = CHARACTERS.slice().sort(bySeq);
+        for (var i = 0; i < arr.length; i++) if (arr[i].order === c.order) return i + 1;
+        return c.order;
+      }
       function getHomeOrder() {
         var v = parseInt(storeGet(HOME_KEY), 10);
         if (v && charByOrder(v)) return v;
@@ -4406,6 +4804,10 @@
         }
         $("tabBar").classList.toggle("show", name !== "detail");
         document.body.classList.toggle("tabbed", name !== "detail");
+        /* 「縦に戻す」フローティングボタンはホームには出さない（ホームには
+           アクションボタン側に切替ボタンがあるため）。他の画面では今までどおり出す */
+        var lef = $("landExitFab");
+        if (lef) lef.style.display = name === "home" ? "none" : "";
         if (name === "home") { try { refreshNextPlan(); } catch (e) {} try { layoutHomeBg(); } catch (e) {} }
         if (!keepScroll) { try { window.scrollTo(0, 0); var rf0 = $("rotFrame"); if (rf0 && rf0.scrollTo) rf0.scrollTo(0, 0); ["listView", "sessionView", "rankView", "planView", "detailView", "detailBody"].forEach(function (id) { var el = $(id); if (el) el.scrollTop = 0; }); } catch (e) {} }
       }
@@ -4431,9 +4833,9 @@
       function iconHTML(c, cls) {
         var initial = esc(c.name.replace(/[\s　]/g, "").charAt(0) || "?");
         if (c.icons && c.icons.length) {
-          return '<div class="iconwrap ' + (cls || "") + '"><img src="' + esc(c.icons[0]) + '" alt="' + esc(c.name) + 'のアイコン" loading="lazy" onerror="this.style.display=\'none\';this.parentNode.insertAdjacentHTML(\'beforeend\',\'<span class=&quot;initial&quot;>' + initial + '</span>\')"><span class="order-badge">No.' + c.order + "</span></div>";
+          return '<div class="iconwrap ' + (cls || "") + '"><img src="' + esc(c.icons[0]) + '" alt="' + esc(c.name) + 'のアイコン" loading="lazy" onerror="this.style.display=\'none\';this.parentNode.insertAdjacentHTML(\'beforeend\',\'<span class=&quot;initial&quot;>' + initial + '</span>\')"><span class="order-badge">No.' + dispNo(c) + "</span></div>";
         }
-        return '<div class="iconwrap ' + (cls || "") + '"><span class="initial">' + initial + '</span><span class="order-badge">No.' + c.order + "</span></div>";
+        return '<div class="iconwrap ' + (cls || "") + '"><span class="initial">' + initial + '</span><span class="order-badge">No.' + dispNo(c) + "</span></div>";
       }
 
       /* ---------- システム（6版／7版）切り替え ----------
@@ -4562,10 +4964,10 @@
           var hay = norm(c.name) + "|" + norm(c.yomi) + "|" + norm(jobOf(c)) + "|" + norm(tagOf(c)) + "|" + norm(scenarioOf(c));
           return hay.indexOf(q) !== -1;
         });
-        if (state.sort === "orderDesc") list.sort(function (a, b) { return b.order - a.order; });
+        if (state.sort === "orderDesc") list.sort(function (a, b) { return seqOf(b) - seqOf(a) || b.order - a.order; });
         else if (state.sort === "yomi") list.sort(function (a, b) { return (a.yomi || a.name).localeCompare(b.yomi || b.name, "ja"); });
         else if (state.sort === "san") list.sort(function (a, b) { return (sanOf(b) || 0) - (sanOf(a) || 0); });
-        else list.sort(function (a, b) { return a.order - b.order; });
+        else list.sort(bySeq);
         return list;
       }
 
@@ -5300,7 +5702,7 @@
           + '<button type="button" class="entry-btn sub" id="imgDelBtn" style="display:none">追加した画像を削除</button>'
           + "</div>"
           + '</div><div class="hero-text">'
-          + '<div class="hero-order">EXPLORER No.' + c.order + " / " + CHARACTERS.length + "</div>"
+          + '<div class="hero-order">EXPLORER No.' + dispNo(c) + " / " + CHARACTERS.length + "</div>"
           + '<h1 class="hero-name mincho">' + esc(c.name) + "</h1>"
           + (c.yomi ? '<div class="hero-yomi">' + esc(c.yomi) + "</div>" : "")
           + (jobOf(c) ? '<div class="hero-job">' + esc(jobOf(c)) + "</div>" : "")
@@ -5332,17 +5734,21 @@
           + '<div class="dpanel" data-panel="4"' + (detailTab === 4 ? "" : ' style="display:none"') + ">" + detailPanel4(c) + "</div>";
 
         // prev / next（スクロール領域の外の固定バー #detailNav に入れる）
+        // 登録順（seq順）で隣り合うキャラを前・次にする
         var prev = null, next = null;
-        CHARACTERS.forEach(function (x) {
-          if (x.order === order - 1) prev = x;
-          if (x.order === order + 1) next = x;
-        });
+        var seqArr = CHARACTERS.slice().sort(bySeq);
+        for (var si = 0; si < seqArr.length; si++) {
+          if (seqArr[si].order === order) {
+            prev = seqArr[si - 1] || null;
+            next = seqArr[si + 1] || null;
+          }
+        }
         $("detailNav").innerHTML =
           (prev ? '<button type="button" data-nav="' + prev.order + '"><span class="dir">‹ 前の探索者</span><span class="nm mincho">' + esc(prev.name) + "</span></button>" : '<button type="button" disabled><span class="dir">‹ 前の探索者</span><span class="nm">―</span></button>')
           + (next ? '<button type="button" data-nav="' + next.order + '"><span class="dir">次の探索者 ›</span><span class="nm mincho">' + esc(next.name) + "</span></button>" : '<button type="button" disabled><span class="dir">次の探索者 ›</span><span class="nm">―</span></button>');
 
         $("detailBody").innerHTML = html;
-        $("detailWhere").textContent = "No." + c.order + "　" + c.name;
+        $("detailWhere").textContent = "No." + dispNo(c) + "　" + c.name;
         showView("detail");
         try { location.hash = "c" + order; } catch (e) {}
 
@@ -5591,6 +5997,64 @@
         gachaTimers.forEach(function (t) { clearTimeout(t); clearInterval(t); });
         gachaTimers = [];
       }
+
+      /* ---------- ホームのバナーカルーセル：数秒ごとに自動で切り替え、矢印／ドットでも手動切替 ---------- */
+      var bannerIdx = 0;
+      var bannerTimer = null;
+      function stopBannerAuto() {
+        if (bannerTimer) { clearInterval(bannerTimer); bannerTimer = null; }
+      }
+      function setupBannerCarousel() {
+        var car = $("bannerCarousel");
+        if (!car) return;
+        var slides = car.querySelectorAll(".banner-slide");
+        var dots = car.querySelectorAll(".banner-dot");
+        if (!slides.length) return;
+        var apply = function (i) {
+          bannerIdx = ((i % slides.length) + slides.length) % slides.length;
+          for (var j = 0; j < slides.length; j++) {
+            var on = j === bannerIdx;
+            slides[j].classList.toggle("is-active", on);
+            slides[j].setAttribute("aria-hidden", on ? "false" : "true");
+            slides[j].tabIndex = on ? 0 : -1;
+          }
+          for (var k = 0; k < dots.length; k++) dots[k].classList.toggle("is-active", k === bannerIdx);
+        };
+        var reduced = false;
+        try { reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
+        var start = function () {
+          stopBannerAuto();
+          if (reduced || slides.length < 2) return;
+          bannerTimer = setInterval(function () {
+            if (document.hidden) return;
+            if (typeof currentView !== "undefined" && currentView !== "home") return;
+            var ov = $("gachaOverlay");
+            if (ov && ov.classList.contains("show")) return;
+            if (!$("bannerCarousel")) { stopBannerAuto(); return; }
+            apply(bannerIdx + 1);
+          }, 4200);
+        };
+        apply(bannerIdx);
+        var prev = $("bannerPrev"), next = $("bannerNext");
+        if (prev) prev.addEventListener("click", function () { apply(bannerIdx - 1); start(); });
+        if (next) next.addEventListener("click", function () { apply(bannerIdx + 1); start(); });
+        for (var d = 0; d < dots.length; d++) {
+          dots[d].addEventListener("click", function () {
+            apply(parseInt(this.getAttribute("data-banner-dot"), 10) || 0);
+            start();
+          });
+        }
+        var promos = car.querySelectorAll("[data-play-link]");
+        for (var p = 0; p < promos.length; p++) {
+          promos[p].addEventListener("click", function () {
+            var mode = this.getAttribute("data-play-link");
+            showView("rank");
+            setPlayMode(mode);
+          });
+        }
+        car.addEventListener("pointerdown", function () { start(); });
+        start();
+      }
       function artOf(c) { return (c.icons && c.icons.length > 1) ? c.icons[1] : (c.icons && c.icons[0]) || ""; }
       function playGacha() {
         if (!CHARACTERS.length) return;
@@ -5631,7 +6095,7 @@
         ov.classList.add("revealed");
         $("gachaPhase").textContent = "顕 現";
         $("gachaName").textContent = gachaChosen.name;
-        $("gachaSub").textContent = "No." + gachaChosen.order + (jobOf(gachaChosen) ? " ／ " + jobOf(gachaChosen) : "");
+        $("gachaSub").textContent = "No." + dispNo(gachaChosen) + (jobOf(gachaChosen) ? " ／ " + jobOf(gachaChosen) : "");
         $("gachaGo").style.display = "";
         $("gachaClose2").style.display = "";
         $("gachaTap").style.display = "";
@@ -5652,6 +6116,7 @@
 
       /* ---------- ホーム：まだ誰も登録されていないとき ---------- */
       function renderHomeEmpty() {
+        stopBannerAuto();
         var html = ""
           + '<div class="home-flex"><div class="home-stage">'
           + '<div class="home-bg" aria-hidden="true"></div>'
@@ -5677,6 +6142,7 @@
       }
 
       function renderHome() {
+        stopBannerAuto();
         if (!CHARACTERS.length) { renderHomeEmpty(); return; }
         var c = homeChar();
         var ab = c.abilities || {};
@@ -5706,7 +6172,7 @@
         });
 
         // ピックアップ（最近登録された3人）
-        var picks = CHARACTERS.slice().sort(function (a, b) { return b.order - a.order; }).slice(0, 3);
+        var picks = CHARACTERS.slice().sort(function (a, b) { return seqOf(b) - seqOf(a) || b.order - a.order; }).slice(0, 3);
         var faces = "";
         picks.forEach(function (p) {
           if (p.icons && p.icons[0]) faces += '<img src="' + esc(p.icons[0]) + '" alt="' + esc(p.name) + '" loading="lazy">';
@@ -5719,7 +6185,7 @@
           + '<div class="home-status">'
           + '<div class="home-player">'
           + (miniImg ? '<img src="' + esc(miniImg) + '" alt="">' : "")
-          + '<div><div class="p-no">EXPLORER No.' + c.order + '</div><div class="p-name mincho">' + esc(c.name) + "</div></div>"
+          + '<div><div class="p-no">EXPLORER No.' + dispNo(c) + '</div><div class="p-name mincho">' + esc(c.name) + "</div></div>"
           + "</div>"
           + '<div class="home-gauges">'
           + gaugeHTML("HP", ab["HP"], 20, "")
@@ -5735,7 +6201,7 @@
           + '<span class="art-hint">タップでセリフ</span>'
           + "</div>"
           + '<div class="home-nameplate">'
-          + '<div class="hn-order">No.' + c.order + " / " + CHARACTERS.length + "</div>"
+          + '<div class="hn-order">No.' + dispNo(c) + " / " + CHARACTERS.length + "</div>"
           + '<div class="hn-name mincho">' + esc(c.name) + "</div>"
           + (c.yomi ? '<div class="hn-yomi">' + esc(c.yomi) + "</div>" : "")
           + (jobOf(c) ? '<div class="hn-job">' + esc(jobOf(c)) + "</div>" : "")
@@ -5746,20 +6212,50 @@
           + '<div class="home-actions">'
           + '<button type="button" class="next-plan" id="homePlanBtn">' + nextPlanCardHTML() + "</button>"
           + '<div class="home-subbtns">'
-          + '<button type="button" id="homeDetailBtn">キャラ詳細</button>'
-          + '<button type="button" id="homeChangeBtn">ホームキャラ変更</button>'
-          + '<button type="button" id="homeShuffleBtn">おまかせ配置</button>'
+          + '<button type="button" id="homeDetailBtn" class="subbtn-ic" aria-label="キャラ詳細" title="キャラ詳細"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1.2-3.6 4-5.4 7.5-5.4s6.3 1.8 7.5 5.4"/></svg>キャラ詳細</button>'
+          + '<button type="button" id="homeChangeBtn" class="subbtn-ic" aria-label="ホームキャラ変更" title="ホームキャラ変更"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h13l-3-3M20 17H7l3 3"/></svg>ホームキャラ変更</button>'
+          + '<button type="button" id="homeShuffleBtn" class="subbtn-ic" aria-label="おまかせ配置" title="おまかせ配置"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="m15 15 6 6"/><path d="M4 4l5 5"/></svg>おまかせ配置</button>'
           + '<button type="button" id="landToggleBtn" class="land-toggle-btn" aria-pressed="false" aria-label="横画面レイアウトに切り替える" title="横画面レイアウト切替"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9a8 8 0 0 1 14.5-3L20 7.5"/><path d="M20 3v4.5h-4.5"/><path d="M20 15a8 8 0 0 1-14.5 3L4 16.5"/><path d="M4 21v-4.5h4.5"/></svg></button>'
           + '<button type="button" id="fsToggleBtn" class="fs-toggle-btn" aria-pressed="false" aria-label="全画面表示に切り替える" title="全画面表示"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H4v5"/><path d="M15 4h5v5"/><path d="M9 20H4v-5"/><path d="M15 20h5v-5"/></svg></button>'
           + "</div></div></div>"
           + '<div class="home-body">'
-          + '<button type="button" class="gacha-banner" id="gachaBanner">'
+          + '<div class="banner-carousel" id="bannerCarousel">'
+          + '<button type="button" class="gacha-banner banner-slide is-active" id="gachaBanner" aria-label="深淵ピックアップ召喚（タップで召喚）">'
           + '<span class="gacha-ribbon">期間限定</span>'
           + '<div class="gacha-title mincho">深淵ピックアップ召喚</div>'
           + '<div class="gacha-sub">新着の探索者 ' + picks.map(function (p) { return esc(p.name); }).join("・") + " が顕現中…？</div>"
           + '<div class="gacha-note">※これは架空の飾りバナーです。実際のガチャ・課金要素はありません。</div>'
           + '<span class="gacha-faces">' + faces + "</span>"
           + "</button>"
+          + '<button type="button" class="gacha-banner promo-banner promo-tier banner-slide" data-play-link="tier" aria-label="ティア表を作る（あそぶへ）">'
+          + '<span class="gacha-ribbon">あそぶ</span>'
+          + '<div class="gacha-title mincho">ティア表をつくろう！</div>'
+          + '<div class="gacha-sub">アイコンを並べて、探索者のティア表を作ろう</div>'
+          + '<div class="gacha-note">タップで「あそぶ」のティア表へ</div>'
+          + '<span class="promo-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3.5" y="4" width="17" height="4.6" rx="1.2"/><rect x="3.5" y="9.7" width="17" height="4.6" rx="1.2"/><rect x="3.5" y="15.4" width="17" height="4.6" rx="1.2"/></svg></span>'
+          + "</button>"
+          + '<button type="button" class="gacha-banner promo-banner promo-rank banner-slide" data-play-link="rank" aria-label="ランキングを見る（あそぶへ）">'
+          + '<span class="gacha-ribbon">あそぶ</span>'
+          + '<div class="gacha-title mincho">ランキング確認してね！</div>'
+          + '<div class="gacha-sub">能力値・技能・記録…いちばんは誰？</div>'
+          + '<div class="gacha-note">タップで「あそぶ」のランキングへ</div>'
+          + '<span class="promo-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 20v-7M12 20V5M19 20v-10"/></svg></span>'
+          + "</button>"
+          + '<button type="button" class="gacha-banner promo-banner promo-matrix banner-slide" data-play-link="matrix" aria-label="4象限マトリックス（あそぶへ）">'
+          + '<span class="gacha-ribbon">あそぶ</span>'
+          + '<div class="gacha-title mincho">4象限で並べてみよう</div>'
+          + '<div class="gacha-sub">アイコンを自由に置いて眺めるマトリックス</div>'
+          + '<div class="gacha-note">タップで「あそぶ」の4象限へ</div>'
+          + '<span class="promo-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M12 4v16M4 12h16"/></svg></span>'
+          + "</button>"
+          + '<button type="button" class="banner-arrow prev" id="bannerPrev" aria-label="前のバナー"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5 8 12l6.5 7"/></svg></button>'
+          + '<button type="button" class="banner-arrow next" id="bannerNext" aria-label="次のバナー"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 5 16 12l-6.5 7"/></svg></button>'
+          + '<div class="banner-dots" aria-label="バナーの切り替え">'
+          + '<button type="button" class="banner-dot is-active" data-banner-dot="0" aria-label="バナー1：深淵ピックアップ召喚"></button>'
+          + '<button type="button" class="banner-dot" data-banner-dot="1" aria-label="バナー2：ティア表"></button>'
+          + '<button type="button" class="banner-dot" data-banner-dot="2" aria-label="バナー3：ランキング"></button>'
+          + '<button type="button" class="banner-dot" data-banner-dot="3" aria-label="バナー4：4象限"></button>'
+          + "</div></div>"
           + '<button type="button" class="news-strip" id="newsStrip">'
           + '<span class="news-label">お知らせ</span>'
           + '<span class="news-text">探索者 ' + CHARACTERS.length + " 人の記録を編纂中。通過したシナリオは「セッション」から確認できます。</span>"
@@ -5795,6 +6291,7 @@
         if (fsBtn) { updateFsBtn(); fsBtn.addEventListener("click", toggleFullscreen); }
         applyLandMode();
         $("gachaBanner").addEventListener("click", function () { playGacha(); });
+        setupBannerCarousel();
         var tiles = $("homeView").querySelectorAll("[data-goto]");
         for (var i = 0; i < tiles.length; i++) {
           tiles[i].addEventListener("click", function () { showView(this.getAttribute("data-goto")); });
@@ -5853,9 +6350,9 @@
           html += '<div class="empty"><span class="mincho">まだ登録されていません</span>このシステムの探索者はまだ登録されていません。登録されると、ここに表示されます。</div>';
         }
         var sorted = chars.slice();
-        if (ssort === "orderDesc") sorted.sort(function (a, b) { return b.order - a.order; });
+        if (ssort === "orderDesc") sorted.sort(function (a, b) { return seqOf(b) - seqOf(a) || b.order - a.order; });
         else if (ssort === "yomi") sorted.sort(function (a, b) { return (a.yomi || a.name).localeCompare(b.yomi || b.name, "ja") || a.order - b.order; });
-        else sorted.sort(function (a, b) { return a.order - b.order; });
+        else sorted.sort(bySeq);
         sorted.forEach(function (c) {
           var scen = scenarioOf(c).trim();
           var enc = ((c.knowledge || {})["遭遇した超自然の存在"] || "").trim();
@@ -5868,7 +6365,7 @@
                 ? '<img src="' + esc(c.icons[0]) + '" alt="" loading="lazy" onerror="this.style.display=\'none\'">'
                 : '<span class="s-initial">' + initial + "</span>")
             + '<span class="s-main">'
-            + '<span class="s-name"><span class="s-no">No.' + c.order + "</span>" + esc(c.name) + "</span>"
+            + '<span class="s-name"><span class="s-no">No.' + dispNo(c) + "</span>" + esc(c.name) + "</span>"
             + (sub ? '<span class="s-sub">' + esc(sub) + "</span>" : "")
             + "</span>"
             + '<span class="s-badge' + (has ? "" : " none") + '">' + (has ? "履歴あり" : "記録なし") + "</span>"
@@ -6464,7 +6961,7 @@
           var v = rankValueOf(c, rankMetricId);
           if (v != null) rows.push({ c: c, v: v });
         });
-        rows.sort(function (a, b) { return b.v - a.v || a.c.order - b.c.order; });
+        rows.sort(function (a, b) { return b.v - a.v || seqOf(a.c) - seqOf(b.c) || a.c.order - b.c.order; });
         var max = rows.length ? rows[0].v : 0;
         $("rankSub").textContent = rankSysMeta().label + " ・ " + meta.label + " が高い順 ／ " + rows.length + " 人";
         var note = "";
@@ -6489,7 +6986,7 @@
                 ? '<img src="' + esc(c.icons[0]) + '" alt="" loading="lazy" onerror="this.style.display=\'none\'">'
                 : '<span class="rk-initial">' + initial + "</span>")
             + '<span class="rank-main">'
-            + '<span class="rank-name"><span class="rk-no">No.' + c.order + "</span>" + esc(c.name) + "</span>"
+            + '<span class="rank-name"><span class="rk-no">No.' + dispNo(c) + "</span>" + esc(c.name) + "</span>"
             + (sub ? '<span class="rank-sub">' + esc(sub) + "</span>" : "")
             + '<span class="rank-bar"><i style="width:' + pct + '%"></i></span>'
             + "</span>"
@@ -7205,6 +7702,30 @@
         presentLogImport("ログを追加：" + item.title, "キャラに紐づかないログ（" + item.role + "）");
       }
       function closeLogImport() { $("logImport").classList.remove("show"); }
+      /* ---------- ログのチャンネル（タブ）判定 ----------
+         main＝メイン／other＝雑談／info＝情報、それ以外（HO1・HO2・HO・KP用など）は
+         秘匿系として、ログに実在するチャンネル名そのままで扱う */
+      function normalizeTab(tab) {
+        return String(tab == null ? "" : tab).trim().replace(/^\[/, "").replace(/\]$/, "").trim();
+      }
+      function channelKeyOf(tab) {
+        var t = normalizeTab(tab);
+        if (!t) return "";
+        var low = t.toLowerCase();
+        if (low === "main" || t === "メイン") return "main";
+        if (low === "other" || t === "雑談") return "other";
+        if (low === "info" || t === "情報") return "info";
+        return "secret";
+      }
+      function channelLabel(tab) {
+        var k = channelKeyOf(tab);
+        if (k === "main") return "メイン";
+        if (k === "other") return "雑談";
+        if (k === "info") return "情報";
+        var t = normalizeTab(tab);
+        return t || "タブなし";
+      }
+      function isSecretTab(tab) { return channelKeyOf(tab) === "secret"; }
       function parseCcoLog(text) {
         text = String(text == null ? "" : text);
         var msgs = [];
@@ -7268,11 +7789,42 @@
         if (/<\s*(p|div|span|html|body)[\s>]/i.test(text)) {
           try {
             var doc = new DOMParser().parseFromString(text, "text/html");
-            var ps = doc.querySelectorAll("p");
-            if (!ps.length) ps = doc.querySelectorAll("div");
-            for (var i = 0; i < ps.length; i++) {
-              var mm = parseEl(ps[i]);
-              if (mm.text || mm.name) msgs.push(mm);
+            /* ココフォリアのログビューア形式（.message-item）：発言ごとに
+               チャンネル（.tab-text）／発言者（.message-user-text）／本文
+               （.message-content-text）が分かれているので、ダイス結果だけでなく
+               セリフ・地の文も含めて1件ずつそのまま取り込む */
+            var items = doc.querySelectorAll(".message-item");
+            if (items.length) {
+              for (var mi = 0; mi < items.length; mi++) {
+                var item = items[mi];
+                var tabEl = item.querySelector(".tab-text");
+                var mtab = tabEl ? tabEl.textContent.trim() : "";
+                if (!mtab) {
+                  var host = item.parentElement, hops = 0;
+                  while (host && hops < 3 && !mtab) {
+                    var cls = (host.getAttribute && host.getAttribute("class")) || "";
+                    var cm = cls.match(/(?:^|\s)tab-(\S+)/);
+                    if (cm) mtab = cm[1];
+                    host = host.parentElement; hops++;
+                  }
+                }
+                var nameEl = item.querySelector(".message-user-text");
+                var mname = nameEl ? nameEl.textContent.trim() : "";
+                var mcolor = "";
+                if (nameEl) { try { mcolor = nameEl.style.color || ""; } catch (e2) {} }
+                var contentEl = item.querySelector(".message-content-text");
+                var mbody = contentEl ? elText(contentEl) : "";
+                mbody = mbody.replace(/\r\n/g, "\n").replace(/[ \t]+\n/g, "\n").replace(/\n[ \t]+/g, "\n").trim();
+                if (mbody || mname) msgs.push({ tab: normalizeTab(mtab), name: mname, color: mcolor, text: mbody });
+              }
+            }
+            if (!msgs.length) {
+              var ps = doc.querySelectorAll("p");
+              if (!ps.length) ps = doc.querySelectorAll("div");
+              for (var i = 0; i < ps.length; i++) {
+                var mm = parseEl(ps[i]);
+                if (mm.text || mm.name) msgs.push(mm);
+              }
             }
           } catch (e) {}
         }
@@ -7369,10 +7921,16 @@
             colorMap[m[1]] = m[2] || SPK_COLORS[(speakers.length - 1) % SPK_COLORS.length];
           }
         });
+        var channels = [];
+        data.msgs.forEach(function (m) {
+          var t = normalizeTab(m[0]);
+          if (channels.indexOf(t) === -1) channels.push(t);
+        });
         var mark = marksAll[key] || 0;
         logView = {
           order: extra.order || 0, kind: extra.kind || "", title: title, key: key, data: data,
           speakers: speakers, colorMap: colorMap, off: {},
+          channels: channels, chOff: {},
           showDice: true, query: "", shown: Math.max(150, mark), resumed: mark > 0, bannerOff: false
         };
         if (extra.standId) logView.standId = extra.standId;
@@ -7381,7 +7939,9 @@
         var delBtn0 = $("logDel");
         if (delBtn0) { delBtn0.removeAttribute("data-armed"); delBtn0.textContent = "ログを削除"; }
         $("logSearch").value = "";
-        buildSpeakerChips();
+        buildSpeakerMenu();
+        buildChannelMenu();
+        setLogDrawer(false);
         syncDiceBtn();
         $("logViewer").classList.add("show");
         renderLogBody();
@@ -7411,21 +7971,107 @@
           }
         }
         logView = null;
+        setLogDrawer(false);
+        syncMenuBtn();
         $("logViewer").classList.remove("show");
       }
-      function buildSpeakerChips() {
-        $("logSpeakers").innerHTML = logView.speakers.map(function (n) {
-          return '<button type="button" class="spk-chip" data-spk="' + esc(n) + '"><i style="background:' + esc(logView.colorMap[n]) + '"></i>' + esc(n) + "</button>";
+      function buildSpeakerMenu() {
+        var list = $("logSpeakerList");
+        if (!list || !logView) return;
+        var counts = {};
+        logView.data.msgs.forEach(function (m) {
+          if (m[1]) counts[m[1]] = (counts[m[1]] || 0) + 1;
+        });
+        list.innerHTML = logView.speakers.map(function (n, idx) {
+          var off = !!logView.off[n];
+          return '<label class="log-ch-row' + (off ? " off" : "") + '">'
+            + '<input type="checkbox" data-spkidx="' + idx + '"' + (off ? "" : " checked") + ">"
+            + '<span class="log-spk-dot" style="background:' + esc(logView.colorMap[n]) + '"></span>'
+            + '<span class="log-ch-name">' + esc(n) + "</span>"
+            + '<span class="log-ch-count">' + (counts[n] || 0) + " 件</span></label>";
         }).join("");
-        var chips = $("logSpeakers").querySelectorAll(".spk-chip");
-        for (var i = 0; i < chips.length; i++) {
-          chips[i].addEventListener("click", function () {
-            var n = this.getAttribute("data-spk");
-            logView.off[n] = !logView.off[n];
-            this.classList.toggle("off", !!logView.off[n]);
+        var boxes = list.querySelectorAll("input[data-spkidx]");
+        for (var i = 0; i < boxes.length; i++) {
+          boxes[i].addEventListener("change", function () {
+            var n = logView.speakers[Number(this.getAttribute("data-spkidx"))];
+            logView.off[n] = !this.checked;
+            var row = this.closest ? this.closest(".log-ch-row") : null;
+            if (row) row.classList.toggle("off", !this.checked);
+            syncMenuBtn();
             renderLogBody();
           });
         }
+        syncMenuBtn();
+      }
+      function anySpeakerOff() {
+        if (!logView || !logView.off) return false;
+        return Object.keys(logView.off).some(function (k) { return logView.off[k]; });
+      }
+      function setAllSpeakers(on) {
+        if (!logView) return;
+        logView.speakers.forEach(function (n) { logView.off[n] = !on; });
+        buildSpeakerMenu();
+        renderLogBody();
+      }
+      /* ---------- チャンネルメニュー（☰ドロワー） ---------- */
+      function orderedChannels() {
+        if (!logView) return [];
+        var rank = { main: 0, other: 1, info: 2, secret: 3, "": 4 };
+        return logView.channels.map(function (t, i) { return { t: t, i: i }; }).sort(function (a, b) {
+          var ra = rank[channelKeyOf(a.t)], rb = rank[channelKeyOf(b.t)];
+          if (ra !== rb) return ra - rb;
+          return a.i - b.i;
+        }).map(function (x) { return x.t; });
+      }
+      function buildChannelMenu() {
+        var list = $("logChannelList");
+        if (!list || !logView) return;
+        var counts = {};
+        logView.data.msgs.forEach(function (m) {
+          var t = normalizeTab(m[0]);
+          counts[t] = (counts[t] || 0) + 1;
+        });
+        var ordered = orderedChannels();
+        list.innerHTML = ordered.map(function (t, idx) {
+          var off = !!logView.chOff[t];
+          return '<label class="log-ch-row' + (off ? " off" : "") + '">'
+            + '<input type="checkbox" data-chidx="' + idx + '"' + (off ? "" : " checked") + ">"
+            + '<span class="log-ch-name">' + esc(channelLabel(t)) + "</span>"
+            + (isSecretTab(t) ? '<span class="log-ch-secret">秘匿</span>' : "")
+            + '<span class="log-ch-count">' + (counts[t] || 0) + " 件</span></label>";
+        }).join("");
+        var boxes = list.querySelectorAll("input[data-chidx]");
+        for (var i = 0; i < boxes.length; i++) {
+          boxes[i].addEventListener("change", function () {
+            var t = ordered[Number(this.getAttribute("data-chidx"))];
+            logView.chOff[t] = !this.checked;
+            var row = this.closest ? this.closest(".log-ch-row") : null;
+            if (row) row.classList.toggle("off", !this.checked);
+            syncMenuBtn();
+            renderLogBody();
+          });
+        }
+        syncMenuBtn();
+      }
+      function anyChannelOff() {
+        if (!logView || !logView.chOff) return false;
+        return Object.keys(logView.chOff).some(function (k) { return logView.chOff[k]; });
+      }
+      function syncMenuBtn() {
+        var b = $("logMenuBtn");
+        if (b) b.classList.toggle("filtered", anyChannelOff() || anySpeakerOff());
+      }
+      function setLogDrawer(open) {
+        var d = $("logDrawer"), bd = $("logDrawerBackdrop"), b = $("logMenuBtn");
+        if (d) d.classList.toggle("show", !!open);
+        if (bd) bd.classList.toggle("show", !!open);
+        if (b) b.setAttribute("aria-expanded", open ? "true" : "false");
+      }
+      function setAllChannels(on) {
+        if (!logView) return;
+        logView.channels.forEach(function (t) { logView.chOff[t] = !on; });
+        buildChannelMenu();
+        renderLogBody();
       }
       function syncDiceBtn() {
         var b = $("logDiceBtn");
@@ -7436,7 +8082,8 @@
       function logFiltered() {
         var out = [];
         logView.data.msgs.forEach(function (m, i) {
-          var msg = { tab: m[0], name: m[1], color: m[2], text: m[3], idx: i };
+          var msg = { tab: normalizeTab(m[0]), name: m[1], color: m[2], text: m[3], idx: i };
+          if (logView.chOff && logView.chOff[msg.tab]) return;
           if (logView.off[msg.name]) return;
           if (!logView.showDice && isDiceMsg(msg)) return;
           if (logView.query && msg.text.indexOf(logView.query) === -1 && (msg.name || "").indexOf(logView.query) === -1) return;
@@ -7457,13 +8104,13 @@
         var show = list.slice(0, logView.shown);
         var html = "";
         var mark = marksAll[logView.key] || 0;
-        if (logView.resumed && !logView.bannerOff && mark > 0) {
+        if (logView.resumed && !logView.bannerOff && mark > 0 && !anyChannelOff()) {
           html += '<div class="log-banner"><span>しおり：前回 ' + mark + ' 件目まで読みました。その続きから表示しています。</span>'
             + '<button type="button" class="entry-btn sub" id="logFromStart">はじめから読む</button></div>';
         }
         show.forEach(function (m) {
           html += '<div class="log-msg' + (isDiceMsg(m) ? " dice" : "") + '">'
-            + '<div class="lm-top">' + (m.tab ? '<span class="log-tab">' + esc(m.tab) + "</span>" : "")
+            + '<div class="lm-top">' + (m.tab ? '<span class="log-tab' + (isSecretTab(m.tab) ? " secret" : "") + '">' + esc(channelLabel(m.tab)) + "</span>" : "")
             + '<span class="log-name" style="color:' + esc(speakerColorOf(m)) + '">' + esc(m.name || "―") + "</span></div>"
             + '<div class="log-text">' + highlightText(m.text, logView.query) + "</div></div>";
         });
@@ -7474,7 +8121,7 @@
           html += '<p class="mini-note" style="text-align:center">― ログの終わり ―</p>';
         }
         $("logBody").innerHTML = html;
-        $("logCount").textContent = "表示 " + Math.min(logView.shown, total) + " / " + total + " 件" + (logView.query ? "（検索：" + logView.query + "）" : "");
+        $("logCount").textContent = "表示 " + Math.min(logView.shown, total) + " / " + total + " 件" + (anyChannelOff() ? "（チャンネル絞り込み中）" : "") + (logView.query ? "（検索：" + logView.query + "）" : "");
         var more = $("logMore");
         if (more) {
           more.addEventListener("click", function () {
@@ -7508,6 +8155,15 @@
       /* ---------- ログまわりの静的UIの配線 ---------- */
       function bindLogUI() {
         $("logClose").addEventListener("click", closeLogViewer);
+        $("logMenuBtn").addEventListener("click", function () {
+          setLogDrawer(!$("logDrawer").classList.contains("show"));
+        });
+        $("logDrawerClose").addEventListener("click", function () { setLogDrawer(false); });
+        $("logDrawerBackdrop").addEventListener("click", function () { setLogDrawer(false); });
+        $("logChAllOn").addEventListener("click", function () { setAllChannels(true); });
+        $("logChAllOff").addEventListener("click", function () { setAllChannels(false); });
+        $("logSpkAllOn").addEventListener("click", function () { setAllSpeakers(true); });
+        $("logSpkAllOff").addEventListener("click", function () { setAllSpeakers(false); });
         $("logDiceBtn").addEventListener("click", function () {
           if (!logView) return;
           logView.showDice = !logView.showDice;
@@ -7565,7 +8221,8 @@
         });
         document.addEventListener("keydown", function (e) {
           if (e.key !== "Escape") return;
-          if ($("logViewer").classList.contains("show")) { e.stopPropagation(); closeLogViewer(); }
+          if ($("logDrawer").classList.contains("show")) { e.stopPropagation(); setLogDrawer(false); }
+          else if ($("logViewer").classList.contains("show")) { e.stopPropagation(); closeLogViewer(); }
           else if ($("logImport").classList.contains("show")) { e.stopPropagation(); closeLogImport(); }
         }, true);
       }
@@ -7609,15 +8266,19 @@
         if (rf) {
           if (landManual && portrait) {
             /* フレームの幅（＝回転後の横の長さ）は見えている高さに合わせる。
-               visualViewport が innerHeight とほぼ同じ場合は、バーの裏まで
-               含む全高を掴んでいる可能性があるため安全マージンを引く */
-            var frameW = vh;
-            if (Math.abs(vh - window.innerHeight) < 4) {
+               スタンドアロン（ホーム画面からアプリとして開く）では画面全体が
+               そのまま表示領域なので、visualViewport の値をそのまま使い、
+               画面いっぱいに広げる。アプリ内WebViewで visualViewport が
+               innerHeight とほぼ同じ場合は、バーの裏まで含む全高を掴んで
+               いる可能性があるため安全マージンを引く */
+            var frameW = Math.round(vh);
+            if (!isStandalone() && Math.abs(vh - window.innerHeight) < 4) {
               frameW = Math.round(window.innerHeight * 0.87);
             }
+            var frameH = Math.round(vw);
             rf.style.width = frameW + "px";
-            rf.style.height = vw + "px";
-            rf.style.transform = "translateX(" + vw + "px) rotate(90deg)";
+            rf.style.height = frameH + "px";
+            rf.style.transform = "translateX(" + frameH + "px) rotate(90deg)";
           } else {
             rf.style.width = "";
             rf.style.height = "";
@@ -8168,18 +8829,26 @@ memo: memo, backstory: backstory, san_now: sanNow, san_max: sanMax, db: db || ""
 name: name, yomi: yomi, system: sysId
 };
 }
+/* 登録順（seq）の次の番号。seq が無いキャラは order で代用して最大値を取る */
+function rgNextSeq() {
+var m = 0;
+CHARACTERS.forEach(function (x) { var s = (typeof x.seq === "number") ? x.seq : x.order; if (s > m) m = s; });
+return m + 1;
+}
 /* 同じシステム・同じ名前があれば上書き（番号と、読み取れなかった画像は引き継ぐ） */
 function rgUpsertParsed(c) {
 for (var i = 0; i < CHARACTERS.length; i++) {
 var x = CHARACTERS[i];
 if (sysOf(x) === c.system && x.name === c.name) {
 c.order = x.order;
+if (typeof x.seq === "number") c.seq = x.seq;
 if (!c.icons.length && x.icons) c.icons = x.icons;
 CHARACTERS[i] = c;
 return true;
 }
 }
 c.order = nextOrder();
+c.seq = rgNextSeq();
 CHARACTERS.push(c);
 return false;
 }
@@ -8326,6 +8995,141 @@ rgAfterDataChange();
 renderRegList();
 }
 
+/* ---------- 登録順の並べ替え（長押し→ドラッグ） ---------- */
+var rgReorderMode = false;
+var rgSuppressClickUntil = 0;
+function rgSeqSorted() {
+return CHARACTERS.slice().sort(function (a, b) {
+var sa = (typeof a.seq === "number") ? a.seq : a.order;
+var sb = (typeof b.seq === "number") ? b.seq : b.order;
+return sa - sb || a.order - b.order;
+});
+}
+function rgApplySeq(orderedIds) {
+/* 並び順は seq に保存する（order は色・画像・ログの紐付けキーなので変えない） */
+orderedIds.forEach(function (oid, idx) {
+var c = charByOrder(oid);
+if (c) c.seq = idx + 1;
+});
+saveChars();
+rgAfterDataChange();
+}
+function rgInitReorderDrag(box) {
+if (!box || box._rgDragInit) return;
+box._rgDragInit = true;
+var pending = null;
+var drag = null;
+function itemOf(t) {
+var el = (t && t.closest) ? t.closest(".rg-list-item") : null;
+return (el && box.contains(el)) ? el : null;
+}
+function clearPending() {
+if (pending && pending.timer) clearTimeout(pending.timer);
+pending = null;
+}
+function autoScrollStep() {
+if (!drag) return;
+var rect = box.getBoundingClientRect();
+var EDGE = 46, STEP = 8;
+if (drag.lastY < rect.top + EDGE && box.scrollTop > 0) box.scrollTop -= STEP;
+else if (drag.lastY > rect.bottom - EDGE) box.scrollTop += STEP;
+}
+function refreshDrag() {
+if (!drag) return;
+drag.dy = (drag.lastY - drag.startY) + (box.scrollTop - drag.scrollStart);
+drag.el.style.transform = "translateY(" + drag.dy + "px)";
+var center = drag.top + drag.dy + drag.h / 2;
+var others = drag.items.filter(function (_, i) { return i !== drag.from; });
+var to = 0;
+others.forEach(function (it) {
+var oi = drag.items.indexOf(it);
+if (drag.tops[oi] + drag.heights[oi] / 2 < center) to++;
+});
+drag.to = to;
+var newOrder = others.slice();
+newOrder.splice(to, 0, drag.el);
+var y = drag.tops[0];
+var newTop = {};
+newOrder.forEach(function (it) { newTop[it.getAttribute("data-rgitem")] = y; y += it.offsetHeight; });
+others.forEach(function (it) {
+var d = newTop[it.getAttribute("data-rgitem")] - drag.tops[drag.items.indexOf(it)];
+it.style.transform = d ? "translateY(" + d + "px)" : "";
+});
+}
+function startDrag(srcEv, el, id) {
+var items = Array.prototype.slice.call(box.querySelectorAll(".rg-list-item"));
+var idx = items.indexOf(el);
+if (idx < 0) return;
+drag = {
+el: el, id: id, items: items, from: idx, to: idx,
+tops: items.map(function (it) { return it.offsetTop; }),
+heights: items.map(function (it) { return it.offsetHeight; }),
+startY: srcEv.clientY, lastY: srcEv.clientY,
+scrollStart: box.scrollTop, pid: (srcEv.pointerId != null ? srcEv.pointerId : null), dy: 0, timer: 0
+};
+drag.top = drag.tops[idx];
+drag.h = drag.heights[idx];
+box.classList.add("rg-dragging-now");
+el.classList.add("rg-dragging");
+items.forEach(function (it) { if (it !== el) it.classList.add("rg-shift"); });
+rgSuppressClickUntil = Date.now() + 500;
+drag.timer = setInterval(function () { autoScrollStep(); refreshDrag(); }, 60);
+refreshDrag();
+}
+function endDrag(commit) {
+if (!drag) return;
+var d = drag;
+drag = null;
+if (d.timer) clearInterval(d.timer);
+box.classList.remove("rg-dragging-now");
+var ids = d.items.map(function (it) { return parseInt(it.getAttribute("data-rgitem"), 10); });
+var movedId = ids.splice(d.from, 1)[0];
+ids.splice(d.to, 0, movedId);
+rgSuppressClickUntil = Date.now() + 400;
+if (commit && d.to !== d.from) rgApplySeq(ids);
+renderRegList();
+}
+box.addEventListener("pointerdown", function (e) {
+if (drag) return;
+if (e.button != null && e.button > 0) return;
+var el = itemOf(e.target);
+if (!el) return;
+var id = parseInt(el.getAttribute("data-rgitem"), 10);
+if (rgReorderMode) { startDrag(e, el, id); return; }
+clearPending();
+var p = { el: el, id: id, startX: e.clientX, startY: e.clientY, ev: e, timer: 0 };
+pending = p;
+p.timer = setTimeout(function () {
+if (pending !== p) return;
+pending = null;
+rgReorderMode = true;
+renderRegList();
+if (navigator.vibrate) { try { navigator.vibrate(12); } catch (err) {} }
+var nel = box.querySelector('[data-rgitem="' + p.id + '"]');
+if (nel) startDrag(p.ev, nel, p.id);
+}, 450);
+});
+window.addEventListener("pointermove", function (e) {
+if (pending) {
+var dx = e.clientX - pending.startX, dy = e.clientY - pending.startY;
+if (dx * dx + dy * dy > 121) clearPending();
+return;
+}
+if (!drag) return;
+if (drag.pid != null && e.pointerId != null && e.pointerId !== drag.pid) return;
+drag.lastY = e.clientY;
+autoScrollStep();
+refreshDrag();
+if (e.cancelable) e.preventDefault();
+}, { passive: false });
+window.addEventListener("pointerup", function () { clearPending(); if (drag) endDrag(true); });
+window.addEventListener("pointercancel", function () { clearPending(); if (drag) endDrag(false); });
+box.addEventListener("click", function (e) {
+if (Date.now() < rgSuppressClickUntil) { e.preventDefault(); e.stopPropagation(); }
+}, true);
+box.addEventListener("contextmenu", function (e) { if (rgReorderMode) e.preventDefault(); });
+}
+
 /* ---------- 登録済みリスト ---------- */
 function renderRegList() {
 var box = $("rgList");
@@ -8334,17 +9138,27 @@ if (!CHARACTERS.length) {
 box.innerHTML = '<p class="mini-note">まだ登録されていません。</p>';
 return;
 }
-var sorted = CHARACTERS.slice().sort(function (a, b) { return a.order - b.order;});
-box.innerHTML = sorted.map(function (c) {
+var sorted = rgSeqSorted();
+box.classList.toggle("rg-reorder", rgReorderMode);
+var bar = $("rgListBar");
+if (bar) {
+bar.innerHTML = rgReorderMode ? '<div class="rg-reorder-bar"><span>並べ替え中：キャラをドラッグで移動できます</span><button type="button" class="entry-btn filled" id="rgReorderDone">完了</button></div>' : "";
+var doneBtn = $("rgReorderDone");
+if (doneBtn) doneBtn.addEventListener("click", function () { rgReorderMode = false; renderRegList(); });
+}
+box.innerHTML = sorted.map(function (c, idx) {
 var initial = esc(c.name.replace(/[\s　]/g, "").charAt(0) || "?");
-return '<div class="rg-list-item">'
+return '<div class="rg-list-item" data-rgitem="' + c.order + '">'
 + (c.icons && c.icons[0]
 ? '<img class="rg-list-ic" src="' + esc(c.icons[0]) + '" alt="" onerror="this.style.display=\'none\'">'
 : '<span class="rg-list-ini">' + initial + "</span>")
 + '<div class="rg-list-main"><div class="rg-list-name"><span class="rg-badge">' + esc(RG_SYS_LABEL[sysOf(c)] || "") + "</span>" + esc(c.name) + "</div>"
-+ '<div class="rg-list-sub">' + esc(jobOf(c) || "") + "</div></div>"
-+ '<button type="button" class="entry-btn sub" data-rgedit="' + c.order + '">編集</button>'
-+ '<button type="button" class="entry-btn sub danger" data-rgdel="' + c.order + '">削除</button></div>';
++ '<div class="rg-list-sub">No.' + (idx + 1) + (jobOf(c) ? " ・ " + esc(jobOf(c)) : "") + "</div></div>"
++ (rgEditingOrder && c.order === rgEditingOrder
+? '<button type="button" class="entry-btn sub" data-rgcancel="' + c.order + '">キャンセル</button>'
+: '<button type="button" class="entry-btn sub" data-rgedit="' + c.order + '">編集</button>')
++ '<button type="button" class="entry-btn sub danger" data-rgdel="' + c.order + '">削除</button>'
++ '<span class="rg-grip" aria-hidden="true">≡</span></div>';
 }).join("");
 var edits = box.querySelectorAll("[data-rgedit]");
 for (var i = 0; i < edits.length; i++) {
@@ -8352,6 +9166,7 @@ edits[i].addEventListener("click", function () {
 var c = charByOrder(parseInt(this.getAttribute("data-rgedit"), 10));
 if (!c) return;
 rgFillForm(c);
+renderRegList();
 var head = $("rgFormHead");
 if (head && head.scrollIntoView) head.scrollIntoView({ block: "start"});
 toast("「" + c.name + "」をフォームに読み込みました");
@@ -8371,6 +9186,15 @@ setTimeout(function () { self.removeAttribute("data-armed"); self.textContent = 
 }
 });
 }
+var cancels = box.querySelectorAll("[data-rgcancel]");
+for (var ci = 0; ci < cancels.length; ci++) {
+cancels[ci].addEventListener("click", function () {
+rgClearForm();
+renderRegList();
+toast("編集をやめました");
+});
+}
+rgInitReorderDrag(box);
 }
 
 /* ---------- ZIP一括登録 ---------- */
@@ -8378,11 +9202,11 @@ function rgZipResultHTML(results, note) {
 var ok = results.filter(function (r) { return r.ok;}).length;
 var h = '<div class="rg-zip-box"><div class="rg-zip-sum">一括登録の結果：成功 ' + ok + "件 ／ 失敗 " + (results.length - ok) + "件</div>";
 if (note) h += '<p class="mini-note">' + esc(note) + "</p>";
-h += results.map(function (r) {
+h += '<div class="rg-zip-lines">' + results.map(function (r) {
 return '<div class="rg-zip-line"><span class="st ' + (r.ok? "ok": "ng") + '">' + (r.ok? "成功": "失敗") + "</span>"
 + "<span>" + esc(r.ok? (r.name + "（" + r.sysLabel + "・" + (r.updated? "更新": "新規") + "）"): r.msg) + "</span>"
 + '<span class="fn">' + esc(r.file) + "</span></div>";
-}).join("") + "</div>";
+}).join("") + "</div></div>";
 return h;
 }
 function rgBulkRegisterZip(file) {
@@ -8594,7 +9418,7 @@ var updated = false;
 if (rgEditingOrder) {
 c.order = rgEditingOrder;
 for (var i = 0; i < CHARACTERS.length; i++) {
-if (CHARACTERS[i].order === c.order) { CHARACTERS[i] = c; updated = true; break;}
+if (CHARACTERS[i].order === c.order) { if (typeof CHARACTERS[i].seq === "number") c.seq = CHARACTERS[i].seq; CHARACTERS[i] = c; updated = true; break;}
 }
 if (!updated) CHARACTERS.push(c);
 } else {
