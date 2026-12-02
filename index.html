@@ -173,11 +173,18 @@
       .hero-icon .iconwrap .initial { font-size: 96px; }
       .thumbs { display: flex; gap: 8px; margin-top: 8px; }
       .thumbs button {
+        position: relative;
         width: 52px; height: 52px; padding: 0; border-radius: 8px; overflow: hidden;
         border: 2px solid var(--line); background: var(--surface2); cursor: pointer;
       }
       .thumbs button.active { border-color: var(--accent); }
       .thumbs img { width: 100%; height: 100%; object-fit: cover; display: block; }
+      /* ホームの立ち絵に指定中のサムネイルには下端に「ホーム」の目印を出す */
+      .thumb-home-badge {
+        position: absolute; left: 0; right: 0; bottom: 0; pointer-events: none;
+        background: rgba(var(--accent-rgb), .92); color: #ffffff;
+        font-size: 9px; font-weight: 800; letter-spacing: .05em; line-height: 1.6; text-align: center;
+      }
       .hero-text { flex: 1 1 auto; min-width: 0; padding-top: 4px; }
       .hero-order { color: var(--gold); font-weight: 700; font-size: 13px; letter-spacing: .14em; }
       .hero-name { font-size: 32px; font-weight: 800; line-height: 1.25; margin: 2px 0 0; }
@@ -283,20 +290,47 @@
       .weapon-row .w-name { font-size: 14.5px; font-weight: 700; line-height: 1.5; word-break: break-word; }
       .weapon-row .w-spec { font-size: 12.5px; color: var(--muted); line-height: 1.55; font-variant-numeric: tabular-nums; word-break: break-word; }
       /* 所持品：1点ずつ行を分けて並べる */
-      .item-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr; column-gap: 28px; }
-      @media (min-width: 620px) { .item-list { grid-template-columns: 1fr 1fr; } }
-      .item-list li {
-        position: relative; padding: 6px 2px 6px 17px;
-        border-bottom: 1px dotted var(--line);
-        font-size: 14px; line-height: 1.55; word-break: break-word;
+      /* 所持品：名前は左、単価・個数・価格などの数字は右端にそろえるコンパクトな行並び */
+      .item-rows { display: grid; grid-template-columns: 1fr; column-gap: 28px; }
+      @media (min-width: 620px) { .item-rows { grid-template-columns: 1fr 1fr; } }
+      .item-row {
+        display: flex; align-items: baseline; gap: 10px;
+        padding: 5px 2px; border-bottom: 1px dotted var(--line);
+        font-size: 14px; line-height: 1.5;
       }
-      .item-list li::before {
-        content: ""; position: absolute; left: 3px; top: 15px;
+      .item-row .i-name { position: relative; padding-left: 15px; word-break: break-word; }
+      .item-row .i-name::before {
+        content: ""; position: absolute; left: 3px; top: 9px;
         width: 6px; height: 6px; border-radius: 50%; background: var(--accent);
+      }
+      .item-row .i-spec {
+        margin-left: auto; flex: 0 1 auto; text-align: right;
+        color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums;
+        word-break: break-word;
       }
       /* 武器・所持品の編集フォーム */
       .wi-form .lines-input { background: var(--bg); }
       .memo-block { font-size: 14.5px; line-height: 1.85; }
+      /* メモ内の［ ］小見出し（技能カテゴリと同じ開閉式） */
+      .memo-sub-head {
+        display: flex; align-items: center; gap: 8px; width: 100%;
+        background: none; border: none; border-bottom: 1px solid var(--line);
+        cursor: pointer; font: inherit; text-align: left;
+        font-size: 13.5px; font-weight: 700; color: var(--accent); letter-spacing: .05em;
+        margin: 14px 0 4px; padding: 7px 2px; min-height: 38px;
+        -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+      }
+      .memo-sub:first-child .memo-sub-head { margin-top: 0; }
+      .memo-sub-head .sc-chev { margin-left: auto; width: 16px; height: 16px; flex: 0 0 auto; transition: transform .2s ease; }
+      .memo-sub-head[aria-expanded="false"] .sc-chev { transform: rotate(-90deg); }
+      @media (prefers-reduced-motion: reduce) { .memo-sub-head .sc-chev { transition: none; } }
+      /* 中スクロールは小見出しごと：各小見出しの中身エリアがそれぞれ高さ上限を持ち、中だけスクロールする */
+      .memo-sub-body {
+        white-space: pre-wrap; word-break: break-word; padding: 2px 2px 8px;
+        max-height: 200px; overflow-y: auto; overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: thin; scrollbar-color: var(--line) transparent;
+      }
 
       /* 前後ボタンはスクロールする中身の外（詳細ビューの下端）に固定したバー。
          中身の量に押されて下へ流れることはなく、スクロール中もタブ切替後も
@@ -462,32 +496,24 @@
       }
       @keyframes floaty { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
       @media (prefers-reduced-motion: reduce) { .home-art img { animation: none; } }
-      /* ホーム立ち絵カルーセル：自動では回らず、矢印・ドット・スワイプの手動操作だけで切り替える。
-         見た目はバナーカルーセルの矢印・ドットに合わせる */
+      /* ホーム立ち絵カルーセル：自動では回らず、半透明の三角とスワイプの手動操作だけで切り替える。
+         丸いボタン背景・枠・ドットは置かず、三角だけを表示する（押せる範囲は確保する）。
+         三角の色はUIの基調に合わせる：白基調＝白っぽい半透明、黒基調＝黒っぽい半透明。
+         三角自体は大きめにし、その分うんと薄くして存在感を抑える（影も弱める） */
       .art-arrow {
         position: absolute; top: 50%; transform: translateY(-50%); z-index: 6;
-        width: 30px; height: 30px; border-radius: 50%; padding: 0; cursor: pointer;
-        border: 1px solid var(--line); background: rgba(255, 255, 255, .88);
-        color: var(--accent); display: flex; align-items: center; justify-content: center;
-        box-shadow: 0 2px 6px rgba(70, 100, 115, .20);
+        width: 60px; height: 76px; padding: 0; cursor: pointer;
+        border: none; background: transparent; box-shadow: none;
+        color: rgba(255, 255, 255, .34);
+        display: flex; align-items: center; justify-content: center;
         -webkit-tap-highlight-color: transparent;
       }
-      .art-arrow svg { width: 15px; height: 15px; display: block; }
-      .art-arrow.prev { left: 8px; }
-      .art-arrow.next { right: 8px; }
-      .art-arrow:active { background: #ffffff; transform: translateY(-50%) scale(.94); }
-      body.ui-dark .art-arrow { background: rgba(51, 55, 61, .92); }
-      .art-dots {
-        position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
-        display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; z-index: 6; max-width: 70%;
-      }
-      .art-dot {
-        width: 8px; height: 8px; flex: 0 0 auto; border-radius: 999px; border: none; padding: 0; cursor: pointer;
-        background: rgba(var(--accent-rgb), .30); transition: width .25s ease, background .25s ease;
-        -webkit-tap-highlight-color: transparent;
-      }
-      .art-dot.is-active { width: 18px; background: var(--accent); }
-      @media (prefers-reduced-motion: reduce) { .art-dot { transition: none; } }
+      .art-arrow svg { width: 36px; height: 36px; display: block; filter: drop-shadow(0 1px 3px rgba(60, 80, 95, .16)); }
+      .art-arrow.prev { left: 2px; }
+      .art-arrow.next { right: 2px; }
+      .art-arrow:active { transform: translateY(-50%) scale(.92); }
+      body.ui-dark .art-arrow { color: rgba(18, 20, 24, .28); }
+      body.ui-dark .art-arrow svg { filter: drop-shadow(0 1px 3px rgba(255, 255, 255, .16)); }
       .home-nameplate { position: relative; z-index: 4; max-width: 100%; padding: 8px 2px 4px; }
       .home-nameplate .hn-order { color: var(--accent); font-size: 11.5px; font-weight: 700; letter-spacing: .16em; }
       .home-nameplate .hn-name { font-size: 30px; font-weight: 800; line-height: 1.2; text-shadow: 0 1px 8px rgba(255, 255, 255, .75), 0 0 2px rgba(255, 255, 255, .9); }
@@ -2267,6 +2293,14 @@
       }
       .dtabs button.active { background: var(--bg); color: var(--accent); box-shadow: var(--shadow); }
       @media (max-width: 400px) { .dtabs button { font-size: 11px; letter-spacing: 0; } }
+      /* 7版はタブが5つ（バックストーリーが増える）になり、狭い画面では
+         1列に収まらず最後のタブが右端からはみ出す。はみ出した分が詳細全体を
+         横に広げ、表示が崩れる原因になるため、5つのときだけ折り返して
+         2段にする（4つのときは従来どおり1列のまま） */
+      @media (max-width: 640px) {
+        .dtabs.dtabs-many { flex-wrap: wrap; }
+        .dtabs.dtabs-many button { flex: 1 1 30%; min-width: 0; }
+      }
       .dpanel > section.block:first-child { margin-top: 22px; }
       .radar-wrap { display: flex; justify-content: center; margin-top: 10px; }
       .radar-wrap svg { max-width: 100%; height: auto; }
@@ -2514,6 +2548,31 @@
         background: #ffffff; color: var(--ink); font-family: inherit;
       }
       .url-editor input:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+
+      /* ログURLがYouTubeのときのサムネイル（タップで動画を開く） */
+      .yt-thumb {
+        display: block; position: relative; margin-top: 9px; max-width: 340px;
+        border-radius: 10px; overflow: hidden; background: #101418; text-decoration: none;
+      }
+      .yt-thumb img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border: 0; }
+      .yt-thumb .yt-play {
+        position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+        width: 52px; height: 36px; border-radius: 9px; background: rgba(16, 20, 24, .72);
+        pointer-events: none;
+      }
+      .yt-thumb .yt-play::after {
+        content: ""; position: absolute; left: 50%; top: 50%; transform: translate(-38%, -50%);
+        border-style: solid; border-width: 7px 0 7px 12px;
+        border-color: transparent transparent transparent #ffffff;
+      }
+      .yt-thumb .yt-fallback { display: none; }
+      .yt-thumb.yt-missing { background: none; }
+      .yt-thumb.yt-missing .yt-play { display: none; }
+      .yt-thumb.yt-missing .yt-fallback {
+        display: inline-flex; align-items: center; min-height: 36px; padding: 6px 13px;
+        border: 1px solid var(--accent); border-radius: 999px; color: var(--accent);
+        font-size: 12.5px; font-weight: 700;
+      }
 
       /* 自由追加ログ（キャラ用／独立ログ用）の追加フォーム */
       .free-add, .stand-add { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 4px; }
@@ -2903,7 +2962,7 @@
       #detailView .backbar { flex: 0 0 auto; position: static; }
       #detailBody {
         flex: 1 1 auto; min-height: 0; width: 100%;
-        overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+        overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
       }
       #detailNav { flex: 0 0 auto; }
       #detailNav:empty { display: none; }
@@ -3510,6 +3569,63 @@
       img.rg-list-ic {
         object-position: 50% 0 !important;
       }
+
+      /* ---------- バナーカルーセル：広い・背の高い画面での巨大化ガード（最終） ---------- */
+      /* 横画面（land-ui）ではカルーセル枠が右ゾーン下段の伸縮行いっぱいに
+         広がる指定（flex:1 1 auto; height:auto）のため、スマホ横向きでは
+         程よい高さになる一方、PCなど背の高い画面では余りの高さを全部
+         吸って画面の上から下までの巨大なバナーになってしまう。
+         そこで「枠（.home-flex）自体が背の高いとき」だけ枠の高さ連動を
+         やめ、スマホで見るのと同程度の高さに固定する。背の低い横画面
+         （スマホ横向き）はこの条件に入らないので今のまま変わらない。
+         縦画面の枠はもともと高さ140px固定で巨大化しないため触らない */
+      @container (min-height: 620px) {
+        body.land-ui .home-body .banner-carousel {
+          flex: 0 0 auto; height: 168px; max-height: 168px;
+        }
+      }
+      /* 横に非常に広い画面では、バナーが横にだけ間延びしないよう幅にも
+         上限を付ける（左寄せのまま。顔アイコン・三角・ドットは枠基準の
+         配置なので一緒に収まる） */
+      @media (min-width: 1500px) {
+        body.land-ui .home-body .banner-carousel { max-width: 820px; }
+      }
+
+      /* ================================================================
+         ホーム：キャラをタップすると立ち絵が縮む対策（最終）
+         ----------------------------------------------------------------
+         原因：タップでセリフが切り替わると、吹き出し（.home-bubble）の
+         高さがセリフの長さ（行数）で変わっていた。縦画面のステージは
+         高さ100%の縦フレックスで、吹き出しは flex:0 0 auto、立ち絵
+         エリアは flex:1 の残り全部という作りのため、吹き出しが
+         伸びた分だけ立ち絵エリアが縮み、絵（エリア基準の%サイズ）も
+         一緒に小さく見えていた。短いセリフに戻ると元に戻るので、
+         タップのたびに絵が縮んだり戻ったりして見えた。
+         対策：吹き出しの高さをセリフに合わせて変えない。
+           ・土台として min-height を確保しておく
+           ・さらに JS（renderHome の reserveBubble）が、そのキャラの
+             全セリフを実測して一番高いものに min-height を合わせる
+             ため、どのセリフに切り替えても吹き出しの高さは一定に
+             なり、立ち絵エリアと絵の大きさは一切変わらない
+         【訂正】土台は当初3行分（78px）あったが、1行のセリフでも
+         吹き出しが常に3行分の高さになり、本文の下に空白行が
+         入ったように見えた（「1行改行が入ってるみたい」）。
+         土台は1行分（40px）に下げ、reserveBubble の実測中は
+         インラインで min-height:0 にして土台の下限に引っ張られず
+         セリフ本来の高さを測るようにした。全セリフが1行のキャラは
+         吹き出しがちょうど1行分に収まる
+         横画面（land-ui）の吹き出しは position:absolute で最初から
+         絵のレイアウトに影響しないため、対象は縦画面だけにする。
+         あわせて、タップの繰り返しでダブルタップズームが働いて
+         画面ごと縮んで見えることがないよう、立ち絵エリアでは
+         touch-action: manipulation にしてズーム判定を止める。
+         ================================================================ */
+      body:not(.land-ui) .home-bubble {
+        min-height: 40px;
+        box-sizing: border-box;
+      }
+      .home-art { touch-action: manipulation; }
+      .home-art img { -webkit-user-drag: none; -webkit-user-select: none; user-select: none; }
     </style>
   </head>
   <body>
@@ -4395,6 +4511,54 @@
       }
       function extraImages(order) { return imgsAll[order] || []; }
       function allImages(c) { return (c.icons || []).concat(extraImages(c.order)); }
+      /* ホームで最初に表示する画像の位置（imgs＝allImages の並び基準）。
+         詳細で指定した画像（homeArtSrc）が最優先、次にカルーセルで最後に
+         選んだ画像（homeImgIdx）、どちらも無ければ従来どおり立ち絵
+         （icons の2件目）、無ければ1件目 */
+      function homeArtIndexOf(c, imgs) {
+        var list = imgs || allImages(c);
+        if (!list.length) return -1;
+        var cu = getCust(c.order);
+        if (cu.homeArtSrc) {
+          var si = list.indexOf(cu.homeArtSrc);
+          if (si >= 0) return si;
+        }
+        if (typeof cu.homeImgIdx === "number" && cu.homeImgIdx >= 0 && cu.homeImgIdx < list.length) return cu.homeImgIdx;
+        return (c.icons && c.icons.length > 1) ? 1 : 0;
+      }
+      /* ホームのカルーセルに入れる画像の選択（homeArtSrcs＝srcの配列）。
+         実際に存在する画像だけを残して返す。空なら「未選択」で、
+         そのキャラは今まで通り全画像がカルーセルの対象になる */
+      function homeArtSelSrcs(c) {
+        var cu = getCust(c.order);
+        var arr = Array.isArray(cu.homeArtSrcs) ? cu.homeArtSrcs : [];
+        var list = allImages(c);
+        return arr.filter(function (s) { return list.indexOf(s) >= 0; });
+      }
+      /* ホームのカルーセル対象（pool＝srcの配列・画像の並び順）と、
+         最初に表示する画像（first＝src）。選択があれば選んだ画像だけが
+         対象になり、最初は「今まで指定していた最初の絵（homeArtSrc）」が
+         対象内にあればそれ、無ければ選んだ中の先頭。選択が無ければ
+         全画像が対象で、最初は従来どおり homeArtSrc → homeImgIdx →
+         立ち絵（icons の2件目）の順に決める */
+      function homeCarouselSrcs(c) {
+        var list = allImages(c).filter(function (u) { return !!u; });
+        if (!list.length) return { pool: [], first: null };
+        var cu = getCust(c.order);
+        var sel = homeArtSelSrcs(c);
+        var pool = sel.length ? list.filter(function (s) { return sel.indexOf(s) >= 0; }) : list;
+        var first = null;
+        if (cu.homeArtSrc && pool.indexOf(cu.homeArtSrc) >= 0) first = cu.homeArtSrc;
+        if (!first && typeof cu.homeImgIdx === "number") {
+          var cand = allImages(c)[cu.homeImgIdx];
+          if (cand && pool.indexOf(cand) >= 0) first = cand;
+        }
+        if (!first) {
+          if (sel.length) first = pool[0];
+          else first = (c.icons && c.icons.length > 1 && pool.indexOf(c.icons[1]) >= 0) ? c.icons[1] : pool[0];
+        }
+        return { pool: pool, first: first };
+      }
       function getBgImg(order) { return bgimgAll[order] || null; }
       function logKeyOf(order, kind, title) { return order + "|" + kind + "|" + title; }
       function getLog(order, kind, title) { return logsAll[logKeyOf(order, kind, title)] || null; }
@@ -5093,7 +5257,9 @@
            アクションボタン側に切替ボタンがあるため）。他の画面では今までどおり出す */
         var lef = $("landExitFab");
         if (lef) lef.style.display = name === "home" ? "none" : "";
-        if (name === "home") { try { refreshNextPlan(); } catch (e) {} try { layoutHomeBg(); } catch (e) {} }
+        /* ホームは表示のたびに描き直す。詳細画面で追加・削除した画像など、
+           他の画面で変わった内容をホームのカルーセルにも反映するため */
+        if (name === "home") { try { renderHome(); } catch (e) {} try { refreshNextPlan(); } catch (e) {} try { layoutHomeBg(); } catch (e) {} }
         if (!keepScroll) { try { window.scrollTo(0, 0); var rf0 = $("rotFrame"); if (rf0 && rf0.scrollTo) rf0.scrollTo(0, 0); ["listView", "sessionView", "rankView", "planView", "detailView", "detailBody"].forEach(function (id) { var el = $(id); if (el) el.scrollTop = 0; }); } catch (e) {} }
       }
 
@@ -5214,11 +5380,11 @@
         /* ランキングの項目（技能リスト）はシステムごとに違うので作り直させる */
         var sel = $("rankSel");
         if (sel) sel.removeAttribute("data-built-for");
-        /* ランキングを表示中なら描き直す。色相環はランキングの選択に
-           合わせるので、表示中ならそちらも描き直す（項目リストの作り直しは
-           ランキングに戻ったとき renderRank 内の buildRankSelect が行う） */
-        if (typeof playMode !== "undefined" && playMode === "hue") renderHue();
-        else renderRank();
+        /* ランキングを表示中なら描き直す。色相環はシステムで絞らず
+           全システムまとめて表示するので、この切り替えには連動させない
+           （項目リストの作り直しはランキングに戻ったとき renderRank 内の
+           buildRankSelect が行う） */
+        if (!(typeof playMode !== "undefined" && playMode === "hue")) renderRank();
       }
       function setTierSystem(id) {
         if (tierSystem === id) { renderTierSysTabs(); return; }
@@ -5327,10 +5493,12 @@
       /* ---------- detail（タブ分け：プロフィール／技能・所持品／メモ・設定／シナリオ・記録） ---------- */
       var detailTab = 1;
       var detailOrder = null;
-      /* 技能カテゴリの折りたたみ状態（開いている間だけ保持： "order:カテゴリ名" → true でたたむ） */
-      var skillFoldState = {};
-      /* メモ系セクションの折りたたみ状態（同上： "order:セクション名" → true でたたむ） */
+      /* 技能カテゴリの開閉状態（最初は全部閉じている： "order:カテゴリ名" → true のものだけ開く） */
+      var skillOpenState = {};
+      /* メモ系セクション（魔導書・バックストーリー等）の折りたたみ状態（ "order:セクション名" → true でたたむ。こちらは従来どおり最初は開いている） */
       var memoFoldState = {};
+      /* メモ小見出しの開閉状態（最初は全部閉じている： "order:msub番号" → true のものだけ開く） */
+      var memoOpenState = {};
 
       /* 能力値レーダーチャート（STR〜EDU の8軸）
          目盛りの最大値はシステムで切り替える：6版は小さい数字（最大でも20前後）なので21、
@@ -5953,10 +6121,10 @@
             if (c.skills.some(function (s) { return s.cat === cat; })) presentCats.push(cat);
           });
           if (c.skills.some(function (s) { return SKILL_CATS.indexOf(s.cat) === -1; })) presentCats.push("その他");
-          var allFolded = presentCats.length > 0 && presentCats.every(function (cat) { return skillFoldState[c.order + ":" + cat]; });
+          var allFolded = presentCats.length > 0 && presentCats.every(function (cat) { return !skillOpenState[c.order + ":" + cat]; });
           html += '<section class="block"><h2 class="sec">技能<button type="button" class="fold-all-btn" id="skillFoldAll">' + (allFolded ? "すべてひらく" : "すべてたたむ") + "</button></h2>";
           var catBlock = function (cat, rows) {
-            var folded = !!skillFoldState[c.order + ":" + cat];
+            var folded = !skillOpenState[c.order + ":" + cat];
             var out = '<div class="skill-cat"><button type="button" class="skill-cat-head" data-skillcat="' + esc(cat) + '" aria-expanded="' + (folded ? "false" : "true") + '">'
               + "<span>" + esc(cat) + '</span><span class="sc-count">' + rows.length + "</span>"
               + '<svg class="sc-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>'
@@ -6018,8 +6186,24 @@
             }).join("")
           : '<p class="mini-note">武器の記録はまだありません。「編集する」から追加できます。</p>';
         html += wiSection("weapons", "武器", weaponView, weaponList.join("\n"), 4);
+        /* 所持品の末尾にある数字の並び（単価・個数・価格など）は、名前と分けて右側にそろえる */
+        var itemParts = function (it) {
+          var toks = it.split(/\s+/);
+          if (toks.length >= 2) {
+            var numTok = /^(?:[¥￥$]?[\d,，]+(?:\.[\d]+)?(?:円|ドル|%|個|本|枚|組|点|台|ml|g|kg|cm|mm|m)?|[×xX]\d+|\d+[×xX]\d+)$/;
+            var spec = [];
+            for (var ti = toks.length - 1; ti >= 1; ti--) {
+              if (numTok.test(toks[ti])) spec.unshift(toks[ti]); else break;
+            }
+            if (spec.length) return { name: toks.slice(0, toks.length - spec.length).join(" "), spec: spec.join(" ") };
+          }
+          return { name: it, spec: "" };
+        };
         var itemView = itemList.length
-          ? '<ul class="item-list">' + itemList.map(function (it) { return "<li>" + esc(it) + "</li>"; }).join("") + "</ul>"
+          ? '<div class="item-rows">' + itemList.map(function (it) {
+              var p = itemParts(it);
+              return '<div class="item-row"><span class="i-name">' + esc(p.name) + "</span>" + (p.spec ? '<span class="i-spec">' + esc(p.spec) + "</span>" : "") + "</div>";
+            }).join("") + "</div>"
           : '<p class="mini-note">所持品の記録はまだありません。「編集する」から追加できます。</p>';
         html += wiSection("items", "所持品", itemView, itemList.join("\n"), 6);
         if (c.money && c.money.trim()) {
@@ -6029,6 +6213,24 @@
       }
 
       /* ---------- タブ3：メモ・設定・ホームのセリフ ---------- */
+      /* メモ本文を［ ］（半角 [ ]・【 】も）だけの行で区切って、小見出し付きの塊に分ける。
+         見出しより前の本文は title:"" の塊になる */
+      function splitBracketSections(text) {
+        var secs = [];
+        var cur = { title: "", lines: [] };
+        String(text == null ? "" : text).replace(/\r\n?/g, "\n").split("\n").forEach(function (line) {
+          var m = /^\s*[\[［【]([^\]］】]+)[\]］】]\s*(.*)$/.exec(line);
+          if (m) {
+            secs.push(cur);
+            cur = { title: m[1].trim(), lines: m[2] ? [m[2]] : [] };
+          } else {
+            cur.lines.push(line);
+          }
+        });
+        secs.push(cur);
+        return secs.map(function (s) { return { title: s.title, body: s.lines.join("\n").trim() }; })
+          .filter(function (s) { return s.title || s.body; });
+      }
       function detailPanel3(c) {
         var html = "";
         /* 長くなりがちなテキストセクションは、見出しタップで開閉できる折りたたみに */
@@ -6039,7 +6241,25 @@
             + '<div class="fold-body"' + (folded ? ' style="display:none"' : "") + ">" + inner + "</div></section>";
         };
         if (c.memo && c.memo.trim()) {
-          html += foldSec("memo", "メモ・設定", '<div class="text-block memo-block">' + esc(c.memo.trim()) + "</div>");
+          /* ［ ］の小見出しごとに開閉できる塊に分け、中スクロールも小見出しごと
+             （メモ全体を1つの枠には入れず、各小見出しの中身エリアが個別にスクロールする）。
+             最初の［ ］見出しより前の文章にも「メモ」という小見出しを付けて、
+             他の小見出しと同じ開閉式にする */
+          var msegs = splitBracketSections(c.memo.trim());
+          var mparts = "";
+          msegs.forEach(function (sg, si) {
+            var stitle = sg.title || "メモ";
+            var mkey = "msub" + si;
+            var mfolded = !memoOpenState[c.order + ":" + mkey];
+            mparts += '<div class="memo-sub fold-sec"><button type="button" class="memo-sub-head" data-foldsec="' + mkey + '" aria-expanded="' + (mfolded ? "false" : "true") + '"><span>' + esc(stitle) + "</span>"
+              + '<svg class="sc-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>'
+              + '<div class="fold-body memo-sub-body"' + (mfolded ? ' style="display:none"' : "") + ">" + esc(sg.body) + "</div></div>";
+          });
+          var memoInner = '<div class="text-block memo-block">' + mparts + "</div>";
+          /* 大見出し「メモ・設定」自体は折りたたまない（閉じられるのは小見出しごとだけ）。
+             代わりに技能タブと同じ一括ボタンを置く：小見出しを全部まとめて開閉できる */
+          var mAllFolded = msegs.length > 0 && msegs.every(function (sg2, si2) { return !memoOpenState[c.order + ":msub" + si2]; });
+          html += '<section class="block"><h2 class="sec">メモ・設定<button type="button" class="fold-all-btn" id="memoFoldAll">' + (mAllFolded ? "すべてひらく" : "すべてとじる") + "</button></h2>" + memoInner + "</section>";
         }
         var kn = (c.knowledge || {})["魔導書、呪文、アーティファクト"] || "";
         if (kn.trim()) {
@@ -6078,7 +6298,7 @@
       function parseEntries(text) {
         var t = String(text == null ? "" : text);
         var entries = [];
-        var re = /\[([^\]\n]+)\]/g;
+        var re = /[\[［]([^\]］\n]+)[\]］]/g;
         var m, cur = null, lastIdx = 0, firstIdx = -1;
         while ((m = re.exec(t)) !== null) {
           if (firstIdx === -1) firstIdx = m.index;
@@ -6095,16 +6315,31 @@
         return entries;
       }
       function entryKeyTitle(e) { return e.title || (e.body || "").slice(0, 40); }
+      /* ログURLがYouTubeなら動画IDを取り出す（watch／youtu.be／shorts／live／embed対応） */
+      function youtubeId(url) {
+        if (!url) return null;
+        var m = String(url).match(/(?:youtube\.com\/(?:watch\?(?:[^#\s]*&)?v=|shorts\/|live\/|embed\/|v\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i);
+        return m ? m[1] : null;
+      }
+      /* YouTubeのログURLはサムネイルで出す（タップでそのURLを開く）。画像が読めないときは通常のリンク表示に戻す */
+      function ytThumbHTML(url, id) {
+        return '<a class="yt-thumb" href="' + esc(url) + '" target="_blank" rel="noopener" aria-label="YouTubeで開く">'
+          + '<img src="https://i.ytimg.com/vi/' + id + '/hqdefault.jpg" alt="YouTube動画のサムネイル" loading="lazy" onerror="this.parentNode.classList.add(\'yt-missing\');this.remove();">'
+          + '<span class="yt-play" aria-hidden="true"></span>'
+          + '<span class="yt-fallback">ログURLを開く ↗</span></a>';
+      }
       function entryHTML(c, kind, e) {
         var keyTitle = entryKeyTitle(e);
         var url = getLogUrl(c.order, kind, keyTitle);
+        var ytId = youtubeId(url);
         var hasLog = !!getLog(c.order, kind, keyTitle);
         return '<div class="entry-row">'
           + (e.title ? '<div class="entry-title">[' + esc(e.title) + "]</div>" : "")
           + (e.body ? '<div class="entry-body">' + esc(e.body) + "</div>" : "")
+          + (ytId ? ytThumbHTML(url, ytId) : "")
           + '<div class="entry-actions">'
           + '<button type="button" class="entry-btn' + (hasLog ? " filled" : "") + '" data-logbtn data-order="' + c.order + '" data-kind="' + kind + '" data-title="' + esc(keyTitle) + '">' + (hasLog ? "ログを読む" : "ログを追加") + "</button>"
-          + (url ? '<a class="entry-btn" href="' + esc(url) + '" target="_blank" rel="noopener">ログURLを開く ↗</a>' : "")
+          + (url && !ytId ? '<a class="entry-btn" href="' + esc(url) + '" target="_blank" rel="noopener">ログURLを開く ↗</a>' : "")
           + '<button type="button" class="entry-btn sub" data-urlbtn data-order="' + c.order + '" data-kind="' + kind + '" data-title="' + esc(keyTitle) + '">' + (url ? "URLを編集" : "ログURLを追加") + "</button>"
           + (kind === "free" ? '<button type="button" class="entry-btn danger" data-freedel data-order="' + c.order + '" data-title="' + esc(keyTitle) + '">このログを削除</button>' : "")
           + "</div>"
@@ -6180,6 +6415,7 @@
         if (order !== detailOrder) detailTab = 1;
         detailOrder = order;
         var imgs = allImages(c);
+        var homeArtIdx = homeArtIndexOf(c, imgs);
         var initial = esc(c.name.replace(/[\s　]/g, "").charAt(0) || "?");
         var html = "";
 
@@ -6190,14 +6426,19 @@
               : '<span class="initial">' + initial + "</span>")
           + "</div>";
         if (imgs.length > 1) {
+          var homeSel0 = homeArtSelSrcs(c);
           html += '<div class="thumbs">';
           imgs.forEach(function (u, i) {
-            html += '<button type="button" data-src="' + esc(u) + '" data-idx="' + i + '" class="' + (i === 0 ? "active" : "") + '" aria-label="画像' + (i + 1) + '"><img src="' + esc(u) + '" alt="" loading="lazy" class="topalign"></button>';
+            /* 「ホーム」の目印：選択中は選んだ画像すべてに、未選択のときは
+               最初に表示される1枚（従来の指定）に付ける */
+            var inHome = homeSel0.length ? homeSel0.indexOf(u) >= 0 : i === homeArtIdx;
+            html += '<button type="button" data-src="' + esc(u) + '" data-idx="' + i + '" class="' + (i === 0 ? "active" : "") + (inHome ? " is-home-art" : "") + '" aria-label="画像' + (i + 1) + '"><img src="' + esc(u) + '" alt="" loading="lazy" class="topalign">' + (inHome ? '<span class="thumb-home-badge">ホーム</span>' : "") + "</button>";
           });
           html += "</div>";
         }
         html += '<div class="img-add-row">'
           + '<label class="img-add-btn">＋ 画像を追加<input type="file" id="imgAddInput" accept="image/*" multiple hidden></label>'
+          + (imgs.length ? '<button type="button" class="entry-btn" id="homeArtBtn">ホームに表示する</button>' : "")
           + '<button type="button" class="entry-btn sub" id="imgDelBtn" style="display:none">追加した画像を削除</button>'
           + "</div>"
           + '</div><div class="hero-text">'
@@ -6221,7 +6462,7 @@
         ];
         if (isCoc7) tabsDef.push({ n: 5, label: "バックストーリー" });
         tabsDef.push({ n: 4, label: "シナリオ・記録" });
-        html += '<div class="dtabs" role="tablist" aria-label="詳細の切り替え">';
+        html += '<div class="dtabs' + (tabsDef.length > 4 ? " dtabs-many" : "") + '" role="tablist" aria-label="詳細の切り替え">';
         tabsDef.forEach(function (t) {
           html += '<button type="button" role="tab" data-dtab="' + t.n + '"' + (detailTab === t.n ? ' class="active"' : "") + ">" + t.label + "</button>";
         });
@@ -6233,13 +6474,18 @@
           + '<div class="dpanel" data-panel="4"' + (detailTab === 4 ? "" : ' style="display:none"') + ">" + detailPanel4(c) + "</div>";
 
         // prev / next（スクロール領域の外の固定バー #detailNav に入れる）
-        // 登録順（seq順）で隣り合うキャラを前・次にする
+        // 登録順（seq順）で隣り合うキャラを前・次にする。端では止まらず
+        // ループする：最後のキャラの「次」は最初のキャラ、最初のキャラの
+        // 「前」は最後のキャラ（1→…→10→1 とぐるっと回る）。
+        // キャラが1人だけのときは前・次とも自分になるため無効のままにする
         var prev = null, next = null;
         var seqArr = CHARACTERS.slice().sort(bySeq);
         for (var si = 0; si < seqArr.length; si++) {
           if (seqArr[si].order === order) {
-            prev = seqArr[si - 1] || null;
-            next = seqArr[si + 1] || null;
+            if (seqArr.length > 1) {
+              prev = seqArr[(si - 1 + seqArr.length) % seqArr.length];
+              next = seqArr[(si + 1) % seqArr.length];
+            }
           }
         }
         $("detailNav").innerHTML =
@@ -6277,13 +6523,54 @@
             if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openHero(); }
           });
         }
-        /* サムネイル切替＋追加画像の削除 */
+        /* サムネイル切替＋追加画像の削除＋ホームの立ち絵の指定 */
         var selIdx = 0;
         var delBtn = $("imgDelBtn");
         var thumbs = $("detailBody").querySelectorAll(".thumbs button");
         var syncDelBtn = function () {
           if (delBtn) delBtn.style.display = selIdx >= (c.icons || []).length ? "" : "none";
         };
+        /* 「画像を追加」の並びに置いた選択ボタンと、サムネイルの「ホーム」
+           目印を、いま表示中の画像と選択ずみの画像に合わせて出し直す。
+           選択は複数可で、選んだ画像だけがホームのカルーセルに入る。
+           何も選んでいないときは全画像が対象で、目印は最初に表示される1枚に付く */
+        var homeArtBtn = $("homeArtBtn");
+        var syncHomeArt = function () {
+          var sel = homeArtSelSrcs(c);
+          var inSel = sel.indexOf(imgs[selIdx]) >= 0;
+          if (homeArtBtn) {
+            homeArtBtn.textContent = inSel ? "ホームに表示中" : "ホームに表示する";
+            homeArtBtn.classList.toggle("filled", inSel);
+          }
+          var di = homeArtIndexOf(c, imgs);
+          var all2 = $("detailBody").querySelectorAll(".thumbs button");
+          for (var j2 = 0; j2 < all2.length; j2++) {
+            var idx2 = parseInt(all2[j2].getAttribute("data-idx"), 10);
+            var on = sel.length ? sel.indexOf(imgs[idx2]) >= 0 : idx2 === di;
+            var bd = all2[j2].querySelector(".thumb-home-badge");
+            if (on && !bd) all2[j2].insertAdjacentHTML("beforeend", '<span class="thumb-home-badge">ホーム</span>');
+            if (!on && bd) bd.remove();
+            all2[j2].classList.toggle("is-home-art", on);
+          }
+        };
+        syncHomeArt();
+        if (homeArtBtn) {
+          homeArtBtn.addEventListener("click", function () {
+            var cu = getCust(c.order);
+            var arr = Array.isArray(cu.homeArtSrcs) ? cu.homeArtSrcs.slice() : [];
+            var src = imgs[selIdx];
+            var pos = arr.indexOf(src);
+            if (pos >= 0) {
+              arr.splice(pos, 1);
+            } else {
+              arr.push(src);
+            }
+            if (arr.length) cu.homeArtSrcs = arr; else delete cu.homeArtSrcs;
+            saveCust();
+            syncHomeArt();
+            if (getHomeOrder() === c.order) renderHome();
+          });
+        }
         for (var i = 0; i < thumbs.length; i++) {
           thumbs[i].addEventListener("click", function () {
             selIdx = parseInt(this.getAttribute("data-idx"), 10);
@@ -6295,6 +6582,7 @@
             var all = $("detailBody").querySelectorAll(".thumbs button");
             for (var j = 0; j < all.length; j++) all[j].classList.toggle("active", all[j] === this);
             syncDelBtn();
+            syncHomeArt();
           });
         }
         if (delBtn) {
@@ -6302,10 +6590,28 @@
             var extraIdx = selIdx - (c.icons || []).length;
             var arr = extraImages(c.order).slice();
             if (extraIdx < 0 || extraIdx >= arr.length) return;
+            var removedSrc = imgs[selIdx];
             arr.splice(extraIdx, 1);
             imgsAll[c.order] = arr;
             saveJSON(IMGS_KEY, imgsAll);
+            /* ホームの立ち絵に指定・選択していた画像を消したときは指定を取り消し、
+               残りの画像を指定中なら位置（homeImgIdx）を付け直す。
+               複数選択（homeArtSrcs）からも消えた画像を取り除き、
+               選択が空になったら未選択（全画像が対象）に戻す */
+            var cuDel = getCust(c.order);
+            if (cuDel.homeArtSrc && cuDel.homeArtSrc === removedSrc) delete cuDel.homeArtSrc;
+            if (cuDel.homeArtSrc) {
+              var ni = allImages(c).indexOf(cuDel.homeArtSrc);
+              if (ni >= 0) cuDel.homeImgIdx = ni; else delete cuDel.homeArtSrc;
+            }
+            if (Array.isArray(cuDel.homeArtSrcs)) {
+              cuDel.homeArtSrcs = cuDel.homeArtSrcs.filter(function (s) { return s !== removedSrc; });
+              if (!cuDel.homeArtSrcs.length) delete cuDel.homeArtSrcs;
+            }
+            if (typeof cuDel.homeImgIdx === "number" && cuDel.homeImgIdx >= allImages(c).length) delete cuDel.homeImgIdx;
+            saveCust();
             refreshDetailKeep(c);
+            if (getHomeOrder() === c.order) renderHome();
             toast("追加した画像を削除しました");
           });
         }
@@ -6327,6 +6633,7 @@
                   if (added) {
                     saveJSON(IMGS_KEY, imgsAll);
                     refreshDetailKeep(c);
+                    if (getHomeOrder() === c.order) renderHome();
                     toast("画像を " + added + " 枚追加しました");
                   } else {
                     toast("画像を読み込めませんでした");
@@ -6365,7 +6672,7 @@
           head.setAttribute("aria-expanded", fold ? "false" : "true");
           if (body) body.style.display = fold ? "none" : "";
           var key = c.order + ":" + head.getAttribute("data-skillcat");
-          if (fold) skillFoldState[key] = true; else delete skillFoldState[key];
+          if (fold) delete skillOpenState[key]; else skillOpenState[key] = true;
         };
         var catHeads = $("detailBody").querySelectorAll("[data-skillcat]");
         for (var ci = 0; ci < catHeads.length; ci++) {
@@ -6386,17 +6693,54 @@
             syncFoldAllLabel();
           });
         }
+        /* メモ小見出しの開閉（最初は全部閉じている。開いたものだけ memoOpenState に残す） */
+        var setMemoFold = function (head, fold) {
+          var sec = head.closest ? head.closest(".fold-sec") : null;
+          var body = sec ? sec.querySelector(".fold-body") : null;
+          head.setAttribute("aria-expanded", fold ? "false" : "true");
+          if (body) body.style.display = fold ? "none" : "";
+          var key = c.order + ":" + head.getAttribute("data-foldsec");
+          if (fold) delete memoOpenState[key]; else memoOpenState[key] = true;
+        };
+        var syncMemoFoldAllLabel = function () {
+          var btn = $("memoFoldAll");
+          if (!btn) return;
+          var heads = $("detailBody").querySelectorAll(".memo-sub-head");
+          var anyOpen = false;
+          for (var h = 0; h < heads.length; h++) {
+            if (heads[h].getAttribute("aria-expanded") !== "false") { anyOpen = true; break; }
+          }
+          btn.textContent = anyOpen ? "すべてとじる" : "すべてひらく";
+        };
         /* メモ系セクションの折りたたみ */
         var foldHeads = $("detailBody").querySelectorAll("[data-foldsec]");
         for (var fi = 0; fi < foldHeads.length; fi++) {
           foldHeads[fi].addEventListener("click", function () {
             var fold = this.getAttribute("aria-expanded") !== "false";
+            if (this.getAttribute("data-foldsec").indexOf("msub") === 0) {
+              setMemoFold(this, fold);
+              syncMemoFoldAllLabel();
+              return;
+            }
             this.setAttribute("aria-expanded", fold ? "false" : "true");
             var sec = this.closest ? this.closest(".fold-sec") : null;
             var body = sec ? sec.querySelector(".fold-body") : null;
             if (body) body.style.display = fold ? "none" : "";
             var key = c.order + ":" + this.getAttribute("data-foldsec");
             if (fold) memoFoldState[key] = true; else delete memoFoldState[key];
+          });
+        }
+        /* メモ小見出しの「すべてとじる／すべてひらく」（技能タブの一括ボタンと同じ動き） */
+        var memoFoldAllBtn = $("memoFoldAll");
+        if (memoFoldAllBtn) {
+          memoFoldAllBtn.addEventListener("click", function () {
+            var heads = $("detailBody").querySelectorAll(".memo-sub-head");
+            var anyOpen = false;
+            for (var mh = 0; mh < heads.length; mh++) {
+              if (heads[mh].getAttribute("aria-expanded") !== "false") { anyOpen = true; break; }
+            }
+            for (var mh2 = 0; mh2 < heads.length; mh2++) setMemoFold(heads[mh2], anyOpen);
+            syncMemoFoldAllLabel();
           });
         }
         bindColorSection(c);
@@ -6678,32 +7022,33 @@
         var c = homeChar();
         var ab = c.abilities || {};
         var san = sanOf(c);
-        /* ホームで切り替える画像は、そのキャラの全画像（最初からある画像＋あとから追加した画像）。
-           既定の表示は従来どおり立ち絵（icons の2件目）、無ければアイコン。
-           前回カルーセルで選んだ画像があれば、それをそのキャラのホーム表示として開く */
-        var artList = [], defArtIdx = 0;
+        /* ホームで切り替える画像は、詳細で「ホームの立ち絵」に選んだ画像だけ
+           （並びは画像の並び順）。何も選んでいなければ、そのキャラの全画像
+           （最初からある画像＋あとから追加した画像）が対象になる。
+           最初に表示する絵は homeCarouselSrcs の決め方どおり：
+           今まで指定していた最初の絵（homeArtSrc）→ 前回カルーセルで
+           選んだ画像（homeImgIdx）→ 選んだ中の先頭／従来どおり立ち絵 */
+        var fullArt = [];
         (c.icons || []).forEach(function (u, i) {
-          if (!u) return;
-          if (i === 1) defArtIdx = artList.length;
-          artList.push({ src: u, icon: i === 0 });
+          if (u) fullArt.push({ src: u, icon: i === 0 });
         });
-        extraImages(c.order).forEach(function (u) { if (u) artList.push({ src: u, icon: false }); });
-        var savedArtIdx = getCust(c.order).homeImgIdx;
-        var artIdx = (typeof savedArtIdx === "number" && savedArtIdx >= 0 && savedArtIdx < artList.length) ? savedArtIdx : defArtIdx;
+        extraImages(c.order).forEach(function (u) { if (u) fullArt.push({ src: u, icon: false }); });
+        var hcHome = homeCarouselSrcs(c);
+        var artList = fullArt.filter(function (a) { return hcHome.pool.indexOf(a.src) >= 0; });
+        if (!artList.length) artList = fullArt;
+        var artIdx = 0;
+        for (var ai = 0; ai < artList.length; ai++) {
+          if (artList[ai].src === hcHome.first) { artIdx = ai; break; }
+        }
         var mainImg = artList.length ? artList[artIdx].src : "";
         var mainIsIcon = artList.length ? artList[artIdx].icon : false;
         var miniImg = (c.icons && c.icons[0]) || "";
-        /* 画像が2枚以上あるときだけ、カルーセルの矢印とドットを出す（自動では回らない） */
+        /* 画像が2枚以上あるときだけ、カルーセルの半透明の三角を出す（自動では回らない） */
         var artNavHTML = "";
         if (artList.length > 1) {
-          var dotsHTML = "";
-          for (var di = 0; di < artList.length; di++) {
-            dotsHTML += '<button type="button" class="art-dot' + (di === artIdx ? " is-active" : "") + '" data-art-dot="' + di + '" aria-label="画像 ' + (di + 1) + " / " + artList.length + '"></button>';
-          }
           artNavHTML =
-            '<button type="button" class="art-arrow prev" id="homeArtPrev" aria-label="前の画像"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5 8 12l6.5 7"/></svg></button>'
-            + '<button type="button" class="art-arrow next" id="homeArtNext" aria-label="次の画像"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 5 16 12l-6.5 7"/></svg></button>'
-            + '<div class="art-dots">' + dotsHTML + "</div>";
+            '<button type="button" class="art-arrow prev" id="homeArtPrev" aria-label="前の画像"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.5 4.5 7 12l9.5 7.5z"/></svg></button>'
+            + '<button type="button" class="art-arrow next" id="homeArtNext" aria-label="次の画像"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.5 4.5 17 12l-9.5 7.5z"/></svg></button>';
         }
         var vLines = voiceLines(c);
 
@@ -6853,7 +7198,7 @@
           tiles[i].addEventListener("click", function () { showView(this.getAttribute("data-goto")); });
         }
         /* ホームのキャラ絵タップ：拡大はせず、吹き出しのセリフを切り替える。
-           画像が複数あるキャラは、矢印・ドット・左右スワイプでも切り替えられる
+           画像が複数あるキャラは、半透明の三角・左右スワイプでも切り替えられる
            （自動では回らない手動カルーセル）。選んだ画像はそのキャラの
            ホーム表示として保存し、次に開いたときも同じ画像から始める。
            スワイプとタップは動いた距離で区別し、セリフ送りとはぶつからない */
@@ -6861,6 +7206,36 @@
         if (hart) {
           var vIdx = 0;
           var suppressTap = false;
+          /* 吹き出しの高さを、そのキャラの全セリフ中で一番高いものに
+             先に固定する。セリフごとに吹き出しが伸び縮みすると、
+             縦フレックスの残りを占める立ち絵エリアまで一緒に
+             伸び縮みし、タップのたびに絵が縮んで見えるため。
+             実測はこの場で同期的に行うので、画面に出る前に決まる。
+             横画面の吹き出しは absolute 配置で絵に影響しないので何もしない */
+          var reserveBubble = function () {
+            var b = $("homeBubble");
+            if (!b || !vLines.length) return;
+            if (document.body.classList.contains("land-ui")) { b.style.minHeight = ""; return; }
+            var cur = b.textContent;
+            b.classList.remove("pop");
+            /* 実測中は土台の min-height（CSS）をインラインの 0 で
+               打ち消し、セリフ本来の高さを測る。土台が効いたまま
+               測ると全セリフが土台の高さ以上に膨らみ、短いセリフで
+               吹き出しの下に空白行が入ったように見えるため */
+            b.style.minHeight = "0px";
+            var maxH = 0;
+            for (var vi = 0; vi < vLines.length; vi++) {
+              b.textContent = vLines[vi];
+              var bh = b.offsetHeight;
+              if (bh > maxH) maxH = bh;
+            }
+            b.textContent = cur;
+            if (maxH) b.style.minHeight = maxH + "px";
+            else b.style.minHeight = "";
+            try { fitHomeArtClip(); } catch (e) {}
+          };
+          reserveBubble();
+          window.__reserveHomeBubble = reserveBubble;
           var sayNext = function () {
             vIdx = (vIdx + 1) % vLines.length;
             var b = $("homeBubble");
@@ -6877,27 +7252,23 @@
           var setArt = null;
           if (artList.length > 1) {
             var hImg = $("homeCharImg");
-            var dotEls = hart.querySelectorAll("[data-art-dot]");
             setArt = function (n) {
               artIdx = ((n % artList.length) + artList.length) % artList.length;
               if (hImg) {
                 hImg.src = artList[artIdx].src;
                 hImg.className = artList[artIdx].icon ? "is-icon" : "is-art";
               }
-              for (var d = 0; d < dotEls.length; d++) dotEls[d].classList.toggle("is-active", d === artIdx);
               var cu = getCust(c.order);
-              cu.homeImgIdx = artIdx;
+              cu.homeArtSrc = artList[artIdx].src;
+              /* homeImgIdx は全画像の並び基準の位置で保存する
+                 （カルーセル対象が選んだ画像だけでも位置がずれないように） */
+              var fullIdx = allImages(c).indexOf(artList[artIdx].src);
+              if (fullIdx >= 0) cu.homeImgIdx = fullIdx;
               saveCust();
             };
             var pB = $("homeArtPrev"), nB = $("homeArtNext");
             if (pB) pB.addEventListener("click", function (e) { e.stopPropagation(); setArt(artIdx - 1); });
             if (nB) nB.addEventListener("click", function (e) { e.stopPropagation(); setArt(artIdx + 1); });
-            for (var db = 0; db < dotEls.length; db++) {
-              dotEls[db].addEventListener("click", function (e) {
-                e.stopPropagation();
-                setArt(parseInt(this.getAttribute("data-art-dot"), 10));
-              });
-            }
             /* 左右スワイプ：横の移動が大きく、縦より横が勝ったときだけ切り替える */
             var swX = null, swY = null;
             hart.addEventListener("touchstart", function (e) {
@@ -7481,7 +7852,7 @@
         return isNaN(n) ? null : n;
       }
       function countBracketTitles(t) {
-        var m = String(t == null ? "" : t).match(/\[[^\]\n]+\]/g);
+        var m = String(t == null ? "" : t).match(/[\[［][^\]］\n]+[\]］]/g);
         return m ? m.length : 0;
       }
       function rankValueOf(c, id) {
@@ -7627,10 +7998,10 @@
       function renderHue() {
         var iconsBox = $("hueIcons");
         if (!iconsBox) return;
-        /* 色相環はランキング用タブの選択に合わせて表示する */
-        renderRankSysTabs();
+        /* 色相環はシステムで絞らない：ランキングのシステム切り替えには
+           連動させず、どのシステムのキャラも全部まとめて表示する */
         var placed = [], mono = [], unset = [];
-        rankChars().forEach(function (c) {
+        CHARACTERS.forEach(function (c) {
           var col = getColor(c.order, hueSlot);
           if (col) {
             var hsv = hexToHsv(col);
@@ -7771,7 +8142,7 @@
         }
         if (mode === "rank") renderRank();
         else if (mode === "tier") { $("rankSub").textContent = tierSysMeta().label + " ・ アイコンを並べてティア表づくり"; renderTier(); }
-        else if (mode === "hue") { $("rankSub").textContent = rankSysMeta().label + " ・ 色相は環のまわり、明度で少し上下にずれる円環"; renderHue(); }
+        else if (mode === "hue") { $("rankSub").textContent = "全システム ・ 色相は環のまわり、明度で少し上下にずれる円環"; renderHue(); }
         else { $("rankSub").textContent = matrixSysMeta().label + " ・ アイコンを自由に配置する4象限"; renderMatrix(); }
         try { $("rankView").scrollTop = 0; } catch (e) {}
       }
@@ -8345,11 +8716,13 @@
       function standEntryHTML(it) {
         var hasLog = !!logsAll["stand|" + it.id];
         var url = it.url || "";
+        var ytId = youtubeId(url);
         return '<div class="entry-row">'
           + '<div class="entry-title">[' + esc(it.title) + ']<span class="stand-role">' + esc(it.role) + "</span></div>"
+          + (ytId ? ytThumbHTML(url, ytId) : "")
           + '<div class="entry-actions">'
           + '<button type="button" class="entry-btn' + (hasLog ? " filled" : "") + '" data-standlog="' + it.id + '">' + (hasLog ? "ログを読む" : "ログを追加") + "</button>"
-          + (url ? '<a class="entry-btn" href="' + esc(url) + '" target="_blank" rel="noopener">ログURLを開く ↗</a>' : "")
+          + (url && !ytId ? '<a class="entry-btn" href="' + esc(url) + '" target="_blank" rel="noopener">ログURLを開く ↗</a>' : "")
           + '<button type="button" class="entry-btn sub" data-standurlbtn="' + it.id + '">' + (url ? "URLを編集" : "ログURLを追加") + "</button>"
           + '<button type="button" class="entry-btn danger" data-standdel="' + it.id + '">このログを削除</button>'
           + "</div>"
@@ -8728,7 +9101,7 @@
           order: extra.order || 0, kind: extra.kind || "", title: title, key: key, data: data,
           speakers: speakers, colorMap: colorMap, off: {},
           channels: channels, chOff: {},
-          showDice: true, query: "", shown: Math.max(150, mark), resumed: mark > 0, bannerOff: false
+          showDice: true, query: "", shown: 150, skip: mark, readPos: mark, resumed: mark > 0, bannerOff: false
         };
         if (extra.standId) logView.standId = extra.standId;
         $("logViewTitle").textContent = title;
@@ -8761,7 +9134,7 @@
       }
       function closeLogViewer() {
         if (logView) {
-          var read = Math.min(logView.shown, logView.data.msgs.length);
+          var read = Math.min(logView.readPos != null ? logView.readPos : logView.shown, logView.data.msgs.length);
           if (read > (marksAll[logView.key] || 0)) {
             marksAll[logView.key] = read;
             saveJSON(MARKS_KEY, marksAll);
@@ -8898,11 +9271,16 @@
         if (!logView) return;
         var list = logFiltered();
         var total = list.length;
-        var show = list.slice(0, logView.shown);
-        var html = "";
         var mark = marksAll[logView.key] || 0;
-        if (logView.resumed && !logView.bannerOff && mark > 0 && !anyChannelOff()) {
-          html += '<div class="log-banner"><span>しおり：前回 ' + mark + ' 件目まで読みました。その続きから表示しています。</span>'
+        /* しおり：前回読んだ分は飛ばして、続きから表示する。
+           絞り込み・検索・ダイス非表示のときは位置がずれるので先頭から出す */
+        var plain = !anyChannelOff() && !anySpeakerOff() && logView.showDice && !logView.query;
+        var skip = (logView.resumed && plain) ? Math.min(logView.skip || 0, total) : 0;
+        var show = list.slice(skip, skip + logView.shown);
+        logView.readPos = skip + show.length;
+        var html = "";
+        if (logView.resumed && !logView.bannerOff && skip > 0) {
+          html += '<div class="log-banner"><span>しおり：前回 ' + skip + ' 件目まで読みました。その続きから表示しています。</span>'
             + '<button type="button" class="entry-btn sub" id="logFromStart">はじめから読む</button></div>';
         }
         show.forEach(function (m) {
@@ -8911,14 +9289,18 @@
             + '<span class="log-name" style="color:' + esc(speakerColorOf(m)) + '">' + esc(m.name || "―") + "</span></div>"
             + '<div class="log-text">' + highlightText(m.text, logView.query) + "</div></div>";
         });
-        if (!show.length) html += '<p class="mini-note">表示できる発言がありません（絞り込みや検索を変えてみてください）。</p>';
-        if (total > logView.shown) {
-          html += '<button type="button" class="log-more" id="logMore">続きを読む（残り ' + (total - logView.shown) + " 件）</button>";
-        } else if (total > 0) {
+        if (!show.length) {
+          html += skip > 0
+            ? '<p class="mini-note">前回、最後まで読み終わっています。「はじめから読む」でもう一度読めます。</p>'
+            : '<p class="mini-note">表示できる発言がありません（絞り込みや検索を変えてみてください）。</p>';
+        }
+        if (total > skip + show.length) {
+          html += '<button type="button" class="log-more" id="logMore">続きを読む（残り ' + (total - skip - show.length) + " 件）</button>";
+        } else if (total > 0 && show.length) {
           html += '<p class="mini-note" style="text-align:center">― ログの終わり ―</p>';
         }
         $("logBody").innerHTML = html;
-        $("logCount").textContent = "表示 " + Math.min(logView.shown, total) + " / " + total + " 件" + (anyChannelOff() ? "（チャンネル絞り込み中）" : "") + (logView.query ? "（検索：" + logView.query + "）" : "");
+        $("logCount").textContent = "表示 " + (skip + show.length) + " / " + total + " 件" + (anyChannelOff() ? "（チャンネル絞り込み中）" : "") + (logView.query ? "（検索：" + logView.query + "）" : "");
         var more = $("logMore");
         if (more) {
           more.addEventListener("click", function () {
@@ -8931,6 +9313,7 @@
         if (rst) {
           rst.addEventListener("click", function () {
             logView.shown = 150;
+            logView.skip = 0;
             logView.resumed = false;
             marksAll[logView.key] = 0;
             saveJSON(MARKS_KEY, marksAll);
@@ -9143,6 +9526,11 @@
         }
         layoutHomeBg();
         updateThemeColor();
+        /* 縦⇔横の切替でも吹き出しの固定高さを合わせ直す（横画面では
+           absolute 配置になるため固定を外し、縦に戻ったら測り直す）。
+           renderHome 中に呼ばれた場合は、この直後に新しいセリフでの
+           測り直しが入るため、古い固定が残ることはない */
+        if (window.__reserveHomeBubble) { try { window.__reserveHomeBubble(); } catch (e) {} }
       }
       function toggleLandMode() {
         landManual = !landManual;
@@ -9195,10 +9583,20 @@
       window.addEventListener("orientationchange", applyLandMode);
       window.addEventListener("resize", fitHomeArtClip);
       window.addEventListener("orientationchange", fitHomeArtClip);
+      /* 画面幅・向きが変わると吹き出しの折り返し（行数）が変わるため、
+         固定した吹き出しの高さも合わせ直す（applyLandMode の後に
+         登録しているので、横画面への切替時は land-ui 判定が済んだ
+         状態で測り直せる。renderHome が __reserveHomeBubble を差し替える） */
+      var reserveHomeBubbleOnResize = function () {
+        if (window.__reserveHomeBubble) { try { window.__reserveHomeBubble(); } catch (e) {} }
+      };
+      window.addEventListener("resize", reserveHomeBubbleOnResize);
+      window.addEventListener("orientationchange", reserveHomeBubbleOnResize);
       try {
         if (window.visualViewport && window.visualViewport.addEventListener) {
           window.visualViewport.addEventListener("resize", applyLandMode);
           window.visualViewport.addEventListener("resize", fitHomeArtClip);
+          window.visualViewport.addEventListener("resize", reserveHomeBubbleOnResize);
         }
       } catch (e) {}
       /* スタンドアロン起動直後はビューポート寸法が安定せず、短い高さの
@@ -9207,10 +9605,11 @@
       setTimeout(applyLandMode, 150);
       setTimeout(applyLandMode, 700);
       /* Webフォントの読み込みで予定カードの高さが変わることがあるため、
-         フォント確定後にも切り取り位置を合わせ直す */
+         フォント確定後にも切り取り位置を合わせ直す。吹き出しの
+         折り返しもフォントで変わるため、固定高さも合わせ直す */
       try {
         if (document.fonts && document.fonts.ready) {
-          document.fonts.ready.then(function () { fitHomeArtClip(); });
+          document.fonts.ready.then(function () { fitHomeArtClip(); reserveHomeBubbleOnResize(); });
         }
       } catch (e) {}
       try {
@@ -9439,17 +9838,21 @@ var m = re.exec(text);
 return m? parseInt(m[1], 10): null;
 }
 var RG_HEADS = ["プロフィール", "基本情報", "能力値", "ステータス", "技能", "戦闘技能", "探索技能", "行動技能", "交渉技能", "知識技能", "武器", "所持品", "持ち物", "お金", "財産", "資産", "メモ", "設定", "バックストーリー", "通過したシナリオ", "通過シナリオ", "遭遇した超自然の存在", "魔導書"];
+/* ［ ］・[ ]・【 】で囲まれただけの行なら、中の見出し文字列を返す（それ以外は null）。
+   いあきゃら7版は小見出しに全角の［ ］を使うので、半角 [ ] と両対応にする */
+function rgBracketTitle(line) {
+var t = String(line || "").trim();
+var m = /^[\[［【]([^\]］】]+)[\]］】]$/.exec(t);
+return m ? m[1].trim() : null;
+}
 function rgIsHead(line) {
-var t = line.replace(/^[\s　]+$/, "").replace(/^[【■●◆]+/, "").replace(/[】]+$/, "");
-if (line.indexOf("■") === 0) return true;
-if (line.indexOf("【") === 0) {
-for (var j = 0; j < RG_HEADS.length; j++) {
-if (t === RG_HEADS[j] || t.indexOf(RG_HEADS[j]) === 0 && t.length <= RG_HEADS[j].length + 4) return true;
-}
-return false;
-}
+var raw = String(line || "").trim();
+if (!raw) return false;
+if (raw.indexOf("■") === 0) return true;
+var bt = rgBracketTitle(raw);
+var t = bt !== null ? bt : raw.replace(/^[【■●◆]+/, "").replace(/[】]+$/, "");
 for (var i = 0; i < RG_HEADS.length; i++) {
-if (t === RG_HEADS[i] || t.indexOf(RG_HEADS[i]) === 0 && t.length <= RG_HEADS[i].length + 4) return true;
+if (t === RG_HEADS[i] || (t.indexOf(RG_HEADS[i]) === 0 && t.length <= RG_HEADS[i].length + 4)) return true;
 }
 return false;
 }
@@ -9497,25 +9900,39 @@ out.push(lines[i]);
 }
 return out.join("\n").trim();
 }
-/* 7版【バックストーリー】の小見出し（[ ] くくり）を名前ごとに分解する */
+/* 7版【バックストーリー】の小見出し（［ ］くくり・半角 [ ] にも対応）を名前ごとに分解する。
+   「通過したシナリオ」も小見出しとして取り出す（呼び出し側でシナリオ欄へ振り分ける） */
 var RG_BS_HEADS = ["容姿の描写", "イデオロギー/信念", "重要な人々", "意味のある場所", "秘蔵の品", "特徴", "負傷、傷跡", "恐怖症、マニア", "魔導書、呪文、アーティファクト", "遭遇した超自然の存在"];
 function rgParseBackstory(text) {
-var sec = rgSection(text, ["バックストーリー"]);
+var lines = String(text || "").split(/\r?\n/);
 var out = {};
-if (!sec) return out;
-var cur = "", buf = [];
+var heads = RG_BS_HEADS.concat(["通過したシナリオ", "通過シナリオ"]);
+var on = false, cur = "", buf = [];
 function flush() {
 var v = buf.join("\n").trim();
 if (v) out[cur] = out[cur]? out[cur] + "\n" + v: v;
 buf = [];
 }
-sec.split(/\r?\n/).forEach(function (line) {
-var t = line.trim();
-var m = /^\[([^\]]+)\]$/.exec(t);
-if (m && RG_BS_HEADS.indexOf(m[1].trim()) !== -1) { flush(); cur = m[1].trim(); return;}
-buf.push(line);
-});
+for (var i = 0; i < lines.length; i++) {
+var t = lines[i].trim();
+if (!on) {
+if (t.indexOf("バックストーリー") !== -1 && t.length <= 16 && (t.indexOf("【") === 0 || t.indexOf("［") === 0 || t.indexOf("[") === 0 || t.indexOf("■") === 0 || t.indexOf("バックストーリー") === 0)) on = true;
+continue;
+}
+/* 小見出し（［ ］／[ ]／【 】くくりで、中身が既知の小見出しのもの）で区切る */
+var m = /^[\[［【]([^\]］】]+)[\]］】]\s*(.*)$/.exec(t);
+if (m && heads.indexOf(m[1].trim()) !== -1) {
 flush();
+cur = m[1].trim() === "通過シナリオ" ? "通過したシナリオ" : m[1].trim();
+if (m[2]) buf.push(m[2]);
+continue;
+}
+/* 次の大見出し（【 】の主要セクション・■行）が来たら終わり。［ ］の行では止めない */
+if (t.indexOf("■") === 0) break;
+if (t.indexOf("【") === 0 && rgIsHead(t)) break;
+buf.push(lines[i]);
+}
+if (on) flush();
 return out;
 }
 function rgParseSkills(text) {
@@ -9671,11 +10088,18 @@ iLines.push(t);
 items = iLines.join("\n");
 }
 var money = rgFld(text, ["お金・資産", "財産", "資産"]) || rgSection(text, ["お金・資産", "お金", "財産", "資産"]);
-var scen = rgFld(text, ["通過したシナリオ名", "通過したシナリオ", "通過シナリオ"]) || rgSection(text, ["通過したシナリオ", "通過シナリオ"]);
 var backstory = rgParseBackstory(text);
+/* 通過したシナリオは、バックストーリー内の［通過したシナリオ］小見出しからも拾う。
+   拾えたらバックストーリー側からは消して、シナリオ欄だけに出す（混ざらないように） */
+var scen = rgFld(text, ["通過したシナリオ名", "通過したシナリオ", "通過シナリオ"]) || backstory["通過したシナリオ"] || rgSection(text, ["通過したシナリオ", "通過シナリオ"]);
+delete backstory["通過したシナリオ"];
 var enc = backstory["遭遇した超自然の存在"] || rgFld(text, ["遭遇した超自然の存在"]) || rgSection(text, ["遭遇した超自然の存在"]);
 var books = backstory["魔導書、呪文、アーティファクト"] || rgFld(text, ["魔導書、呪文、アーティファクト"]) || rgSection(text, ["魔導書、呪文、アーティファクト", "魔導書"]);
-books = books.split("\n").filter(function (l) { return !/^\s*[\[【].*[\]】]\s*$/.test(l); }).join("\n").trim();
+/* ［ネクロノミコン］のような収蔵品の題名行は残し、紛れ込んだ見出し行だけを取り除く */
+books = books.split("\n").filter(function (l) {
+var bt = rgBracketTitle(l);
+return !(bt && (RG_HEADS.indexOf(bt) !== -1 || RG_BS_HEADS.indexOf(bt) !== -1 || bt === "通過したシナリオ" || bt === "通過シナリオ"));
+}).join("\n").trim();
 /* メモは【メモ】を丸ごと取る（バックストーリーは別タブ用に分離済み）。
    【メモ】が無いときだけ、設定（7版）／バックストーリー（6版）で補う */
 var memo = rgMemoSection(text);
