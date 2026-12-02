@@ -2289,6 +2289,13 @@
         width: 100%; height: auto; display: block; cursor: crosshair;
         touch-action: none; -webkit-user-drag: none; -webkit-touch-callout: none;
       }
+      /* 外部サイトの画像でスポイトが使えないときの案内 */
+      .cp-drop-note {
+        margin: 10px 0 0; padding: 10px 12px; font-size: 12.5px; line-height: 1.65;
+        background: var(--surface); border: 1px solid var(--danger); border-radius: 10px; color: var(--ink);
+      }
+      .cp-drop-note[hidden] { display: none; }
+      .cp-drop-note b { color: var(--danger); }
       /* スポイトのルーペ：指の少し上に拡大表示＋拾った色を出す（指で隠れない位置） */
       .cp-loupe {
         position: absolute; z-index: 5; pointer-events: none;
@@ -5093,6 +5100,7 @@
           + '<div class="cp-drop-stage" id="cpDropStage"><img id="cpDropImg" src="' + esc(allImages(c)[0] || "") + '" alt="色を取る対象の画像" draggable="false">'
           + '<div class="cp-drop-dot" id="cpDropDot" hidden></div>'
           + '<div class="cp-loupe" id="cpLoupe" hidden><canvas class="cp-loupe-cv" id="cpLoupeCv" width="74" height="74"></canvas><span class="cp-loupe-hex" id="cpLoupeHex"></span></div></div>'
+          + '<p class="cp-drop-note" id="cpDropNote" hidden><b>この画像からはスポイトで色を取れません。</b>画像が置いてある外部サイト側の制限で、色の読み取りが止められています。上のカラーピッカーかカラーコード入力で色を選んでください。画像から取りたいときは、その画像を端末に保存して、詳細画面の「画像を追加」からファイルとして追加すると、追加した画像からはスポイトで取れるようになります。</p>'
           + '<p class="mini-note">画像の上を指でなぞると、指の少し上にルーペが出て、通った場所の色がいま選んでいるスロット（イメカラ／髪色／目の色）にそのまま入ります。指を離すと決まります。</p>'
           + '<div class="cp-cand-title">色の候補（立ち絵の上半分から自動抽出）</div>'
           + '<div class="cp-cands" id="cpCands"><span class="mini-note">読み込み中…</span></div>'
@@ -5276,18 +5284,98 @@
             box.innerHTML = '<span class="mini-note">候補を作れませんでした</span>';
           }
         }
+        /* 外部サイトの画像は、置き場所が色の読み取り（CORS）を許可していないと
+           canvas に描いてもピクセルを読めず getImageData が例外になる。
+           スポイト用の読み込みは次の順で試す（表示用の画像は今まで通り直接URL）：
+           1. 画像中継サービス（weserv）経由で crossOrigin="anonymous" 読み込み。
+              中継側が読み取りOKの印を付けて返してくれるので、置き場所が
+              許可していない画像でもそのままスポイトできる。
+           2. 中継がダメなら、元のURLを直接 crossOrigin="anonymous" で読み直す
+              （許可している置き場所ならこれで取れる）。
+           3. それもダメなら通常読み込みで読み取り可否を判定し、読めない画像は
+              「使えない」理由と代替案内を画面に出す（無言で失敗させない） */
+        var dropBlocked = false;
+        var dropSeq = 0;
+        function markDropBlocked() {
+          dropBlocked = true;
+          dropCanvas.width = 0; dropCanvas.height = 0;
+          var note = $("cpDropNote");
+          if (note) note.hidden = false;
+          var box = $("cpCands");
+          if (box) box.innerHTML = '<span class="mini-note">この画像からは候補を作れません（外部サイトの画像のため）。上のカラーピッカーかカラーコード入力で色を選んでください。</span>';
+        }
+        /* 外部URLを weserv の中継URLに変換する。https の元画像は ssl: を付ける。
+           変換できない形式なら null を返す */
+        function dropRelayUrl(src) {
+          var m = /^(https?):\/\/([^/?#]+)([^?#]*)/i.exec(src || "");
+          if (!m) return null;
+          return "https://images.weserv.nl/?url=" + (m[1].toLowerCase() === "https" ? "ssl:" : "") + m[2] + (m[3] || "/");
+        }
         function loadDrop(src) {
           var stage = $("cpDropImg");
           if (stage) stage.src = src;
-          var im = new Image();
-          im.onload = function () {
-            try {
-              dropCanvas.width = im.naturalWidth; dropCanvas.height = im.naturalHeight;
-              dropCanvas.getContext("2d").drawImage(im, 0, 0);
-            } catch (e) {}
-            buildCandidates(im);
-          };
-          im.src = src;
+          dropBlocked = false;
+          dropCanvas.width = 0; dropCanvas.height = 0;
+          var note = $("cpDropNote");
+          if (note) note.hidden = true;
+          var seq = ++dropSeq;
+          /* loadSrc を読み、描画して1ピクセル読めれば成功。
+             読み込みエラーは next("error")、読めたがピクセル不可は next("blocked")、
+             どちらも無ければ next(null) で次の手段へ進む */
+          function tryLoad(loadSrc, useCors, next) {
+            var im = new Image();
+            if (useCors) { try { im.crossOrigin = "anonymous"; } catch (e) {} }
+            im.onload = function () {
+              if (seq !== dropSeq) return; /* 途中で別の画像に切り替わっていたら捨てる */
+              try {
+                dropCanvas.width = im.naturalWidth; dropCanvas.height = im.naturalHeight;
+                var dctx = dropCanvas.getContext("2d");
+                dctx.drawImage(im, 0, 0);
+                dctx.getImageData(0, 0, 1, 1); /* 読めるか試す（外部画像だとここで例外） */
+              } catch (e) {
+                next("blocked");
+                return;
+              }
+              buildCandidates(im);
+            };
+            im.onerror = function () {
+              if (seq !== dropSeq) return;
+              next("error");
+            };
+            im.src = loadSrc;
+          }
+          function loadFailed() {
+            var box = $("cpCands");
+            if (box) box.innerHTML = '<span class="mini-note">画像を読み込めませんでした</span>';
+          }
+          /* data: / blob: の画像（ファイルで追加した画像）は最初から読めるので通常読み込みでよい */
+          if (/^(data:|blob:)/i.test(src || "")) {
+            tryLoad(src, false, function () { loadFailed(); });
+            return;
+          }
+          /* 最後の手段：通常読み込みで判定し、読めなければ理由＋代替案内を出す */
+          function lastResort() {
+            tryLoad(src, false, function (why) {
+              if (why === "blocked") markDropBlocked();
+              else loadFailed();
+            });
+          }
+          var relay = dropRelayUrl(src);
+          if (relay) {
+            /* 1. 中継経由 → ダメなら 2. 直接CORS → ダメなら 3. 通常読み込みで判定 */
+            tryLoad(relay, true, function () {
+              if (seq !== dropSeq) return;
+              tryLoad(src, true, function () {
+                if (seq !== dropSeq) return;
+                lastResort();
+              });
+            });
+          } else {
+            tryLoad(src, true, function () {
+              if (seq !== dropSeq) return;
+              lastResort();
+            });
+          }
         }
         var dropThumbs = $("cpDropThumbs").querySelectorAll("button");
         for (var d = 0; d < dropThumbs.length; d++) {
@@ -5357,6 +5445,10 @@
         }
         if (stageImg) {
           stageImg.addEventListener("pointerdown", function (e) {
+            if (dropBlocked) {
+              toast("この画像は置き場所の制限でスポイトできません。カラーピッカーか、ファイルで追加した画像を使ってください");
+              return;
+            }
             if (!dropCanvas.width) return;
             dropDrag = true; dropLastHex = null;
             try { stageImg.setPointerCapture(e.pointerId); } catch (err) {}
