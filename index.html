@@ -3209,6 +3209,18 @@
       }
       .settings-tabs button.active { background: var(--bg); color: var(--accent); box-shadow: var(--shadow); }
 
+      /* ---------- 設定「注意事項」タブ ---------- */
+      .note-list { list-style: none; margin: 10px 0 2px; padding: 0; }
+      .note-list li {
+        position: relative; padding: 9px 0 9px 22px; font-size: 13.5px; line-height: 1.65;
+        border-top: 1px dashed var(--line);
+      }
+      .note-list li:first-child { border-top: none; }
+      .note-list li::before {
+        content: ""; position: absolute; left: 4px; top: 17px;
+        width: 7px; height: 7px; border-radius: 50%; background: var(--accent);
+      }
+
       /* ---------- キャラ登録・編集フォーム（登録画面内・配布用） ---------- */
       .rg-textarea { width: 100%; box-sizing: border-box; margin-top: 8px; }
       .rg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; margin-top: 8px; }
@@ -4126,6 +4138,7 @@
         <div class="settings-tabs" id="settingsTabs" role="tablist" aria-label="設定の切り替え">
           <button type="button" data-stab="look" class="active" role="tab" aria-selected="true">見た目</button>
           <button type="button" data-stab="other" role="tab" aria-selected="false">その他</button>
+          <button type="button" data-stab="notes" role="tab" aria-selected="false">注意事項</button>
         </div>
         <div class="settings-pane" id="setPaneLook">
         <div class="settings-sec">ホーム画面の背景</div>
@@ -4160,6 +4173,16 @@
           <button type="button" class="entry-btn sub danger" id="rgPwDelBtn">パスワードを外す</button>
         </div>
         <p class="mini-note">設定すると、次に開いたときからパスワード入力が必要になります。パスワードそのものは保存されず、照合用のハッシュだけをこの端末に保存します。</p>
+        </div>
+        <div class="settings-pane" id="setPaneNotes" style="display:none">
+        <div class="settings-sec">使う前に</div>
+        <ul class="note-list">
+          <li>データはこの端末・ブラウザの中に保存されます。履歴を消したり、ブラウザを変えたりするとデータは消えてしまいます。大切なデータは、ときどき書き出してバックアップしてください。</li>
+          <li>個人で楽しむ範囲で使ってください。</li>
+          <li>機密事項など、人に見られて困る情報は書かないでください。</li>
+          <li>ネタバレへの配慮はしていません。画面を人に見せるときは気をつけてください。</li>
+          <li>このURLの二次配布はやめてください。</li>
+        </ul>
         </div>
       </div>
     </div>
@@ -10608,7 +10631,7 @@ if (del) del.style.display = has? "": "none";
 
 /* ---------- 設定のタブ切り替え ---------- */
 function setSettingsTab(name) {
-var panes = { look: "setPaneLook", other: "setPaneOther" };
+var panes = { look: "setPaneLook", other: "setPaneOther", notes: "setPaneNotes" };
 Object.keys(panes).forEach(function (k) {
 var p = $(panes[k]);
 if (p) p.style.display = k === name ? "" : "none";
