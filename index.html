@@ -153,8 +153,7 @@
       .hero-icon { flex: 0 0 auto; width: 220px; max-width: 100%; }
       @media (max-width: 560px) { .hero-icon { width: 100%; } }
       .hero-icon .iconwrap { border-radius: 14px; border: 1px solid var(--line); box-shadow: var(--shadow); }
-      /* 詳細の2枚目以降（立ち絵）は中央ではなく上寄せで切り取り、頭・上半身が切れないようにする。
-         1枚目のスクエアアイコンは従来どおり中央基準 */
+      /* 詳細の画像は1枚目も含めすべて上寄せで切り取り、頭・上半身が切れないようにする */
       .hero-icon .iconwrap img.topalign { object-position: 50% 0; }
       .thumbs button img.topalign { object-position: 50% 0; }
       .hero-icon .iconwrap .initial { font-size: 96px; }
@@ -5687,13 +5686,13 @@
         // hero
         html += '<div class="hero"><div class="hero-icon"><div class="iconwrap" id="heroIcon">'
           + (imgs.length
-              ? '<img id="heroImg" src="' + esc(imgs[0]) + '" alt="' + esc(c.name) + 'のアイコン" role="button" tabindex="0" aria-label="画像を拡大表示" onerror="this.style.display=\'none\';this.parentNode.insertAdjacentHTML(\'beforeend\',\'<span class=&quot;initial&quot;>' + initial + '</span>\')">'
+              ? '<img id="heroImg" class="topalign" src="' + esc(imgs[0]) + '" alt="' + esc(c.name) + 'のアイコン" role="button" tabindex="0" aria-label="画像を拡大表示" onerror="this.style.display=\'none\';this.parentNode.insertAdjacentHTML(\'beforeend\',\'<span class=&quot;initial&quot;>' + initial + '</span>\')">'
               : '<span class="initial">' + initial + "</span>")
           + "</div>";
         if (imgs.length > 1) {
           html += '<div class="thumbs">';
           imgs.forEach(function (u, i) {
-            html += '<button type="button" data-src="' + esc(u) + '" data-idx="' + i + '" class="' + (i === 0 ? "active" : "") + '" aria-label="画像' + (i + 1) + '"><img src="' + esc(u) + '" alt="" loading="lazy"' + (i > 0 ? ' class="topalign"' : "") + "></button>";
+            html += '<button type="button" data-src="' + esc(u) + '" data-idx="' + i + '" class="' + (i === 0 ? "active" : "") + '" aria-label="画像' + (i + 1) + '"><img src="' + esc(u) + '" alt="" loading="lazy" class="topalign"></button>';
           });
           html += "</div>";
         }
@@ -5791,7 +5790,7 @@
             var img = $("heroImg");
             if (img) {
               img.style.display = ""; img.src = this.getAttribute("data-src");
-              img.classList.toggle("topalign", selIdx > 0);
+              img.classList.add("topalign");
             }
             var all = $("detailBody").querySelectorAll(".thumbs button");
             for (var j = 0; j < all.length; j++) all[j].classList.toggle("active", all[j] === this);
