@@ -9,7 +9,7 @@
          下の app-version を比べることで行う（version.json は使わない） -->
     <meta http-equiv="Cache-Control" content="no-cache" />
     <!-- 更新チェック用バージョン（JS側の APP_VERSION と必ず同じ値にすること） -->
-    <meta name="app-version" content="2026-12-03-u17" />
+    <meta name="app-version" content="2026-12-03-u18" />
     <!-- ホーム画面に追加したときはアプリとして全画面（standalone）で開く -->
     <!-- theme-color は JS の updateThemeColor が画面上部の見た目に合わせて書き換える（初期値は白基調用） -->
     <meta name="theme-color" id="metaThemeColor" content="#ffffff" />
@@ -4942,25 +4942,22 @@
             取得できない環境では何もしない。公開は index.html だけを
             置く形なので、別ファイル（version.json 等）は使わない。
          ================================================================ */
-      var APP_VERSION = "2026-12-03-u17";
-      /* 今回（u17）は版番号だけを上げる：予定追加パネルの時間プリセット
-         のチップに付けていた開閉を取りやめ、チップは常時表示に戻した
-         （見出しはただのラベル）。代わりに、その下にあるプリセットの
-         管理リスト（名前・時間・編集／削除が並ぶ「時間プリセット」の
-         一覧）の方を見出しタップで開閉できるようにした（お金・資産と
-         同じ fold-sec-head の組み方。開閉は再描画せず見た目だけ切り
-         替えるので入力中の内容は消えず、編集を始めるときは自動で
-         開く）。あわせて、追加パネルのプリセットのチップを少し小さく
-         した（高さ・文字とも一回り縮小）。さらに「○月の予定」の一覧は
-         見出しを残してリスト部分だけ高さ固定にし、中だけスクロール
-         できるようにした（4段までは中身に合わせて伸び、5段目からは
-         4段分の高さ＝最大148pxで固定）。あわせて、キーボードを開いたとき
-         入力中の欄がキーボードの下に埋まって見えない問題を直した
-         （枠とウィンドウの固定はそのままに、入力中の欄が見えている
-         範囲の内側に収まるよう、欄を含む内側のスクロール枠だけを
-         寄せる）。新しいお知らせ項目は追加しない。
+      var APP_VERSION = "2026-12-03-u18";
+      /* 今回（u18）は版番号だけを上げる（お知らせは出さない）：
+         (1) アプリ版で横画面に自動で切り替わったあと縦に戻すと、横画面
+         の拡大のまま文字やボタンが巨大化してはみ出したまま固まる問題
+         を直した。端末側の拡大（visualViewport の scale）が残っている
+         と、見えている狭い範囲の寸法でフレームを作ってしまい固まって
+         いたので、拡大中はレイアウト側の実寸（innerWidth /
+         innerHeight）で組み直すようにし、向きが変わったときは
+         ビューポート指定を入れ直して拡大率の再計算を促しつつ、
+         落ち着くまで数回に分けて実寸を取り直すようにした。
+         (2) 時間入力で、開始欄に4桁入れたら（例：1300 → 13:00）
+         自動で隣の終了欄へ移る動きが無くなっていたのを直した
+         （予定の直接入力とプリセットの入力の両方に効く）。
+         新しいお知らせ項目は追加しない。
          空にしておくと、updNoticePending が「新しい紹介文が無い」と判定し、
-         ポップアップは出ずに版の記録だけ u17 へ進む（自動更新チェックは
+         ポップアップは出ずに版の記録だけ u18 へ進む（自動更新チェックは
          版番号の差で効くので、アプリ版にも新しい版はそのまま届く） */
       var APP_UPDATE_NOTES = [];
       var APPVER_KEY = "haifu-appver-v1";
@@ -9116,14 +9113,21 @@
         if (h > 23) return null;
         return ("0" + h).slice(-2) + ":" + ("0" + mi).slice(-2);
       }
-      /* 時間入力欄：数字だけ打てば「:」を自動で入れる（例：2100 → 21:00） */
-      function bindTimeAuto(el) {
+      /* 時間入力欄：数字だけ打てば「:」を自動で入れる（例：2100 → 21:00）。
+         開始欄に数字4桁がそろったら（例：1300 → 13:00）、隣の終了欄へ
+         自動で移る（nextEl に終了欄を渡したときだけ。文字を消している
+         ときは移らない） */
+      function bindTimeAuto(el, nextEl) {
         if (!el) return;
-        el.addEventListener("input", function () {
+        el.addEventListener("input", function (e) {
           var raw = el.value;
           var d = raw.replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }).replace(/[^\d]/g, "").slice(0, 4);
           var out = d.length > 2 ? d.slice(0, 2) + ":" + d.slice(2) : d;
           if (out !== raw) el.value = out;
+          var isDelete = !!(e && e.inputType && String(e.inputType).indexOf("delete") === 0);
+          if (nextEl && d.length === 4 && !isDelete) {
+            try { nextEl.focus(); } catch (err) {}
+          }
         });
       }
       function planStartMin(entry) { return hmToMin(String(entry.label || "").split("~")[0]); }
@@ -9510,7 +9514,7 @@
           });
         }
         /* 時間の直接入力で予定を追加（プリセットと同じ形で保存する） */
-        bindTimeAuto($("planTimeStart"));
+        bindTimeAuto($("planTimeStart"), $("planTimeEnd"));
         bindTimeAuto($("planTimeEnd"));
         var ptAdd = $("planTimeAdd");
         if (ptAdd) {
@@ -9615,7 +9619,7 @@
             toast("プリセットを削除しました");
           });
         }
-        bindTimeAuto($("presetStart"));
+        bindTimeAuto($("presetStart"), $("presetEnd"));
         bindTimeAuto($("presetEnd"));
         $("presetSave").addEventListener("click", function () {
           var s = normTime($("presetStart").value, false);
@@ -11548,8 +11552,19 @@
         var vw = window.innerWidth, vh = window.innerHeight;
         try {
           if (window.visualViewport) {
-            vw = window.visualViewport.width;
-            vh = window.visualViewport.height;
+            var vScale = window.visualViewport.scale || 1;
+            if (vScale > 0.98 && vScale < 1.02) {
+              vw = window.visualViewport.width;
+              vh = window.visualViewport.height;
+            }
+            /* 拡大率（scale）が 1 からずれているときは visualViewport を
+               使わない：横画面から縦に戻したとき等に、端末側の拡大が
+               残ったままになることがあり、その状態で visualViewport を
+               読むと「拡大されて見えている狭い範囲」の寸法が返る。
+               それでフレームを作ると、狭い枠の中に通常サイズの文字が
+               入って画面いっぱいに巨大化し、はみ出したまま固まって
+               しまう。拡大中はレイアウト側の実寸（innerWidth /
+               innerHeight）で組み直し、通常の大きさに戻す */
           }
         } catch (e) {}
         var portrait = vh >= vw;
@@ -11652,7 +11667,26 @@
       document.addEventListener("fullscreenchange", updateFsBtn);
       document.addEventListener("webkitfullscreenchange", updateFsBtn);
       window.addEventListener("resize", applyLandMode);
-      window.addEventListener("orientationchange", applyLandMode);
+      /* 向きが変わった直後は、端末側の寸法や拡大率がまだ切り替わり
+         途中のことがある（特にアプリ版で横→縦に戻したとき、拡大が
+         残って文字が巨大化したまま固まる）。ビューポート指定を
+         入れ直して拡大率の再計算を端末に促し、落ち着くまで数回に
+         分けて実寸を取り直す（入力中は applyLandMode 側のガードで
+         寸法に触らないので、キーボード表示中でも安全） */
+      var orientSettleTimers = [];
+      function onOrientationSettle() {
+        try {
+          var vm = document.querySelector('meta[name="viewport"]');
+          if (vm) vm.setAttribute("content", "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover");
+        } catch (e) {}
+        applyLandMode();
+        for (var oi = 0; oi < orientSettleTimers.length; oi++) clearTimeout(orientSettleTimers[oi]);
+        orientSettleTimers = [];
+        [80, 260, 600].forEach(function (ms) {
+          orientSettleTimers.push(setTimeout(applyLandMode, ms));
+        });
+      }
+      window.addEventListener("orientationchange", onOrientationSettle);
       window.addEventListener("resize", fitHomeArtClip);
       window.addEventListener("orientationchange", fitHomeArtClip);
       try {
