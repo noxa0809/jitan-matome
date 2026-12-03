@@ -241,17 +241,30 @@
       .derived-row .v { font-size: 19px; font-weight: 800; }
       .derived-row .v small { font-size: 12px; color: var(--muted); font-weight: 400; }
 
-      .skill-list { display: grid; grid-template-columns: 1fr; column-gap: 28px; }
-      @media (min-width: 620px) { .skill-list { grid-template-columns: 1fr 1fr; } }
-      .skill-row {
-        display: flex; align-items: baseline; gap: 8px;
-        padding: 5px 2px; border-bottom: 1px dotted var(--line); font-size: 14px;
+      /* 技能表：技能名の横に 合計／初期値／職業P／興味P／成長分／その他 の
+         数字が格子状に並ぶ表形式。配色・罫線はこのサイトの流儀に合わせる。
+         内訳が無い技能（合計だけ）は数字のマスが空欄になる */
+      .skill-table-wrap {
+        background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden;
       }
-      .skill-row .dots { flex: 1 1 auto; }
-      .skill-row .val { font-weight: 700; font-variant-numeric: tabular-nums; min-width: 30px; text-align: right; }
-      .skill-row .val small { font-size: 11px; color: var(--muted); font-weight: 400; }
-      .skill-row.high .val { color: var(--accent); }
-      .skill-row.high .name { font-weight: 700; }
+      .skill-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
+      .skill-table th, .skill-table td {
+        border-right: 1px solid var(--line); padding: 5px 4px; text-align: center;
+        font-size: 13.5px; line-height: 1.45;
+      }
+      .skill-table th:last-child, .skill-table td:last-child { border-right: none; }
+      .skill-table thead th {
+        background: var(--surface2); color: var(--muted);
+        font-size: 10.5px; font-weight: 700; letter-spacing: .02em; white-space: nowrap;
+        border-bottom: 1px solid var(--line); padding: 6px 2px;
+      }
+      .skill-table tbody tr + tr td { border-top: 1px solid var(--line); }
+      .skill-table th.st-name, .skill-table td.st-name { text-align: left; padding-left: 10px; width: 31%; word-break: break-word; }
+      .skill-table th.st-num { width: 11.5%; }
+      .skill-table th.st-total-h { width: 12%; }
+      .skill-table td.st-total { font-weight: 800; background: var(--tint-a); }
+      .skill-table tr.high td.st-name { font-weight: 700; }
+      .skill-table tr.high td.st-total { color: var(--accent-deep); }
 
       /* 技能カテゴリの折りたたみ見出し */
       .skill-cat-head {
@@ -281,28 +294,48 @@
         padding: 12px 14px; font-size: 14px; white-space: pre-wrap; word-break: break-word;
       }
       .text-block.scenario { border-left: 4px solid var(--gold); }
-      /* 武器：名前と性能を分けて表示し、元の空白・タブに引っ張られないようにする */
-      .weapon-row {
+      /* 武器：名前を見出しにし、性能は「項目名＋値」のチップで並べるカード形式。
+         配色・形はこのサイトの基調（淡い面＋細い罫線＋ピル型チップ）に合わせる */
+      .gear-card {
         background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
         padding: 10px 14px; margin-bottom: 8px;
-        display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: baseline;
       }
-      .weapon-row .w-name { font-size: 14.5px; font-weight: 700; line-height: 1.5; word-break: break-word; }
-      .weapon-row .w-spec { font-size: 12.5px; color: var(--muted); line-height: 1.55; font-variant-numeric: tabular-nums; word-break: break-word; }
-      /* ---------- 所持品リスト（個人用と統一：見出し行なし・名前は太字にせず、
-         名前と備考を同じ行に流す。行は1枚のリストに区切り線で分ける） ---------- */
+      .gear-name { font-weight: 800; font-size: 15px; line-height: 1.45; word-break: break-word; }
+      .gear-stats { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+      .gear-stat {
+        font-size: 11.5px; font-weight: 700; color: var(--ink); line-height: 1.5;
+        background: var(--surface2); border: 1px solid var(--line); border-radius: 999px; padding: 1px 9px;
+        font-variant-numeric: tabular-nums; white-space: nowrap;
+      }
+      .gear-stat .gs-k { color: var(--muted); margin-right: 4px; }
+      .gear-note { font-size: 13px; line-height: 1.65; margin-top: 5px; white-space: pre-wrap; word-break: break-word; }
+      /* ---------- 所持品リスト（全員共通：上に見出し行「名称／単価／個数／価格」を出し、
+         数字の列は見出し・行とも同じグリッドでそろえる。
+         列幅は 名称=3.4fr／単価・個数・価格=各1fr の等幅にし、数字は各列の中央に置く。
+         これで単価・個数・価格の間隔が均等になり、名称と単価の位置は従来どおりになる。
+         備考は行の下に全幅で出す。行は1枚のリストに区切り線で分ける） ---------- */
       .items-list {
         background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden;
       }
-      .item-row { display: flex; align-items: baseline; gap: 10px; padding: 7px 12px; }
-      /* 見出し行（名称／単価／個数／価格）は個人用に合わせて出さない */
-      .items-head { display: none; }
+      .items-head, .item-row {
+        display: grid; grid-template-columns: minmax(0, 3.4fr) 1fr 1fr 1fr;
+        column-gap: 6px; padding-left: 12px; padding-right: 12px;
+      }
+      .items-head {
+        background: var(--surface2); color: var(--muted);
+        font-size: 12px; font-weight: 700; letter-spacing: .04em;
+        padding-top: 7px; padding-bottom: 7px; border-bottom: 1px solid var(--line);
+        align-items: center;
+      }
+      .items-head span { text-align: center; }
+      .items-head span.ih-name { text-align: left; }
+      .item-row { padding-top: 8px; padding-bottom: 8px; align-items: baseline; }
       .item-row + .item-row { border-top: 1px solid var(--line); }
-      .item-main { flex: 1 1 auto; min-width: 0; }
-      .item-name { font-weight: 400; font-size: 13px; line-height: 1.6; word-break: break-word; }
-      .item-note { font-size: 13px; color: inherit; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
-      .item-num { font-size: 13px; font-weight: 400; font-variant-numeric: tabular-nums; }
-      .item-plain { font-size: 13px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
+      .item-main { min-width: 0; }
+      .item-name { font-weight: 700; font-size: 14px; line-height: 1.55; word-break: break-word; }
+      .item-note { grid-column: 1 / -1; font-size: 12.5px; color: var(--muted); line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
+      .item-num { font-size: 13.5px; font-weight: 400; font-variant-numeric: tabular-nums; text-align: center; }
+      .item-plain { grid-column: 1 / -1; font-size: 13px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
       /* 武器・所持品の編集フォーム */
       .wi-form .lines-input { background: var(--bg); }
       .memo-block { font-size: 14.5px; line-height: 1.85; }
@@ -3725,6 +3758,22 @@
         -webkit-user-select: none;
         user-select: none;
       }
+
+      /* ---------- コマ出力（ココフォリア／チャパレ） ---------- */
+      .koma-group-label { font-size: 13px; font-weight: 800; color: var(--accent); letter-spacing: .05em; margin: 14px 0 4px; }
+      .koma-radio { display: flex; align-items: center; gap: 9px; padding: 7px 2px; font-size: 14.5px; cursor: pointer; min-height: 38px; }
+      .koma-radio input { width: 20px; height: 20px; accent-color: var(--accent); flex: 0 0 auto; margin: 0; }
+      .koma-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+      .koma-actions .entry-btn { flex: 1 1 150px; justify-content: center; min-height: 44px; font-size: 14px; }
+      .koma-actions .koma-main { background: var(--accent); color: #ffffff; border-color: var(--accent); }
+      .koma-actions .koma-subbtn { background: #4caf7d; color: #ffffff; border-color: #4caf7d; }
+      .koma-output {
+        width: 100%; margin-top: 12px; padding: 10px 12px; min-height: 120px;
+        border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink);
+        font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 11.5px; line-height: 1.55;
+        word-break: break-all;
+      }
+      .koma-output:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
     </style>
   </head>
   <body class="view-home">
@@ -4384,7 +4433,7 @@
         <label class="rg-field">立ち絵画像のURL<input id="rgStandUrl" type="text" autocomplete="off" placeholder="https://..."></label>
         <div class="img-add-row"><label class="img-add-btn">立ち絵画像を端末から選ぶ<input type="file" id="rgStandFile" accept="image/*" hidden></label><span class="mini-note" id="rgStandFileName"></span></div>
         <p class="mini-note">登録したあとも、各キャラの詳細画面から画像を追加できます。</p>
-        <div class="set-hist-label">技能（1行に1つ「技能名 数値」）</div>
+        <div class="set-hist-label">技能（1行に1つ「技能名 数値」。内訳つきは「技能名 合計 初期値 職業P 興味P 成長分 その他」の順）</div>
         <label class="rg-field">戦闘技能<textarea id="rgSkCombat" class="lines-input rg-textarea" rows="3"></textarea></label>
         <label class="rg-field">探索技能<textarea id="rgSkExplore" class="lines-input rg-textarea" rows="3"></textarea></label>
         <label class="rg-field">行動技能<textarea id="rgSkAction" class="lines-input rg-textarea" rows="3"></textarea></label>
@@ -4433,6 +4482,33 @@
         <div class="img-add-row">
           <button type="button" class="entry-btn filled" id="bgCropOk">決定</button>
           <button type="button" class="entry-btn sub" id="bgCropCancel">キャンセル</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======== コマ出力（ココフォリア駒／チャットパレット） ======== -->
+    <div class="settings-overlay" id="komaOverlay" role="dialog" aria-label="キャラ出力" aria-hidden="true">
+      <div class="settings-card">
+        <div class="settings-head">
+          <span class="settings-title">キャラ出力</span>
+          <button type="button" class="settings-x" id="komaClose" aria-label="閉じる">×</button>
+        </div>
+        <p class="mini-note" id="komaCharName"></p>
+        <div class="koma-group-label">チャットパレット設定</div>
+        <div class="koma-group-label" style="margin-top:4px;color:var(--ink)">技能</div>
+        <label class="koma-radio"><input type="radio" name="komaSkill" value="changed" checked>変更された技能を出力</label>
+        <label class="koma-radio"><input type="radio" name="komaSkill" value="all">すべての技能を出力</label>
+        <div class="koma-group-label" style="color:var(--ink)">ダイス</div>
+        <label class="koma-radio"><input type="radio" name="komaDice" value="CCB">CCB</label>
+        <label class="koma-radio"><input type="radio" name="komaDice" value="CC">CC</label>
+        <div class="koma-actions">
+          <button type="button" class="entry-btn koma-main" id="komaCopyBtn">ココフォリア駒出力</button>
+          <button type="button" class="entry-btn koma-subbtn" id="komaPaletteBtn">チャパレ出力</button>
+        </div>
+        <p class="mini-note">「ココフォリア駒出力」は、ココフォリアの部屋で貼り付けるとキャラ駒が作れるデータをコピーします。「チャパレ出力」はチャットパレットのテキストだけをコピーします。コピーできなかったときは、下の欄のテキストを長押し／選択して手でコピーしてください。</p>
+        <textarea class="koma-output" id="komaOutput" rows="7" placeholder="ここに出力されたテキストが表示されます" aria-label="出力されたテキスト"></textarea>
+        <div class="img-add-row">
+          <button type="button" class="entry-btn sub" id="komaCopyOutputBtn">表示中のテキストをコピー</button>
         </div>
       </div>
     </div>
@@ -5204,6 +5280,33 @@
         ov.setAttribute("aria-hidden", "true");
       }
       function bindSettingsUI() {
+        /* コマ出力ポップアップ */
+        var komaCloseBtn = $("komaClose");
+        if (komaCloseBtn) komaCloseBtn.addEventListener("click", closeKoma);
+        var komaOv = $("komaOverlay");
+        if (komaOv) komaOv.addEventListener("click", function (e) { if (e.target === this) closeKoma(); });
+        var komaCopyBtn = $("komaCopyBtn");
+        if (komaCopyBtn) komaCopyBtn.addEventListener("click", function () {
+          var c = komaCurrent();
+          if (!c) { toast("キャラが見つかりませんでした"); return; }
+          var mode = komaRadio("komaSkill", "changed");
+          var dice = komaRadio("komaDice", sysOf(c) === "coc7" ? "CC" : "CCB");
+          komaCopyText(komaBuildJson(c, mode, dice), "ココフォリア駒データをコピーしました");
+        });
+        var komaPalBtn = $("komaPaletteBtn");
+        if (komaPalBtn) komaPalBtn.addEventListener("click", function () {
+          var c = komaCurrent();
+          if (!c) { toast("キャラが見つかりませんでした"); return; }
+          var mode = komaRadio("komaSkill", "changed");
+          var dice = komaRadio("komaDice", sysOf(c) === "coc7" ? "CC" : "CCB");
+          komaCopyText(komaBuildPalette(c, mode, dice), "チャットパレットをコピーしました");
+        });
+        var komaCopyOutBtn = $("komaCopyOutputBtn");
+        if (komaCopyOutBtn) komaCopyOutBtn.addEventListener("click", function () {
+          var ta = $("komaOutput");
+          if (!ta || !ta.value) { toast("まず「ココフォリア駒出力」か「チャパレ出力」を押してください"); return; }
+          komaCopyText(ta.value, "表示中のテキストをコピーしました");
+        });
         $("settingsFab").addEventListener("click", openSettings);
         $("settingsClose").addEventListener("click", closeSettings);
         $("settingsOverlay").addEventListener("click", function (e) { if (e.target === this) closeSettings(); });
@@ -6506,8 +6609,26 @@
       function detailPanel2(c) {
         var html = "";
         if (c.skills && c.skills.length) {
+          /* 技能は表形式で出す：見出し行（合計／初期値／職業P／興味P／
+             成長分／その他）の下に、技能ごとの数字を格子状に並べる。
+             内訳が保存されていない技能は合計だけ入り、他のマスは空欄。
+             表の形そのものは内訳の有無によらず全キャラ共通 */
+          var bdCell = function (v) { return v != null ? String(v) : ""; };
           var skillRow = function (s) {
-            return '<div class="skill-row' + (s.total >= 80 ? " high" : "") + '"><span class="name">' + esc(s.name) + '</span><span class="dots"></span><span class="val">' + s.total + " <small>%</small></span></div>";
+            /* 内訳が保存されていない技能は、初期値だけ標準の初期値表
+               （コマ出力の判定で使っているもの）から補って表示する。
+               職業P／興味P／成長分／その他は元の内訳が残っていない
+               場合は空欄のままにする（勝手に作らない） */
+            var base = s.base;
+            if (base == null && typeof komaSkillBase === "function") base = komaSkillBase(c, s.name);
+            return "<tr" + (s.total >= 80 ? ' class="high"' : "") + ">"
+              + '<td class="st-name">' + esc(s.name) + "</td>"
+              + '<td class="st-total">' + s.total + "</td>"
+              + "<td>" + bdCell(base) + "</td>"
+              + "<td>" + bdCell(s.job) + "</td>"
+              + "<td>" + bdCell(s.hobby) + "</td>"
+              + "<td>" + bdCell(s.growth) + "</td>"
+              + "<td>" + bdCell(s.other) + "</td></tr>";
           };
           /* カテゴリごとに、見出しタップでたためるブロックにする */
           var presentCats = [];
@@ -6522,9 +6643,12 @@
             var out = '<div class="skill-cat"><button type="button" class="skill-cat-head" data-skillcat="' + esc(cat) + '" aria-expanded="' + (folded ? "false" : "true") + '">'
               + "<span>" + esc(cat) + '</span><span class="sc-count">' + rows.length + "</span>"
               + '<svg class="sc-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>'
-              + '<div class="skill-list"' + (folded ? ' style="display:none"' : "") + ">";
+              + '<div class="skill-list"' + (folded ? ' style="display:none"' : "") + ">"
+              + '<div class="skill-table-wrap"><table class="skill-table"><thead><tr>'
+              + '<th class="st-name">技能名</th><th class="st-total-h">合計</th><th class="st-num">初期値</th><th class="st-num">職業P</th><th class="st-num">興味P</th><th class="st-num">成長分</th><th class="st-num">その他</th>'
+              + "</tr></thead><tbody>";
             rows.forEach(function (s) { out += skillRow(s); });
-            out += "</div></div>";
+            out += "</tbody></table></div></div></div>";
             return out;
           };
           SKILL_CATS.forEach(function (cat) {
@@ -6536,19 +6660,116 @@
           if (others.length) html += catBlock("その他", others);
           html += "</section>";
         }
-        /* 武器・所持品の整形：元のデータに入っているタブや空白の並びをそのまま出すと
-           行が崩れるので、空白を整えてから「名前／性能」「1点＝1行」に直して表示する */
-        var cleanInline = function (s) {
-          return String(s == null ? "" : s).replace(/[\s　]+/g, " ").trim();
+        /* 武器の整形：1件ごとにカードにし、名前を見出し、その下に
+           「成功率／ダメージ／射程／回数／装弾数／耐久力／故障番号」の
+           項目名と値がペアになったチップを並べる。
+           元データは固定幅テキスト（空白2つ以上／タブ区切り）で列の並びは
+           上記の順。空の列は詰まって届くことがあるので、値のパターン
+           （ダイス表記など）と列の間隔の広さから項目名を推定する。
+           項目名が文字で書かれているデータ（「故障ナンバー98」など）も読む。
+           表示側だけの変更なので、登録済みのデータにもそのまま効く */
+        var WEAPON_COLS = ["成功率", "ダメージ", "射程", "回数", "装弾数", "耐久力", "故障番号"];
+        /* 固定幅の区切り（空白2つ以上／タブ）で列に分け、列の前の間隔も一緒に返す。
+           名前の中の単独スペース（例：グロッグ17 9mmオートマチック）は割らない */
+        var splitWeaponFields = function (raw) {
+          var s = String(raw == null ? "" : raw);
+          var fields = [], segStart = 0, gap = 0, m;
+          var flush = function (end) {
+            var v = s.slice(segStart, end).trim();
+            if (v) fields.push({ v: v, gap: fields.length ? gap : 0 });
+          };
+          var re = /\s{2,}|[\t]+/g;
+          while ((m = re.exec(s)) !== null) {
+            flush(m.index);
+            gap = m[0].length;
+            segStart = re.lastIndex;
+          }
+          flush(s.length);
+          /* 区切りが無く空白1つだけの行（手入力など）は、最初の性能らしい
+             トークンの前までを名前として単独スペースで割る */
+          if (fields.length === 1 && /\s/.test(fields[0].v)) {
+            var toks = fields[0].v.split(/\s+/).filter(function (t) { return t; });
+            var isStatTok = function (t) {
+              return /^[\d][\d.,]*%?$/.test(t) || /^[\d]+\([\d]+\)%?$/.test(t)
+                || /^[\d]*[dD][\d]/.test(t) || t.indexOf("スタン") === 0
+                || /^(成功率|ダメージ|射程|攻撃回数|回数|装弾数|耐久力|故障)/.test(t)
+                || t === "タッチ" || t === "近接" || t === "-" || t === "―";
+            };
+            var si = -1;
+            for (var i = 1; i < toks.length; i++) { if (isStatTok(toks[i])) { si = i; break; } }
+            if (si > 0) {
+              var nf = [{ v: toks.slice(0, si).join(" "), gap: 0 }];
+              for (var j = si; j < toks.length; j++) nf.push({ v: toks[j], gap: 1 });
+              fields = nf;
+            }
+          }
+          return fields;
         };
-        var weaponList = (c.weapons || []).map(cleanInline).filter(function (s) { return s; });
-        var weaponParts = function (w) {
-          var m = /^(.+?)\s+(\d{1,3}\s*%.*)$/.exec(w);
-          if (m) return { name: m[1], spec: m[2] };
-          var m2 = /^(.+?)\s+((?:1d|2d|3d|\+\d).*)$/i.exec(w);
-          if (m2) return { name: m2[1], spec: m2[2] };
-          return { name: w, spec: "" };
+        var parseWeapon = function (raw) {
+          var fields = splitWeaponFields(raw);
+          if (!fields.length) return null;
+          if (fields.every(function (f) { return f.v === "0"; })) return null;
+          var name = fields[0].v;
+          var stats = [], notes = [];
+          var ci = 0; /* 次に割り当てる列（WEAPON_COLS の位置） */
+          fields.slice(1).forEach(function (f, idx) {
+            var v = f.v;
+            /* 「故障ナンバー98」「成功率：50」のように項目名付きの列 */
+            var lm = /^(成功率|ダメージ|射程|攻撃回数|装弾数|耐久力|故障番号|故障ナンバー|回数|故障)\s*[：:]?\s*([\s\S]+)$/.exec(v);
+            if (lm && lm[2].trim()) {
+              var lab = (lm[1] === "故障ナンバー" || lm[1] === "故障") ? "故障番号" : lm[1];
+              stats.push({ label: lab, value: lm[2].trim() });
+              var li = WEAPON_COLS.indexOf(lab);
+              if (li >= ci) ci = li + 1;
+              return;
+            }
+            /* 間隔がひときわ広い所は、空の列が詰まっている目安にする
+               （最初の性能の前は名前の余白なので数えない） */
+            if (idx > 0 && f.gap >= 24) ci += (f.gap >= 38 ? 2 : 1);
+            var isDice = /[dD]\d/.test(v) || v.indexOf("スタン") !== -1;
+            if (isDice && ci <= 1) ci = 1; /* 成功率が無くダメージから始まる武器 */
+            /* 数字でもダイスでもない文章は性能ではなく備考として下に出す
+               （射程の「タッチ」「近接」などの短い語は性能のまま） */
+            var isFreeText = !/^[\d+\-]/.test(v) && !isDice && /[ぁ-んァ-ヶ一-龠]/.test(v)
+              && v !== "タッチ" && v !== "近接" && v !== "接触";
+            if (isFreeText && ci >= 2) { notes.push(v); return; }
+            if (ci >= WEAPON_COLS.length) { notes.push(v); return; }
+            stats.push({ label: WEAPON_COLS[ci], value: v });
+            ci++;
+          });
+          /* 0 や ― は「なし」のプレースホルダなのでチップにしない */
+          stats = stats.filter(function (st) {
+            return st.value !== "" && st.value !== "0" && st.value !== "―" && st.value !== "-" && st.value !== "--";
+          });
+          /* 空白1つ区切りの行は列の間隔が頼れないので、射程の後ろに
+             残った数が1つだけなら、近接武器は耐久力・銃器は装弾数とみなす
+             （回数だけが単独で残ることはまずないため） */
+          var rawStr = String(raw == null ? "" : raw);
+          if (!/\s{2,}|\t/.test(rawStr) && /\s/.test(rawStr.trim())) {
+            var ri = -1;
+            stats.forEach(function (st, i) { if (st.label === "射程") ri = i; });
+            if (ri >= 0) {
+              var tail = stats.slice(ri + 1);
+              var melee = stats[ri].value === "タッチ" || stats[ri].value === "近接" || stats[ri].value === "接触";
+              if (tail.length === 1 && tail[0].label === "回数") tail[0].label = melee ? "耐久力" : "装弾数";
+              else if (tail.length === 2 && melee && tail[0].label === "回数" && tail[1].label === "装弾数") tail[1].label = "耐久力";
+            }
+          }
+          return { name: name, stats: stats, note: notes.join(" ") };
         };
+        var weaponCardHTML = function (w) {
+          var p = parseWeapon(w);
+          if (!p) return "";
+          var html = '<div class="gear-card"><div class="gear-name">' + esc(p.name) + "</div>";
+          if (p.stats.length) {
+            html += '<div class="gear-stats">' + p.stats.map(function (st) {
+              return '<span class="gear-stat"><span class="gs-k">' + esc(st.label) + "</span>" + esc(st.value) + "</span>";
+            }).join("") + "</div>";
+          }
+          if (p.note) html += '<div class="gear-note">' + esc(p.note) + "</div>";
+          return html + "</div>";
+        };
+        var weaponList = (c.weapons || []).map(function (s) { return String(s == null ? "" : s).trim(); }).filter(function (s) { return s; });
         /* 所持品の行の振り分けは個人用とまったく同じ実装を使う：
            元テキストの列の間隔（タブや空白の並び）を保ったまま
            「名称／単価／個数／価格／備考」に割り振る */
@@ -6580,35 +6801,29 @@
           }
           return { plain: t };
         }
-        /* 所持品の一覧：個人用とまったく同じ見た目に統一する。
-           見出し行（名称／単価／個数／価格）は出さず、名前も太字にしない。
-           数字列まで読み取れた行も、そのままでは太字の名前＋下に備考という
-           別の形になってしまうので、名前→数字（0の欄は出さない）→備考を
-           タブ区切りの1行テキストに戻し、備考が同じ行の右側に流れ、
-           長い備考は行全体の幅で折り返す、個人用の plain 行と同じ形で出す。
-           保存済みデータにも表示側だけで効く（登録し直しは不要） */
+        /* 所持品の一覧：全員の所持品の上に見出し行「名称／単価／個数／価格」を出す。
+           見出しと各行は CSS 側で同じグリッド（名称=3.4fr／単価・個数・価格=各1fr）を使い、
+           数字は各列の中央に置くので、単価・個数・価格の間隔が均等にそろう。
+           数字が 0 の欄は空欄にし、備考は行の下に全幅で出す。
+           表示側だけの変更なので、保存済みデータにもそのまま効く（登録し直しは不要） */
         function itemsListHTML(text) {
           var rows = String(text || "").split("\n").map(itemRowData).filter(function (r) { return r; });
           if (!rows.length) return "";
           var html = '<div class="items-list">';
+          html += '<div class="items-head"><span class="ih-name">名称</span><span>単価</span><span>個数</span><span>価格</span></div>';
           rows.forEach(function (r) {
             if (r.plain) {
-              html += '<div class="item-row"><div class="item-main"><div class="item-plain">' + esc(r.plain) + "</div></div></div>";
+              html += '<div class="item-row"><div class="item-plain">' + esc(r.plain) + "</div></div>";
               return;
             }
-            var parts = [];
-            if (r.name) parts.push(r.name);
-            [r.unit, r.count, r.price].forEach(function (n) {
-              if (n && n !== "0") parts.push(n);
-            });
-            if (r.note) parts.push(r.note);
-            if (!parts.length) return;
-            /* 名前と備考だけの行は、備考が同じ行の右側に来るようタブを1つ足す
-               （個人用の元テキストの列間隔と同じ流れにする） */
-            var line = (r.name && r.note && parts.length === 2)
-              ? r.name + "\t\t" + r.note
-              : parts.join("\t");
-            html += '<div class="item-row"><div class="item-main"><div class="item-plain">' + esc(line) + "</div></div></div>";
+            if (!r.name && !r.note) return;
+            var numCell = function (n) {
+              return '<div class="item-num">' + (n && n !== "0" ? esc(n) : "") + "</div>";
+            };
+            html += '<div class="item-row"><div class="item-main"><div class="item-name">' + esc(r.name || "") + "</div></div>"
+              + numCell(r.unit) + numCell(r.count) + numCell(r.price)
+              + (r.note ? '<div class="item-note">' + esc(r.note) + "</div>" : "")
+              + "</div>";
           });
           return html + "</div>";
         }
@@ -6618,16 +6833,13 @@
           return '<section class="block"><h2 class="sec">' + title + "</h2>"
             + "<div>" + viewHTML + "</div></section>";
         };
-        var weaponView = weaponList.length
-          ? weaponList.map(function (w) {
-              var p = weaponParts(w);
-              return '<div class="weapon-row"><span class="w-name">' + esc(p.name) + "</span>" + (p.spec ? '<span class="w-spec">' + esc(p.spec) + "</span>" : "") + "</div>";
-            }).join("")
-          : '<p class="mini-note">武器の記録はまだありません。「編集」から追加できます。</p>';
+        var weaponCards = weaponList.map(weaponCardHTML).filter(function (h) { return h; }).join("");
+        var weaponView = weaponCards
+          || '<p class="mini-note">武器の記録はまだありません。「編集」から追加できます。</p>';
         html += wiSection("weapons", "武器", weaponView);
-        /* 所持品：見出し行と空のプレースホルダ行を除き、1行＝1アイテムで
-           リスト状に整形表示する（個人用と同じ：見出し行なし・太字なし・
-           備考は同じ行の右側に流れる） */
+        /* 所持品：元のテキストの見出し行と空のプレースホルダ行を除き、1行＝1アイテムで
+           リスト状に整形表示する（リストの上には「名称／単価／個数／価格」の
+           見出し行を全員共通で出す） */
         var itemView = itemsListHTML(c.items || "")
           || '<p class="mini-note">所持品の記録はまだありません。「編集」から追加できます。</p>';
         html += wiSection("items", "所持品", itemView);
@@ -6692,8 +6904,10 @@
         }
         var kn = (c.knowledge || {})["魔導書、呪文、アーティファクト"] || "";
         if (kn.trim()) {
-          /* 魔導書・呪文・アーティファクトは折りたたみにせず、高さ一定＋中だけスクロールで出す */
-          html += '<section class="block"><h2 class="sec">魔導書・呪文・アーティファクト</h2><div class="text-block scroll-box">' + esc(kn.trim()) + "</div></section>";
+          /* 魔導書・呪文・アーティファクトは、通過したシナリオと同じように1件ずつカードで区切る（ログボタンは付けない） */
+          html += '<section class="block"><h2 class="sec">魔導書・呪文・アーティファクト</h2>';
+          parseEntries(kn, true).forEach(function (e) { html += plainEntryHTML(e); });
+          html += "</section>";
         }
         var cust = getCust(c.order);
         html += '<section class="block"><h2 class="sec">ホームのセリフ</h2>'
@@ -6719,9 +6933,12 @@
         RG_BS_HEADS.forEach(function (h, i) {
           var v = bs[h] || "";
           if (!v.trim()) return;
-          /* 魔導書・呪文・アーティファクトは折りたたみにせず、高さ一定＋中だけスクロールで出す */
-          if (h === "魔導書、呪文、アーティファクト") {
-            html += '<section class="block"><h2 class="sec">' + esc(h) + '</h2><div class="text-block scroll-box">' + esc(v.trim()) + "</div></section>";
+          /* 魔導書・呪文・アーティファクトと遭遇した超自然の存在は、通過したシナリオと同じように
+             1件ずつカードで区切る（ログボタンは付けない） */
+          if (h === "魔導書、呪文、アーティファクト" || h === "遭遇した超自然の存在") {
+            html += '<section class="block"><h2 class="sec">' + esc(h) + "</h2>";
+            parseEntries(v, true).forEach(function (e) { html += plainEntryHTML(e); });
+            html += "</section>";
           } else {
             html += foldSec("bs" + i, h, '<div class="text-block">' + esc(v.trim()) + "</div>");
           }
@@ -6818,6 +7035,14 @@
           + '<button type="button" class="entry-btn sub" data-urlcancel>キャンセル</button>'
           + "</div></div>";
       }
+      /* ログボタンの無い、1件ずつ区切るだけのカード（魔導書・呪文・アーティファクト／遭遇した超自然の存在用）。
+         通過したシナリオと同じ .entry-row の見た目で、タイトルと本文だけを出す */
+      function plainEntryHTML(e) {
+        return '<div class="entry-row">'
+          + (e.title ? '<div class="entry-title">' + esc(e.title) + "</div>" : "")
+          + (e.body ? '<div class="entry-body">' + esc(e.body) + "</div>" : "")
+          + "</div>";
+      }
       /* 自由追加ログの追加フォーム（詳細タブ4とセッションで共通） */
       function freeAddFormHTML(c) {
         return '<div class="free-add">'
@@ -6831,8 +7056,9 @@
         if (scen.length) scen.forEach(function (e) { html += entryHTML(c, "scen", e); });
         else html += '<p class="mini-note">通過したシナリオの記録はまだありません。</p>';
         html += '</section><section class="block"><h2 class="sec">遭遇した超自然の存在</h2>';
-        var enc = parseEntries((c.knowledge || {})["遭遇した超自然の存在"] || "");
-        if (enc.length) enc.forEach(function (e) { html += entryHTML(c, "enc", e); });
+        /* 遭遇もシナリオと同じ1件ずつカードで区切るが、こちらにはログボタンは付けない */
+        var enc = parseEntries((c.knowledge || {})["遭遇した超自然の存在"] || "", true);
+        if (enc.length) enc.forEach(function (e) { html += plainEntryHTML(e); });
         else html += '<p class="mini-note">遭遇記録はまだありません。</p>';
         html += '</section><section class="block"><h2 class="sec">追加したログ</h2>';
         var free = freeLogTitles(c.order);
@@ -6873,6 +7099,185 @@
         html += freeAddFormHTML(c);
         return html;
       }
+
+      /* ---------- コマ出力（ココフォリア駒／チャットパレット） ----------
+         いあきゃらの「キャラ出力」と同じ考え方：詳細のデータから
+         ココフォリアに貼れる駒データ（JSON）と、チャットパレットの
+         テキストを作る。「変更された技能」の判定は、読み取りで
+         初期値の実データが保存されていればそれと比べ、無ければ
+         CoC の標準値の表で判定する */
+      var komaOrder = null;
+      var KOMA_BASE_COMMON = {
+        "言いくるめ": 5, "医学": 5, "運転": 20, "応急手当": 30, "オカルト": 5, "化学": 1,
+        "会計": 5, "経理": 5, "考古学": 1, "クトゥルフ神話": 0, "芸術": 5, "製作": 5,
+        "法律": 5, "歴史": 20, "博物学": 10, "物理学": 1, "生物学": 1, "数学": 10,
+        "天文学": 1, "地質学": 1, "薬学": 1, "人類学": 1, "心理学": 5, "他の言語": 1, "ほかの言語": 1, "外国語": 1,
+        "キック": 25, "組み付き": 25, "こぶし": 50, "パンチ": 50, "頭突き": 10, "投擲": 25,
+        "マーシャルアーツ": 1, "拳銃": 20, "ハンドガン": 20, "サブマシンガン": 15, "ショットガン": 30, "散弾銃": 30,
+        "マシンガン": 15, "機関銃": 15, "ライフル": 25, "ナイフ": 25, "日本刀": 15, "刀剣": 15, "近接戦闘": 25, "射撃": 20,
+        "聞き耳": 25, "隠す": 15, "写真術": 10, "精神分析": 1, "追跡": 10, "目星": 25,
+        "機械修理": 20, "重機械操作": 1, "重機械": 1, "電気修理": 10, "電子工学": 1, "コンピューター": 1, "コンピュータ": 1,
+        "鍵開け": 1, "信用": 15, "説得": 15, "値切り": 5, "魅惑": 15, "威圧": 15, "変装": 1,
+        "航海": 10, "操縦": 1, "騎乗": 5, "鑑定": 5, "手さばき": 10, "サバイバル": 10, "科学": 1, "動物使い": 5, "爆破": 1, "催眠": 1,
+        "図書館": 25, "図書館利用": 25, "水泳": 25, "ジャンプ": 25, "登攀": 40, "隠れる": 10, "忍び歩き": 10, "隠密": 20
+      };
+      var KOMA_BASE7 = { "図書館": 20, "図書館利用": 20, "水泳": 20, "ジャンプ": 20, "登攀": 20 };
+      function komaNum(v) { var n = parseInt(v, 10); return isNaN(n) ? null : n; }
+      function komaBaseName(name) {
+        return String(name || "").replace(/[\s　]+/g, "").replace(/[（(].*$/, "").trim();
+      }
+      function komaSkillBase(c, name) {
+        var ab = c.abilities || {};
+        var bn = komaBaseName(name);
+        var sys = sysOf(c);
+        if (bn === "回避") {
+          var dex = komaNum(ab["DEX"]);
+          if (dex == null) return null;
+          return sys === "coc7" ? Math.floor(dex / 2) : dex * 2;
+        }
+        if (bn === "母国語") {
+          var edu = komaNum(ab["EDU"]);
+          if (edu == null) return null;
+          return sys === "coc7" ? edu : edu * 5;
+        }
+        if (sys === "coc7" && KOMA_BASE7[bn] != null) return KOMA_BASE7[bn];
+        if (KOMA_BASE_COMMON[bn] != null) return KOMA_BASE_COMMON[bn];
+        if (KOMA_BASE_COMMON[String(name || "").trim()] != null) return KOMA_BASE_COMMON[String(name || "").trim()];
+        return null;
+      }
+      function komaIsChanged(c, s) {
+        var total = komaNum(s.total);
+        if (total == null) return false;
+        /* 読み取りで初期値の実データが保存されているキャラは、
+           標準値の表ではなくその初期値と比べて判定する */
+        var realBase = komaNum(s.base);
+        if (realBase != null) return total !== realBase;
+        var base = komaSkillBase(c, s.name);
+        if (base == null) return total > 0;
+        return total !== base;
+      }
+      function komaSkillsFor(c, mode) {
+        var list = (c.skills || []).filter(function (s) { return s && s.name && komaNum(s.total) != null; });
+        if (mode === "all") return list;
+        return list.filter(function (s) { return komaIsChanged(c, s); });
+      }
+      function komaRadio(name, fallback) {
+        var rs = document.querySelectorAll('input[name="' + name + '"]');
+        for (var i = 0; i < rs.length; i++) if (rs[i].checked) return rs[i].value;
+        return fallback;
+      }
+      function komaSetRadio(name, val) {
+        var rs = document.querySelectorAll('input[name="' + name + '"]');
+        for (var i = 0; i < rs.length; i++) rs[i].checked = rs[i].value === val;
+      }
+      function komaBuildPalette(c, mode, dice) {
+        var ab = c.abilities || {};
+        var lines = [];
+        ABILITY_MAIN.forEach(function (k) {
+          if (komaNum(ab[k]) != null) lines.push(dice + "<={" + k + "} 【" + k + "】");
+        });
+        if (komaNum(ab["アイデア"]) != null) lines.push(dice + "<={アイデア} 【アイデア】");
+        if (komaNum(ab["幸運"]) != null) lines.push(dice + "<={幸運} 【幸運】");
+        if (komaNum(ab["知識"]) != null) lines.push(dice + "<={知識} 【知識】");
+        if (sanOf(c) != null) lines.push(dice + "<={SAN} 【正気度ロール】");
+        var seen = {};
+        komaSkillsFor(c, mode).forEach(function (s) {
+          var label = String(s.name).trim();
+          if (!label || seen[label]) return;
+          seen[label] = true;
+          lines.push(dice + "<={" + label + "} 【" + label + "】");
+        });
+        return lines.join("\n");
+      }
+      function komaIconUrl(c) {
+        var imgs = allImages(c);
+        for (var i = 0; i < imgs.length; i++) {
+          if (/^https?:\/\//i.test(String(imgs[i] || ""))) return String(imgs[i]);
+        }
+        return "";
+      }
+      function komaBuildJson(c, mode, dice) {
+        var ab = c.abilities || {};
+        var hp = komaNum(ab["HP"]), mp = komaNum(ab["MP"]), san = sanOf(c);
+        var sanMax = c.san_max != null ? komaNum(c.san_max) : null;
+        var status = [];
+        if (hp != null) status.push({ label: "HP", value: hp, max: hp });
+        if (mp != null) status.push({ label: "MP", value: mp, max: mp });
+        if (san != null) status.push({ label: "SAN", value: san, max: sanMax != null ? sanMax : 99 });
+        var params = [];
+        var seenP = {};
+        var addParam = function (label, val) {
+          label = String(label || "").trim();
+          var v = komaNum(val);
+          if (!label || v == null || seenP[label]) return;
+          seenP[label] = true;
+          params.push({ label: label, value: String(v) });
+        };
+        ABILITY_MAIN.forEach(function (k) { addParam(k, ab[k]); });
+        addParam("アイデア", ab["アイデア"]);
+        addParam("幸運", ab["幸運"]);
+        addParam("知識", ab["知識"]);
+        if (hp != null) addParam("HP", hp);
+        if (mp != null) addParam("MP", mp);
+        if (san != null) addParam("SAN", san);
+        (c.skills || []).forEach(function (s) { if (s && s.name) addParam(s.name, s.total); });
+        var prof = c.profile || {};
+        var memoLines = [];
+        ["職業", "年齢", "性別", "出身"].forEach(function (k) { if (prof[k]) memoLines.push(k + "：" + prof[k]); });
+        if (c.db) memoLines.push("DB：" + c.db);
+        var col = null;
+        try { col = getColor(c.order, "image"); } catch (e) {}
+        var dex = komaNum(ab["DEX"]);
+        var data = {
+          name: c.name,
+          memo: memoLines.join("\n"),
+          initiative: dex != null ? dex : 0,
+          externalUrl: "",
+          iconUrl: komaIconUrl(c),
+          status: status,
+          params: params,
+          width: 1, height: 1, active: true, secret: false, invisible: false, hideStatus: false,
+          color: col || "#888888",
+          commands: komaBuildPalette(c, mode, dice)
+        };
+        return JSON.stringify({ kind: "character", data: data });
+      }
+      function komaCopyText(text, okMsg) {
+        var ta = $("komaOutput");
+        if (ta) ta.value = text;
+        var done = function (ok) {
+          toast(ok ? okMsg : "コピーできませんでした。下の欄から手でコピーしてください");
+          if (ta) { try { ta.focus(); ta.select(); } catch (e) {} }
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () { done(true); }, function () {
+            var ok = false;
+            try { ta.focus(); ta.select(); ok = document.execCommand("copy"); } catch (e) {}
+            done(ok);
+          });
+        } else {
+          var ok2 = false;
+          try { ta.focus(); ta.select(); ok2 = document.execCommand("copy"); } catch (e) {}
+          done(ok2);
+        }
+      }
+      function openKoma(c) {
+        if (!c) return;
+        komaOrder = c.order;
+        var nm = $("komaCharName");
+        if (nm) nm.textContent = c.name + "（" + (sysOf(c) === "coc7" ? "7版" : "6版") + "）を出力します";
+        komaSetRadio("komaSkill", "changed");
+        komaSetRadio("komaDice", sysOf(c) === "coc7" ? "CC" : "CCB");
+        var ta = $("komaOutput");
+        if (ta) ta.value = "";
+        var ov = $("komaOverlay");
+        if (ov) { ov.classList.add("show"); ov.setAttribute("aria-hidden", "false"); }
+      }
+      function closeKoma() {
+        var ov = $("komaOverlay");
+        if (ov) { ov.classList.remove("show"); ov.setAttribute("aria-hidden", "true"); }
+      }
+      function komaCurrent() { return komaOrder != null ? charByOrder(komaOrder) : null; }
 
       function openDetail(order, push) {
         var c = null;
@@ -6916,6 +7321,7 @@
           + '<label class="img-add-btn">＋ 画像を追加<input type="file" id="imgAddInput" accept="image/*" multiple hidden></label>'
           + (imgs.length ? '<button type="button" class="entry-btn" id="homeArtBtn">ホームに表示する</button>' : "")
           + '<button type="button" class="entry-btn sub" id="imgDelBtn" style="display:none">追加した画像を削除</button>'
+          + '<button type="button" class="entry-btn" id="detailKomaBtn">コマ出力</button>'
           /* この列の右端：キャラ編集の入口はこの「編集」ボタン1つだけ。
              このキャラを手入力フォームに読み込んで編集画面へ直接飛ぶ */
           + '<button type="button" class="entry-btn sub" id="detailEditBtn" style="margin-left:auto">編集</button>'
@@ -7053,6 +7459,10 @@
         }
         /* 「編集」：このキャラを手入力フォームに読み込んで編集画面を開き、
            フォームの先頭までスクロールする（保存ボタンは「更新する」になる） */
+        var detailKomaBtn = $("detailKomaBtn");
+        if (detailKomaBtn) {
+          detailKomaBtn.addEventListener("click", function () { openKoma(c); });
+        }
         var detailEditBtn = $("detailEditBtn");
         if (detailEditBtn) {
           detailEditBtn.addEventListener("click", function () {
@@ -10521,7 +10931,9 @@ function rgParseAbilities(text, sysId) {
 }
 /* 技能：【技能値】の中の『戦闘技能』『探索技能』『行動技能』
    『交渉技能』『知識技能』の小節の中だけから取る。
-   各行は「技能名＋数字の並び」で、最初の数字が合計。
+   各行は「技能名＋数字の並び」で、数字は 合計／初期値／職業P／
+   興味P／成長分／その他 の順に6つ並んでいるので、全部拾って保存する
+   （数字が5つの行は成長分なしとして割り当て、内訳が無い行は合計だけになる）。
    【メモ】など他の場所からは絶対に拾わない */
 function rgParseSkills(text) {
   var sec = rgBracketSection(text, "技能値");
@@ -10544,14 +10956,40 @@ function rgParseSkills(text) {
   var catNames = ["戦闘技能", "探索技能", "行動技能", "交渉技能", "知識技能"];
   var skills = [];
   var cur = null;
-  function push(name, val) {
+  /* nums は [合計, 初期値, 職業P, 興味P, 成長分, その他] の順。
+     6つあれば成長分も含めて位置どおりに割り当て、5つのときは
+     成長分なし（5番目を「その他」にする）。足りない分は undefined のまま */
+  function bdOf(nums) {
+    if (!nums || nums.length < 2) return null;
+    if (nums.length >= 6) return { base: nums[1], job: nums[2], hobby: nums[3], growth: nums[4], other: nums[5] };
+    return { base: nums[1], job: nums[2], hobby: nums[3], other: nums[4] };
+  }
+  function push(name, val, bd) {
     name = String(name || "").trim();
     if (!name || name.length > 30) return;
     if (/技能名|合計|初期値|職業P|興味P/.test(name)) return;
     for (var i = 0; i < skills.length; i++) {
-      if (skills[i].cat === cur && skills[i].name === name) { skills[i].total = val; return; }
+      if (skills[i].cat === cur && skills[i].name === name) {
+        skills[i].total = val;
+        if (bd) {
+          if (bd.base != null) skills[i].base = bd.base;
+          if (bd.job != null) skills[i].job = bd.job;
+          if (bd.hobby != null) skills[i].hobby = bd.hobby;
+          if (bd.growth != null) skills[i].growth = bd.growth;
+          if (bd.other != null) skills[i].other = bd.other;
+        }
+        return;
+      }
     }
-    skills.push({ cat: cur, name: name, total: val });
+    var s = { cat: cur, name: name, total: val };
+    if (bd) {
+      if (bd.base != null) s.base = bd.base;
+      if (bd.job != null) s.job = bd.job;
+      if (bd.hobby != null) s.hobby = bd.hobby;
+      if (bd.growth != null) s.growth = bd.growth;
+      if (bd.other != null) s.other = bd.other;
+    }
+    skills.push(s);
   }
   sec.split(/\r?\n/).forEach(function (raw) {
     var line = raw.trim();
@@ -10560,10 +10998,23 @@ function rgParseSkills(text) {
       if (line.indexOf("『" + catNames[ci] + "』") !== -1 || line === catNames[ci]) { cur = catNames[ci]; return; }
     }
     if (!cur) return;
-    var m = /^(.+?)[\s　]+(-?\d+)(?:[\s　]|$)/.exec(line);
-    if (m) { push(m[1], parseInt(m[2], 10)); return; }
-    var mc = /^(.+?)[\s　]*[：:]\s*(-?\d+)/.exec(line);
-    if (mc) push(mc[1], parseInt(mc[2], 10));
+    /* 行末まで数字だけが並ぶ行は、数字を全部拾う（内訳つき） */
+    var m = /^(.+?)[\s　]+(-?\d+(?:[\s　]+-?\d+)*)[\s　]*$/.exec(line);
+    if (m) {
+      var nums = m[2].split(/[\s　]+/).map(function (x) { return parseInt(x, 10); });
+      push(m[1], nums[0], bdOf(nums));
+      return;
+    }
+    var m1 = /^(.+?)[\s　]+(-?\d+)(?:[\s　]|$)/.exec(line);
+    if (m1) { push(m1[1], parseInt(m1[2], 10), null); return; }
+    var mc = /^(.+?)[\s　]*[：:]\s*(-?\d+(?:[\s　]+-?\d+)*)[\s　]*$/.exec(line);
+    if (mc) {
+      var cnums = mc[2].split(/[\s　]+/).map(function (x) { return parseInt(x, 10); });
+      push(mc[1], cnums[0], bdOf(cnums));
+      return;
+    }
+    var mc1 = /^(.+?)[\s　]*[：:]\s*(-?\d+)/.exec(line);
+    if (mc1) push(mc1[1], parseInt(mc1[2], 10), null);
   });
   return skills;
 }
@@ -10588,6 +11039,12 @@ for (var i = 0; i < groups.length; i++) { if (groups[i]) { yomi = groups[i]; bre
 }
 return { name: name, yomi: yomi };
 }
+/* ---------- 技能内訳データセット（同梱） ----------
+   既存の登録キャラ向けに用意した内訳表：キャラ名 → 技能名 →
+   [初期値, 職業P, 興味P, 成長分, その他]。技能名は空白なし・括弧は
+   全角に正規化済み。読み込み時に rgApplyBreakdowns が、端末に保存済みの
+   キャラと「キャラ名＋技能名＋合計」が一致する技能にだけ当てはめる */
+var SKILL_BREAKDOWNS = {"四片 葵":{"回避":[36,29,0,0,0],"キック":[25,0,0,0,0],"組み付き":[25,0,0,0,0],"こぶし（パンチ）":[50,0,0,0,0],"頭突き":[10,0,0,0,0],"投擲":[25,0,0,0,0],"マーシャルアーツ":[1,0,0,0,0],"拳銃":[20,45,0,0,0],"サブマシンガン":[15,0,0,0,0],"ショットガン":[30,0,0,0,0],"マシンガン":[15,0,0,0,0],"ライフル":[25,0,0,0,0],"応急手当":[30,20,0,8,0],"鍵開け":[1,0,0,0,0],"隠す":[15,0,0,0,0],"隠れる":[10,0,0,0,0],"聞き耳":[25,30,0,4,0],"忍び歩き":[10,0,0,0,0],"写真術":[10,0,0,0,0],"精神分析":[1,25,19,0,0],"追跡":[10,10,0,0,0],"登攀":[40,0,0,2,0],"図書館":[25,0,25,0,0],"目星":[25,25,0,12,0],"運転":[20,0,0,0,0],"機械修理":[20,0,0,0,0],"重機械操作":[1,0,0,0,0],"乗馬":[5,0,0,0,0],"水泳":[25,0,0,0,0],"製作":[5,0,0,0,0],"操縦":[1,0,0,0,0],"跳躍":[25,0,0,0,0],"電気修理":[10,0,0,0,0],"ナビゲート":[10,0,0,0,0],"変装":[1,0,9,0,0],"言いくるめ":[5,20,0,3,0],"信用":[15,0,0,0,0],"説得":[15,0,0,0,0],"値切り":[5,0,0,0,0],"母国語（日本語）":[65,0,0,0,0],"英語":[26,0,0,0,0],"医学":[5,0,50,0,0],"オカルト":[5,0,0,0,0],"化学":[1,0,0,0,0],"クトゥルフ神話":[0,0,0,0,3],"芸術":[5,0,0,0,0],"経理":[10,0,0,0,0],"考古学":[1,0,0,0,0],"コンピューター":[1,0,0,0,0],"心理学":[5,30,10,0,0],"人類学":[1,0,0,0,0],"生物学":[1,8,11,4,0],"地質学":[1,4,0,0,0],"電子工学":[1,0,0,0,0],"天文学":[1,0,0,0,0],"博物学":[10,0,1,2,59],"物理学":[1,0,0,0,0],"法律":[5,10,15,0,0],"薬学":[1,4,0,0,0],"歴史":[20,0,0,0,0]},"鈴代 なずな":{"回避":[22,50,4,0,0],"キック":[25,0,0,0,0],"組み付き":[25,0,0,0,0],"こぶし（パンチ）":[50,0,0,0,0],"頭突き":[10,0,0,0,0],"投擲":[25,0,0,0,0],"マーシャルアーツ":[1,0,0,0,0],"拳銃":[20,0,0,0,0],"サブマシンガン":[15,0,0,0,0],"ショットガン":[30,0,0,0,0],"マシンガン":[15,0,0,0,0],"ライフル":[25,0,0,0,0],"日本刀":[15,50,0,2,0],"応急手当":[30,20,10,0,0],"鍵開け":[1,0,0,0,0],"隠す":[15,0,0,0,0],"隠れる":[10,0,0,0,0],"聞き耳":[25,40,0,0,0],"忍び歩き":[10,0,0,0,0],"写真術":[10,0,0,0,0],"精神分析":[1,0,0,0,0],"追跡":[10,0,0,0,0],"登攀":[40,0,0,0,0],"図書館":[25,10,30,0,0],"目星":[25,40,0,5,0],"運転":[20,0,0,0,0],"機械修理":[20,0,0,0,0],"重機械操作":[1,0,0,0,0],"乗馬":[5,0,0,0,0],"水泳":[25,0,0,0,0],"製作":[5,0,0,0,0],"操縦":[1,0,0,0,0],"跳躍":[25,0,16,0,0],"電気修理":[10,0,0,0,0],"ナビゲート":[10,0,0,0,0],"変装":[1,0,0,0,0],"言いくるめ":[5,0,0,0,0],"信用":[15,0,0,0,0],"説得":[15,0,0,0,0],"値切り":[5,0,0,0,0],"母国語":[55,0,0,0,0],"医学":[5,0,0,0,0],"オカルト":[5,0,0,0,0],"化学":[1,0,0,0,0],"クトゥルフ神話":[0,0,0,0,0],"芸術":[5,0,0,0,0],"経理":[10,0,0,0,0],"考古学":[1,0,0,0,0],"コンピューター":[1,0,0,0,0],"心理学":[5,0,0,0,0],"人類学":[1,0,0,0,0],"生物学":[1,0,0,0,0],"地質学":[1,0,0,0,0],"電子工学":[1,0,0,0,0],"天文学":[1,0,0,0,0],"博物学":[10,10,40,0,0],"物理学":[1,0,0,0,0],"法律":[5,0,0,0,0],"薬学":[1,0,0,0,0],"歴史":[20,0,0,0,0],"":[0,0,0,0,0]},"百瀬 歩":{"回避":[14,0,21,0,0],"キック":[25,0,0,0,0],"組み付き":[25,0,15,0,0],"こぶし（パンチ）":[50,0,0,0,0],"頭突き":[10,0,0,0,0],"投擲":[25,0,0,0,0],"マーシャルアーツ":[1,0,0,0,0],"拳銃":[20,0,0,0,0],"サブマシンガン":[15,0,0,0,0],"ショットガン":[30,0,0,0,0],"マシンガン":[15,0,0,0,0],"ライフル":[25,0,0,0,0],"応急手当":[30,0,0,0,0],"鍵開け":[1,0,0,0,0],"隠す":[15,0,0,0,0],"隠れる":[10,0,0,0,0],"聞き耳":[25,40,0,0,0],"忍び歩き":[10,0,0,0,0],"写真術":[10,0,0,0,0],"精神分析":[1,0,0,0,0],"追跡":[10,0,0,0,0],"登攀":[40,0,0,0,0],"図書館":[25,0,20,0,0],"目星":[25,15,5,0,0],"運転":[20,0,0,0,0],"機械修理":[20,0,0,0,0],"重機械操作":[1,0,0,0,0],"乗馬":[5,0,0,0,0],"水泳":[25,0,0,0,0],"製作":[5,0,0,0,0],"操縦":[1,0,0,0,0],"跳躍":[25,0,0,0,0],"電気修理":[10,0,0,0,0],"ナビゲート":[10,0,0,0,0],"変装":[1,0,0,0,0],"言いくるめ":[5,0,0,0,0],"信用":[15,45,0,0,0],"説得":[15,0,0,0,0],"値切り":[5,0,0,0,0],"母国語":[65,0,0,0,0],"医学":[5,0,0,0,0],"オカルト":[5,0,0,0,0],"化学":[1,0,0,0,0],"クトゥルフ神話":[0,0,0,0,20],"芸術（DTM）":[5,60,20,0,0],"経理":[10,0,0,0,0],"考古学":[1,0,0,0,0],"コンピューター":[1,60,19,0,0],"心理学":[5,40,20,0,0],"人類学":[1,0,0,0,0],"生物学":[1,0,0,0,0],"地質学":[1,0,0,0,0],"電子工学":[1,0,0,0,0],"天文学":[1,0,0,0,0],"博物学":[10,0,0,0,0],"物理学":[1,0,0,0,0],"法律":[5,0,0,0,0],"薬学":[1,0,0,0,0],"歴史":[20,0,0,0,0],"":[0,0,0,0,0]},"Philia・Almeth":{"回避":[20,30,0,0,0],"キック":[25,0,0,0,0],"組み付き":[25,0,0,0,0],"こぶし（パンチ）":[50,0,0,0,0],"頭突き":[10,0,0,0,0],"投擲":[25,0,0,0,0],"マーシャルアーツ":[1,0,0,0,0],"拳銃":[20,30,0,0,30],"サブマシンガン":[15,30,0,0,35],"ショットガン":[30,30,0,0,20],"マシンガン":[15,30,0,0,35],"ライフル":[25,30,0,0,25],"応急手当":[30,10,20,0,0],"鍵開け":[1,0,0,0,0],"隠す":[15,0,0,0,0],"隠れる":[10,0,0,0,0],"聞き耳":[25,40,0,0,0],"忍び歩き":[10,0,0,0,0],"写真術":[10,0,0,0,0],"精神分析":[1,0,0,0,0],"追跡":[10,0,40,0,0],"登攀":[40,0,0,0,0],"図書館":[25,20,20,0,0],"目星":[25,20,20,0,0],"運転":[20,0,0,0,0],"機械修理":[20,0,0,0,0],"重機械操作":[1,0,0,0,0],"乗馬":[5,0,0,0,0],"水泳":[25,0,0,0,0],"製作":[5,0,0,0,0],"操縦":[1,0,0,0,0],"跳躍":[25,0,0,0,0],"電気修理":[10,0,0,0,0],"ナビゲート":[10,30,0,0,0],"変装":[1,20,20,0,0],"言いくるめ":[5,40,0,0,0],"信用":[15,40,0,0,0],"説得":[15,0,0,0,0],"値切り":[5,0,0,0,0],"母国語":[100,0,0,0,0],"医学":[5,0,0,0,0],"オカルト":[5,0,0,0,0],"化学":[1,0,0,0,0],"クトゥルフ神話":[0,0,0,0,0],"芸術":[5,0,0,0,0],"経理":[10,0,0,0,0],"考古学":[1,0,0,0,0],"コンピューター":[1,0,0,0,0],"心理学":[5,0,0,0,0],"人類学":[1,0,0,0,0],"生物学":[1,0,0,0,0],"地質学":[1,0,0,0,0],"電子工学":[1,0,0,0,0],"天文学":[1,0,0,0,0],"博物学":[10,0,0,0,0],"物理学":[1,0,0,0,0],"法律":[5,0,0,0,0],"薬学":[1,0,0,0,0],"歴史":[20,0,40,0,0]},"瑞城 凛":{"回避":[28,0,20,0,0],"キック":[25,0,0,0,0],"組み付き":[25,0,0,0,0],"こぶし（パンチ）":[50,0,25,7,0],"頭突き":[10,0,0,0,0],"投擲":[25,0,0,0,0],"マーシャルアーツ":[1,0,60,0,0],"拳銃":[20,0,0,0,0],"サブマシンガン":[15,0,0,0,0],"ショットガン":[30,0,0,0,0],"マシンガン":[15,0,0,0,0],"ライフル":[25,0,0,0,0],"応急手当":[30,0,0,0,0],"鍵開け":[1,0,0,0,0],"隠す":[15,0,0,0,0],"隠れる":[10,0,0,0,0],"聞き耳":[25,40,0,9,0],"忍び歩き":[10,0,0,0,0],"写真術":[10,0,0,0,0],"精神分析":[1,0,35,0,0],"追跡":[10,0,0,0,0],"登攀":[40,0,0,0,0],"図書館":[25,0,0,0,0],"目星":[25,40,0,0,0],"運転（自動車）":[20,40,0,0,0],"機械修理":[20,0,0,0,0],"重機械操作":[1,0,0,0,0],"乗馬":[5,0,0,0,0],"水泳":[25,0,0,0,0],"製作":[5,0,0,0,0],"操縦":[1,0,0,0,0],"跳躍":[25,0,0,0,0],"電気修理":[10,0,0,0,0],"ナビゲート":[10,0,0,0,0],"変装":[1,0,0,0,0],"言いくるめ":[5,60,0,0,0],"信用":[15,0,0,0,0],"説得":[15,50,0,0,0],"値切り":[5,60,0,0,0],"母国語":[80,0,0,0,0],"中国語":[0,0,0,66,0],"医学":[5,0,0,0,0],"オカルト":[5,0,0,0,0],"化学":[1,0,0,0,0],"クトゥルフ神話":[0,0,0,15,0],"芸術":[5,0,0,0,0],"経理":[10,0,0,0,0],"考古学":[1,0,0,0,0],"コンピューター":[1,0,0,0,0],"心理学":[5,15,0,50,0],"人類学":[1,0,0,0,0],"生物学":[1,0,0,0,0],"地質学":[1,0,0,0,0],"電子工学":[1,0,0,0,0],"天文学":[1,0,0,0,0],"博物学":[10,0,0,0,0],"物理学":[1,0,0,0,0],"法律":[5,15,0,0,0],"薬学":[1,0,0,7,0],"歴史":[20,0,0,0,0]},"汐留 渚":{"回避":[30,30,0,0,0],"キック":[25,0,0,0,0],"組み付き":[25,0,0,0,0],"こぶし（パンチ）":[50,0,0,4,0],"頭突き":[10,0,0,0,0],"投擲":[25,0,0,0,0],"マーシャルアーツ":[1,0,0,0,0],"拳銃":[20,0,0,0,0],"サブマシンガン":[15,0,0,0,0],"ショットガン":[30,0,0,0,0],"マシンガン":[15,0,0,0,0],"ライフル":[25,0,0,0,0],"日本刀（竹刀）":[15,0,50,0,0],"応急手当":[30,30,0,0,0],"鍵開け":[1,0,0,0,0],"隠す":[15,0,0,0,0],"隠れる":[10,0,0,0,0],"聞き耳":[25,0,0,19,0],"忍び歩き":[10,0,0,0,0],"写真術":[10,0,0,0,0],"精神分析":[1,0,0,0,0],"追跡":[10,0,0,0,0],"登攀":[40,0,0,0,0],"図書館":[25,0,0,4,0],"目星":[25,0,40,10,0],"運転（自動車）":[20,20,0,0,0],"機械修理":[20,25,0,0,0],"重機械操作":[1,44,0,0,0],"乗馬":[5,0,0,0,0],"水泳":[25,0,40,0,0],"製作":[5,0,0,0,0],"操縦（船舶）":[1,51,20,0,0],"跳躍":[25,0,0,0,0],"電気修理":[10,0,0,0,0],"ナビゲート":[10,20,0,0,0],"変装":[1,0,0,0,0],"言いくるめ":[5,0,0,0,0],"信用":[15,0,0,0,0],"説得":[15,0,0,0,0],"値切り":[5,0,0,0,0],"母国語":[55,0,0,0,0],"医学":[5,0,0,0,0],"オカルト":[5,0,0,0,0],"化学":[1,0,0,0,0],"クトゥルフ神話":[0,0,0,0,0],"芸術":[5,0,0,0,0],"経理":[10,0,0,0,0],"考古学":[1,0,0,0,0],"コンピューター":[1,0,0,0,0],"心理学":[5,0,0,0,0],"人類学":[1,0,0,0,0],"生物学":[1,0,0,0,0],"地質学":[1,0,0,0,0],"電子工学":[1,0,0,0,0],"天文学":[1,0,0,0,0],"博物学":[10,0,0,0,0],"物理学":[1,0,0,0,0],"法律":[5,0,0,0,0],"薬学":[1,0,0,0,0],"歴史":[20,0,0,0,0]},"小夜鳴 雛":{"回避":[22,0,30,0,0],"キック":[25,0,0,0,0],"組み付き":[25,0,0,0,0],"こぶし（パンチ）":[50,0,0,0,0],"頭突き":[10,0,0,0,0],"投擲":[25,0,0,0,0],"マーシャルアーツ":[1,0,0,0,0],"拳銃":[20,0,0,0,0],"サブマシンガン":[15,0,0,0,0],"ショットガン":[30,0,0,0,0],"マシンガン":[15,0,0,0,0],"ライフル":[25,0,0,0,0],"日本刀":[15,40,20,0,0],"居合":[1,0,60,0,0],"応急手当":[30,0,20,10,0],"鍵開け":[1,0,0,0,0],"隠す":[15,0,0,0,0],"隠れる":[10,0,0,0,0],"聞き耳":[25,40,0,0,0],"忍び歩き":[10,0,0,0,0],"写真術":[10,0,0,0,0],"精神分析":[1,0,0,0,0],"追跡":[10,0,0,0,0],"登攀":[40,0,0,0,0],"図書館":[25,0,0,10,0],"目星":[25,40,0,4,0],"運転":[20,0,0,0,0],"機械修理":[20,0,0,0,30],"重機械操作":[1,0,0,0,0],"乗馬":[5,0,0,0,0],"水泳":[25,0,0,0,0],"製作":[5,0,0,0,0],"操縦":[1,0,0,0,0],"跳躍":[25,0,0,0,0],"電気修理":[10,0,0,0,0],"ナビゲート":[10,0,0,0,0],"変装":[1,0,0,0,0],"言いくるめ":[5,20,0,0,0],"信用":[15,0,0,0,0],"説得":[15,20,0,0,0],"値切り":[5,20,0,0,0],"母国語":[65,0,0,0,0],"医学":[5,0,0,0,0],"オカルト":[5,0,0,0,0],"化学":[1,0,0,0,0],"クトゥルフ神話":[0,0,0,5,0],"芸術":[5,0,0,0,50],"経理":[10,0,0,0,0],"考古学":[1,0,0,0,0],"コンピューター":[1,0,0,0,0],"心理学":[5,40,0,0,0],"人類学":[1,0,0,0,0],"生物学":[1,0,0,0,0],"地質学":[1,0,0,0,0],"電子工学":[1,0,0,0,0],"天文学":[1,0,0,0,0],"博物学":[10,0,0,0,0],"物理学":[1,0,0,0,0],"法律":[5,40,0,0,0],"薬学":[1,0,0,0,0],"歴史":[20,0,0,0,0]},"リラ":{"回避":[18,46,0,0,0],"キック":[25,0,0,0,0],"組み付き":[25,0,0,0,0],"こぶし（パンチ）":[50,0,0,0,0],"頭突き":[10,0,0,0,0],"投擲":[25,0,0,0,0],"マーシャルアーツ":[1,0,0,0,0],"拳銃":[20,0,0,0,0],"サブマシンガン":[15,0,0,0,0],"ショットガン":[30,0,0,0,0],"マシンガン":[15,0,0,0,0],"ライフル":[25,0,0,0,0],"斧":[20,15,0,0,40],"応急手当":[30,20,0,0,0],"鍵開け":[1,0,0,0,0],"隠す":[15,0,0,0,0],"隠れる":[10,0,0,0,0],"聞き耳":[25,35,0,0,0],"忍び歩き":[10,0,0,0,0],"写真術":[10,0,0,0,0],"精神分析":[1,54,0,0,0],"追跡":[10,0,0,0,0],"登攀":[40,0,0,0,0],"図書館":[25,25,0,0,0],"目星":[25,35,0,0,0],"運転":[20,0,0,0,0],"機械修理":[20,0,0,0,0],"重機械操作":[1,0,0,0,0],"乗馬":[5,0,0,0,0],"水泳":[25,0,0,0,0],"製作（竪琴）":[5,0,50,0,0],"操縦":[1,0,0,0,0],"跳躍":[25,50,0,0,0],"電気修理":[10,0,0,0,0],"ナビゲート":[10,0,0,0,0],"変装":[1,0,0,0,0],"言いくるめ":[5,0,0,0,0],"信用":[15,0,0,0,0],"説得":[15,0,0,0,0],"値切り":[5,0,0,0,0],"母国語（日本語）":[70,0,0,0,0],"医学":[5,0,0,0,0],"オカルト":[5,0,0,0,0],"化学":[1,0,0,0,0],"クトゥルフ神話":[0,0,0,0,0],"芸術（演奏（竪琴））":[5,0,70,0,0],"経理":[10,0,0,0,0],"考古学":[1,0,0,0,0],"コンピューター":[1,0,0,0,0],"心理学":[5,0,0,0,0],"人類学":[1,0,0,0,0],"生物学":[1,0,0,0,0],"地質学":[1,0,0,0,0],"電子工学":[1,0,0,0,0],"天文学":[1,0,0,0,0],"博物学":[10,0,0,0,0],"物理学":[1,0,0,0,0],"法律":[5,0,0,0,0],"薬学":[1,0,0,0,0],"歴史":[20,0,0,0,0]},"リヒト・ノーシェン":{"回避":[22,43,0,0,0],"キック":[25,0,0,0,0],"組み付き":[25,0,30,0,0],"こぶし（パンチ）":[50,0,0,0,0],"頭突き":[10,0,0,0,0],"投擲":[25,0,30,0,0],"マーシャルアーツ":[1,0,0,0,0],"拳銃":[20,0,0,0,0],"サブマシンガン":[15,0,0,0,0],"ショットガン":[30,0,0,0,0],"マシンガン":[15,0,0,0,0],"ライフル":[25,0,0,0,0],"応急手当":[30,0,0,0,0],"鍵開け":[1,0,0,0,0],"隠す":[15,0,0,0,0],"隠れる":[10,0,0,0,0],"聞き耳":[25,40,0,0,0],"忍び歩き":[10,0,0,0,0],"写真術":[10,0,0,0,0],"精神分析":[1,64,0,0,0],"追跡":[10,0,0,0,0],"登攀":[40,0,0,0,0],"図書館":[25,40,0,0,0],"目星":[25,40,0,0,0],"運転":[20,0,0,0,0],"機械修理":[20,0,0,0,0],"重機械操作":[1,0,0,0,0],"乗馬":[5,0,0,0,0],"水泳":[25,0,0,0,0],"製作":[5,0,0,0,0],"操縦":[1,0,0,0,0],"跳躍":[25,0,0,0,0],"電気修理":[10,0,0,0,0],"ナビゲート":[10,0,0,0,0],"変装":[1,9,20,0,0],"言いくるめ":[5,50,0,0,0],"信用":[15,0,0,0,0],"説得":[15,0,0,0,0],"値切り":[5,0,0,0,0],"母国語（日本語）":[105,0,0,0,0],"英語":[0,24,30,0,0],"医学":[5,0,0,0,0],"オカルト":[5,50,0,0,0],"化学":[1,0,0,0,0],"クトゥルフ神話":[0,10,10,0,0],"芸術":[5,0,0,0,0],"経理":[10,0,0,0,0],"考古学":[1,0,0,0,0],"コンピューター":[1,0,0,0,0],"心理学":[5,50,0,0,0],"人類学":[1,0,0,0,0],"生物学":[1,0,0,0,0],"地質学":[1,0,0,0,0],"電子工学":[1,0,0,0,0],"天文学":[1,0,0,0,0],"博物学":[10,0,0,0,0],"物理学":[1,0,0,0,0],"法律":[5,0,0,0,0],"薬学":[1,0,0,0,0],"歴史":[20,0,0,0,0],"":[0,0,0,0,0]},"御伽 怜":{"回避":[18,0,60,0,0],"キック":[25,0,0,0,0],"組み付き":[25,0,0,0,0],"こぶし（パンチ）":[50,0,0,0,0],"頭突き":[10,0,0,0,0],"投擲":[25,0,0,0,0],"マーシャルアーツ":[1,0,0,0,0],"拳銃":[20,0,0,0,0],"サブマシンガン":[15,0,0,0,0],"ショットガン":[30,0,0,0,0],"マシンガン":[15,0,0,0,0],"ライフル":[25,0,0,0,0],"ナイフ":[25,0,0,0,0],"応急手当":[30,0,30,0,0],"鍵開け":[1,0,0,0,0],"隠す":[15,0,0,0,0],"隠れる":[10,0,0,0,0],"聞き耳":[25,0,20,0,0],"忍び歩き":[10,0,0,0,0],"写真術":[10,0,0,0,0],"精神分析":[1,0,50,0,0],"追跡":[10,0,0,0,0],"登攀":[40,0,0,0,0],"図書館":[25,50,0,0,0],"目星":[25,0,20,0,0],"運転":[20,0,0,0,0],"機械修理":[20,0,0,0,0],"重機械操作":[1,0,0,0,0],"乗馬":[5,0,0,0,0],"水泳":[25,0,0,0,0],"製作":[5,0,0,0,0],"操縦":[1,0,0,0,0],"跳躍":[25,0,0,0,0],"電気修理":[10,0,0,0,0],"ナビゲート":[10,0,0,0,0],"変装":[1,0,0,0,0],"言いくるめ":[5,0,0,0,0],"信用":[15,20,0,0,0],"説得":[15,10,0,0,0],"値切り":[5,10,0,0,0],"母国語（日本語）":[50,30,0,0,0],"医学":[5,0,0,0,0],"オカルト":[5,0,0,0,0],"化学":[1,0,0,0,0],"クトゥルフ神話":[0,0,0,0,0],"芸術":[5,0,0,0,0],"経理":[10,0,0,0,0],"考古学":[1,0,0,0,0],"コンピューター":[1,0,0,0,0],"心理学":[5,20,0,0,50],"人類学":[1,30,0,0,0],"生物学":[1,0,0,0,0],"地質学":[1,0,0,0,0],"電子工学":[1,0,0,0,0],"天文学":[1,0,0,0,0],"博物学":[10,30,0,0,0],"物理学":[1,0,0,0,0],"法律":[5,0,0,0,0],"薬学":[1,0,0,0,0],"歴史":[20,0,0,0,0]},"Lien Knot Pisces":{"回避":[26,0,50,0,0],"キック":[25,0,0,0,0],"組み付き":[25,0,0,0,0],"こぶし（パンチ）":[50,0,0,0,0],"頭突き":[10,0,0,0,0],"投擲":[25,0,0,0,0],"マーシャルアーツ":[1,0,0,0,0],"拳銃":[20,0,0,0,0],"サブマシンガン":[15,0,0,0,0],"ショットガン":[30,0,0,0,0],"マシンガン":[15,0,0,0,0],"ライフル":[25,0,0,0,0],"応急手当":[30,0,30,0,0],"鍵開け":[1,40,0,0,0],"隠す":[15,0,0,0,0],"隠れる":[10,0,0,0,0],"聞き耳":[25,0,0,0,0],"忍び歩き":[10,0,0,0,0],"写真術":[10,45,0,0,0],"精神分析":[1,0,0,0,0],"追跡":[10,0,0,0,0],"登攀":[40,0,0,0,0],"図書館":[25,50,0,0,0],"目星":[25,0,50,0,0],"運転":[20,0,0,0,0],"機械修理":[20,0,0,0,0],"重機械操作":[1,0,0,0,0],"乗馬":[5,0,0,0,0],"水泳":[25,0,0,0,0],"製作":[5,0,0,0,0],"操縦":[1,0,0,0,0],"跳躍":[25,0,0,0,0],"電気修理":[10,0,0,0,0],"ナビゲート":[10,0,0,0,0],"変装":[1,0,0,0,0],"言いくるめ":[5,65,0,0,0],"信用":[15,0,0,0,0],"説得":[15,0,0,0,0],"値切り":[5,5,0,0,0],"母国語":[80,0,0,0,0],"医学":[5,0,0,0,0],"オカルト":[5,0,0,0,0],"化学":[1,0,0,0,0],"クトゥルフ神話":[0,0,0,0,0],"芸術（歌唱）":[5,0,50,0,0],"経理":[10,0,0,0,0],"考古学":[1,0,0,0,0],"コンピューター":[1,0,0,0,0],"心理学":[5,70,0,0,0],"人類学":[1,0,0,0,0],"生物学":[1,0,0,0,0],"地質学":[1,0,0,0,0],"電子工学":[1,0,0,0,0],"天文学":[1,0,0,0,0],"博物学":[10,0,0,0,0],"物理学":[1,0,0,0,0],"法律":[5,45,0,0,0],"薬学":[1,0,0,0,0],"歴史":[20,0,0,0,0],"":[0,0,0,0,0]},"愛瑠":{"回避":[30,40,0,1,0],"キック":[25,0,0,0,0],"組み付き":[25,25,0,0,0],"こぶし（パンチ）":[50,0,0,9,0],"頭突き":[10,0,0,0,0],"投擲":[25,0,0,0,0],"マーシャルアーツ":[1,0,0,0,0],"拳銃":[20,0,0,0,0],"サブマシンガン":[15,0,0,0,0],"ショットガン":[30,50,0,0,0],"マシンガン":[15,0,0,0,0],"ライフル":[25,0,0,0,0],"応急手当":[30,40,0,1,0],"鍵開け":[1,0,0,0,0],"隠す":[15,0,0,0,0],"隠れる":[10,0,0,0,0],"聞き耳":[25,40,0,0,0],"忍び歩き":[10,0,0,0,0],"写真術":[10,0,0,0,0],"精神分析":[1,0,45,0,0],"追跡":[10,0,30,0,0],"登攀":[40,0,0,0,0],"図書館":[25,25,0,0,0],"目星":[25,40,0,0,0],"運転":[20,0,0,0,0],"機械修理":[20,10,15,0,0],"重機械操作":[1,0,0,0,0],"乗馬":[5,0,0,0,0],"水泳":[25,0,0,0,0],"製作":[5,0,0,0,0],"操縦":[1,0,0,0,0],"跳躍":[25,0,0,0,0],"電気修理":[10,0,0,0,0],"ナビゲート":[10,0,0,0,0],"変装":[1,0,0,0,0],"言いくるめ":[5,0,0,0,0],"信用":[15,50,0,0,0],"説得":[15,0,0,0,0],"値切り":[5,0,0,0,0],"母国語":[80,0,0,0,0],"医学":[5,0,0,0,0],"オカルト":[5,0,0,0,0],"化学":[1,0,0,0,0],"クトゥルフ神話":[0,0,0,0,0],"芸術（歌唱）":[5,0,80,0,0],"経理":[10,0,0,0,0],"考古学":[1,0,0,0,0],"コンピューター":[1,0,0,1,80],"心理学":[5,0,0,40,0],"人類学":[1,0,0,0,0],"生物学":[1,0,0,0,0],"地質学":[1,0,0,0,0],"電子工学":[1,0,0,0,0],"天文学":[1,0,0,0,0],"博物学":[10,0,0,0,0],"物理学":[1,0,0,0,0],"法律":[5,0,0,0,0],"薬学":[1,0,0,0,0],"歴史":[20,0,0,0,0]},"相田 夕絃":{"回避":[20,0,40,6,0],"キック":[25,0,0,0,0],"組み付き":[25,0,0,0,0],"こぶし（パンチ）":[50,0,0,22,0],"頭突き":[10,0,0,0,0],"投擲":[25,0,0,0,0],"マーシャルアーツ":[1,0,0,0,0],"拳銃":[20,0,0,0,0],"サブマシンガン":[15,0,0,0,0],"ショットガン":[30,0,0,0,0],"マシンガン":[15,0,0,0,0],"ライフル":[25,0,0,0,0],"応急手当":[30,0,0,0,0],"鍵開け":[1,0,0,0,0],"隠す":[15,0,0,0,0],"隠れる":[10,0,0,0,0],"聞き耳":[25,0,30,0,0],"忍び歩き":[10,0,0,0,0],"写真術":[10,10,0,0,0],"精神分析":[1,50,0,0,0],"追跡":[10,0,0,0,0],"登攀":[40,0,0,0,0],"図書館":[25,40,0,0,0],"目星":[25,0,30,0,0],"運転":[20,0,0,0,0],"機械修理":[20,0,0,0,0],"重機械操作":[1,0,0,0,0],"乗馬":[5,0,0,0,0],"水泳":[25,0,0,0,0],"製作":[5,0,0,0,0],"操縦":[1,0,0,0,0],"跳躍":[25,0,0,0,0],"電気修理":[10,0,0,0,0],"ナビゲート":[10,0,0,0,0],"変装":[1,0,0,0,0],"言いくるめ":[5,0,0,0,0],"信用":[15,0,0,0,0],"説得":[15,0,0,0,0],"値切り":[5,0,0,0,0],"母国語":[65,0,0,0,0],"英語":[0,20,0,0,0],"医学":[5,0,0,0,0],"オカルト":[5,40,0,3,0],"化学":[1,0,0,0,0],"クトゥルフ神話":[0,0,0,2,0],"芸術":[5,0,0,0,0],"経理":[10,0,0,0,0],"考古学":[1,0,0,0,0],"コンピューター":[1,0,60,0,0],"心理学":[5,50,0,0,0],"人類学":[1,40,0,0,0],"生物学":[1,0,0,0,0],"地質学":[1,0,0,0,0],"電子工学":[1,0,0,0,0],"天文学":[1,0,0,0,0],"博物学":[10,0,0,0,0],"物理学":[1,0,0,0,0],"法律":[5,0,0,0,0],"薬学":[1,0,0,0,0],"歴史":[20,10,0,0,0],"":[0,0,0,0,0]},"眞辺 響哉":{"回避":[12,0,60,0,0],"キック":[25,0,50,1,0],"組み付き":[25,0,0,0,0],"こぶし（パンチ）":[50,0,0,0,0],"頭突き":[10,0,0,0,0],"投擲":[25,0,0,0,0],"マーシャルアーツ":[1,0,0,0,0],"拳銃":[20,0,0,0,0],"サブマシンガン":[15,0,0,0,0],"ショットガン":[30,0,0,0,0],"マシンガン":[15,0,0,0,0],"ライフル":[25,0,0,0,0],"応急手当":[30,0,30,0,0],"鍵開け":[1,0,0,0,0],"隠す":[15,0,0,0,0],"隠れる":[10,0,0,0,0],"聞き耳":[25,50,0,2,0],"忍び歩き":[10,0,0,0,0],"写真術":[10,0,0,0,0],"精神分析":[1,0,0,0,0],"追跡":[10,0,0,0,0],"登攀":[40,0,0,0,0],"図書館":[25,50,0,0,0],"目星":[25,50,0,0,0],"運転":[20,0,0,0,0],"機械修理":[20,0,0,0,0],"重機械操作":[1,0,0,0,0],"乗馬":[5,0,0,0,0],"水泳":[25,0,0,0,0],"製作":[5,0,0,0,0],"操縦":[1,0,0,0,0],"跳躍":[25,0,0,0,0],"電気修理":[10,0,0,0,0],"ナビゲート":[10,0,0,0,0],"変装":[1,0,0,0,0],"言いくるめ":[5,0,0,0,0],"信用":[15,50,0,0,0],"説得":[15,10,0,0,0],"値切り":[5,10,0,0,0],"母国語":[65,0,0,0,0],"医学":[5,0,0,0,0],"オカルト":[5,10,0,0,0],"化学":[1,0,0,0,0],"クトゥルフ神話":[0,0,0,40,1],"芸術":[5,0,0,0,0],"経理":[10,0,0,0,0],"考古学":[1,0,0,0,0],"コンピューター":[1,10,0,0,0],"心理学":[5,20,0,0,0],"人類学":[1,0,0,0,0],"生物学":[1,0,0,0,0],"地質学":[1,0,0,0,0],"電子工学":[1,0,0,0,0],"天文学":[1,0,0,0,0],"博物学":[10,0,0,0,0],"物理学":[1,0,0,0,0],"法律":[5,0,0,0,0],"薬学":[1,0,0,0,0],"歴史":[20,0,0,0,0],"":[0,0,0,0,0]},"都辻 エリカ":{"回避":[20,0,0,0,0],"キック":[25,0,0,0,0],"組み付き":[25,0,0,0,0],"こぶし（パンチ）":[50,0,0,0,0],"頭突き":[10,0,0,0,0],"投擲":[25,0,0,0,0],"マーシャルアーツ":[1,0,0,0,0],"拳銃":[20,0,0,0,0],"サブマシンガン":[15,0,0,0,0],"ショットガン":[30,0,0,0,0],"マシンガン":[15,0,0,0,0],"ライフル":[25,0,0,0,0],"ナイフ":[25,0,25,0,15],"応急手当":[30,40,0,0,0],"鍵開け":[1,0,0,0,0],"隠す":[15,0,0,0,0],"隠れる":[10,0,0,0,0],"聞き耳":[25,0,0,0,0],"忍び歩き":[10,0,0,0,0],"写真術":[10,0,0,0,0],"精神分析":[1,0,0,0,0],"追跡":[10,0,0,0,0],"登攀":[40,0,0,0,0],"図書館":[25,0,20,0,0],"目星":[25,0,20,0,0],"運転":[20,0,0,0,0],"機械修理":[20,0,0,0,0],"重機械操作":[1,0,0,0,0],"乗馬":[5,0,0,0,0],"水泳":[25,0,0,0,0],"製作（毒物）":[5,0,50,0,15],"操縦":[1,0,0,0,0],"跳躍":[25,0,0,0,0],"電気修理":[10,0,0,0,0],"ナビゲート":[10,0,0,0,0],"変装":[1,0,0,0,0],"言いくるめ":[5,0,0,0,0],"信用":[15,0,0,0,0],"説得":[15,0,0,0,0],"値切り":[5,0,0,0,0],"母国語":[75,0,0,0,0],"ラテン語":[1,20,0,0,0],"医学":[5,70,0,0,0],"オカルト":[5,0,0,0,0],"化学":[1,0,0,0,0],"クトゥルフ神話":[0,0,0,0,0],"芸術（ハッキング）":[5,0,0,0,65],"経理":[10,0,0,0,0],"考古学":[1,0,0,0,0],"コンピューター":[1,0,0,0,0],"心理学":[5,40,0,0,0],"人類学":[1,0,0,0,0],"生物学":[1,60,0,0,0],"地質学":[1,0,0,0,0],"電子工学":[1,0,0,0,0],"天文学":[1,0,0,0,0],"博物学":[10,10,20,0,0],"物理学":[1,0,0,0,0],"法律":[5,0,0,0,0],"薬学":[1,60,5,0,15],"歴史":[20,0,0,0,0],"":[0,0,0,0,0]},"水無瀬 白":{"回避":[20,30,0,0,30],"キック":[25,0,0,0,0],"組み付き":[25,0,0,0,0],"こぶし（パンチ）":[50,0,0,0,0],"頭突き":[10,0,0,0,0],"投擲":[25,0,0,0,0],"マーシャルアーツ":[1,0,0,0,0],"拳銃":[20,0,0,0,0],"サブマシンガン":[15,0,0,0,0],"ショットガン":[30,0,0,0,0],"マシンガン":[15,0,0,0,0],"ライフル":[25,0,0,0,0],"ナイフ":[25,25,0,0,30],"応急手当":[30,0,20,0,0],"鍵開け":[1,0,0,0,0],"隠す":[15,0,0,0,0],"隠れる":[10,0,0,0,0],"聞き耳":[25,0,0,0,0],"忍び歩き":[10,20,0,0,0],"写真術":[10,0,0,0,0],"精神分析":[1,0,50,0,0],"追跡":[10,0,0,0,0],"登攀":[40,20,0,0,0],"図書館":[25,0,20,0,0],"目星":[25,30,0,0,0],"運転":[20,0,0,0,0],"機械修理":[20,0,0,0,0],"重機械操作":[1,0,0,0,0],"乗馬":[5,0,0,0,0],"水泳":[25,0,0,0,0],"製作":[5,0,0,0,0],"操縦":[1,0,0,0,0],"跳躍":[25,55,0,15,0],"電気修理":[10,0,0,0,0],"ナビゲート":[10,0,0,0,0],"変装":[1,0,40,0,0],"言いくるめ":[5,40,0,0,30],"信用":[15,0,0,4,0],"説得":[15,0,0,0,0],"値切り":[5,0,0,0,0],"母国語":[60,0,0,6,0],"医学":[5,0,0,0,0],"オカルト":[5,0,0,0,0],"化学":[1,0,0,0,0],"クトゥルフ神話":[0,0,0,31,0],"芸術（渋谷案内）":[5,0,0,24,0],"経理":[10,0,0,0,0],"考古学":[1,0,0,0,0],"コンピューター":[1,0,0,0,0],"心理学":[5,20,20,0,0],"人類学":[1,0,0,0,0],"生物学":[1,0,0,0,0],"地質学":[1,0,0,0,0],"電子工学":[1,0,0,0,0],"天文学":[1,0,0,0,0],"博物学":[10,0,0,0,0],"物理学":[1,0,0,0,0],"法律":[5,0,0,0,0],"薬学":[1,0,0,0,0],"歴史":[20,0,0,0,0]},"Spica Astrius":{"回避":[26,54,5,0,0],"キック":[25,0,0,0,0],"組み付き":[25,0,0,0,0],"こぶし（パンチ）":[50,0,0,0,0],"頭突き":[10,0,0,0,0],"投擲":[25,0,0,0,0],"マーシャルアーツ":[1,0,0,0,0],"拳銃":[20,0,0,0,0],"サブマシンガン":[15,0,0,0,0],"ショットガン":[30,0,0,0,0],"マシンガン":[15,0,0,0,0],"ライフル":[25,0,0,0,0],"ソード":[20,65,0,0,0],"原初のアルカナ":[0,55,5,10,25],"応急手当":[30,30,25,0,0],"鍵開け":[1,0,0,0,0],"隠す":[15,0,0,0,0],"隠れる":[10,0,0,0,0],"聞き耳":[25,0,0,0,0],"忍び歩き":[10,0,0,0,0],"写真術":[10,0,0,0,0],"精神分析":[1,36,48,0,0],"追跡":[10,0,0,0,0],"登攀":[40,0,0,0,0],"図書館":[25,0,0,0,0],"目星":[25,25,25,0,0],"運転":[20,0,0,0,0],"機械修理":[20,0,0,0,0],"重機械操作":[1,0,0,0,0],"乗馬":[5,0,0,0,0],"水泳":[25,0,0,0,0],"製作":[5,0,0,0,0],"操縦":[1,0,0,0,0],"跳躍":[25,0,0,0,0],"電気修理":[10,0,0,0,0],"ナビゲート":[10,0,0,0,0],"変装":[1,0,0,0,0],"言いくるめ":[5,0,0,0,0],"信用":[15,0,0,0,0],"説得":[15,0,0,0,0],"値切り":[5,0,0,0,0],"母国語":[55,0,0,0,0],"医学":[5,0,0,0,0],"オカルト":[5,5,2,0,0],"化学":[1,0,0,0,0],"クトゥルフ神話":[0,0,0,5,17],"芸術（カリスマ）":[5,20,60,0,0],"経理":[10,0,0,0,0],"考古学":[1,0,0,0,0],"コンピューター":[1,0,0,0,0],"心理学":[5,0,0,0,0],"人類学":[1,0,0,0,0],"生物学":[1,0,0,0,0],"地質学":[1,0,0,0,0],"電子工学":[1,0,0,0,0],"天文学":[1,0,0,0,0],"博物学":[10,0,0,0,0],"物理学":[1,0,0,0,0],"法律":[5,0,0,0,0],"薬学":[1,0,0,0,0],"歴史":[20,0,0,0,0]},"琴宮 律":{"回避":[22,0,0,0,0],"キック":[25,0,0,0,0],"組み付き":[25,0,0,0,0],"こぶし（パンチ）":[50,0,0,0,0],"頭突き":[10,0,0,0,0],"投擲":[25,0,0,0,0],"マーシャルアーツ":[1,0,0,0,0],"拳銃":[20,0,0,0,0],"サブマシンガン":[15,0,0,0,0],"ショットガン":[30,0,0,0,0],"マシンガン":[15,0,0,0,0],"ライフル":[25,0,0,0,0],"応急手当":[30,0,0,0,0],"鍵開け":[1,0,0,0,0],"隠す":[15,0,0,0,0],"隠れる":[10,0,0,0,0],"聞き耳":[25,45,0,0,0],"忍び歩き":[10,0,0,0,0],"写真術":[10,0,0,0,0],"精神分析":[1,0,0,0,0],"追跡":[10,0,0,0,0],"登攀":[40,0,0,0,0],"図書館":[25,0,0,0,0],"目星":[25,0,20,0,0],"運転":[20,0,0,0,0],"機械修理":[20,0,0,0,0],"重機械操作":[1,0,0,0,0],"乗馬":[5,0,0,0,0],"水泳":[25,0,0,0,0],"製作（作詞・作曲）":[5,40,40,0,0],"操縦":[1,0,0,0,0],"跳躍":[25,0,0,0,0],"電気修理":[10,20,0,0,0],"ナビゲート":[10,0,0,0,0],"変装":[1,0,0,0,0],"言いくるめ":[5,0,0,0,0],"信用":[15,0,0,0,0],"説得":[15,25,0,0,0],"値切り":[5,0,0,0,0],"母国語":[65,0,0,0,0],"ほかの言語（アクロ語）":[1,0,0,5,0],"医学":[5,0,0,0,0],"オカルト":[5,0,0,0,0],"化学":[1,0,0,0,0],"クトゥルフ神話":[0,0,0,7,0],"芸術（ベースボーカル）":[5,40,40,6,0],"経理":[10,0,0,0,0],"考古学":[1,0,0,0,0],"コンピューター":[1,30,20,0,0],"心理学":[5,20,0,0,0],"人類学":[1,0,0,0,0],"生物学":[1,0,0,0,0],"地質学":[1,0,0,0,0],"電子工学":[1,0,0,0,0],"天文学":[1,0,0,0,0],"博物学":[10,0,0,0,0],"物理学":[1,0,0,7,0],"法律":[5,0,0,0,0],"薬学":[1,0,0,0,0],"歴史":[20,0,0,0,0],"芸術（DTM）":[5,40,50,0,0],"":[0,0,0,0,0]},"水森 翠":{"回避":[26,0,20,0,0],"キック":[25,0,25,0,0],"組み付き":[25,0,0,0,0],"こぶし（パンチ）":[50,0,0,0,0],"頭突き":[10,0,0,0,0],"投擲":[25,0,0,0,0],"マーシャルアーツ":[1,0,0,0,0],"拳銃":[20,0,0,0,0],"サブマシンガン":[15,0,0,0,0],"ショットガン":[30,0,0,0,0],"マシンガン":[15,0,0,0,0],"ライフル":[25,0,0,0,0],"応急手当":[30,0,40,0,0],"鍵開け":[1,0,0,0,0],"隠す":[15,0,0,0,0],"隠れる":[10,0,0,0,0],"聞き耳":[25,0,30,0,0],"忍び歩き":[10,0,0,0,0],"写真術":[10,0,0,0,0],"精神分析":[1,0,0,0,0],"追跡":[10,0,0,0,0],"登攀":[40,0,0,0,0],"図書館":[25,50,0,0,0],"目星":[25,0,30,0,0],"運転":[20,0,0,0,0],"機械修理":[20,0,0,0,0],"重機械操作":[1,0,0,0,0],"乗馬":[5,0,0,0,0],"水泳":[25,0,0,0,0],"製作":[5,0,0,0,0],"操縦":[1,0,0,0,0],"跳躍":[25,0,25,0,0],"電気修理":[10,0,0,0,0],"ナビゲート":[10,0,0,0,0],"変装":[1,0,0,0,0],"言いくるめ":[5,0,0,0,0],"信用":[15,50,0,0,0],"説得":[15,5,0,0,0],"値切り":[5,10,0,0,0],"母国語":[90,0,0,0,0],"他の言語（英語）":[1,40,0,0,0],"医学":[5,75,0,0,0],"オカルト":[5,0,0,0,0],"化学":[1,0,0,0,0],"クトゥルフ神話":[0,0,0,0,0],"芸術":[5,0,0,0,0],"経理":[10,0,0,0,0],"考古学":[1,0,0,0,0],"コンピューター":[1,0,0,0,0],"心理学":[5,50,0,0,0],"人類学":[1,0,0,0,0],"生物学":[1,80,0,0,0],"地質学":[1,0,0,0,0],"電子工学":[1,0,0,0,0],"天文学":[1,0,0,0,0],"博物学":[10,0,0,0,0],"物理学":[1,0,0,0,0],"法律":[5,0,0,0,0],"薬学":[1,0,0,0,0],"歴史":[20,0,0,0,0]},"蓮見 蓮":{"回避":[18,52,0,0,0],"キック":[25,0,0,0,0],"組み付き":[25,0,0,0,0],"こぶし（パンチ）":[50,0,5,0,0],"頭突き":[10,0,0,0,0],"投擲":[25,0,0,0,0],"マーシャルアーツ":[1,0,0,0,0],"拳銃":[20,0,0,0,0],"サブマシンガン":[15,60,0,10,0],"ショットガン":[30,0,0,0,0],"マシンガン":[15,0,0,0,0],"ライフル":[25,0,0,0,0],"応急手当":[30,0,30,0,0],"鍵開け":[1,0,0,0,0],"隠す":[15,45,0,0,0],"隠れる":[10,0,0,0,0],"聞き耳":[25,45,0,0,0],"忍び歩き":[10,0,0,0,0],"写真術":[10,0,0,0,0],"精神分析":[1,0,40,0,0],"追跡":[10,0,0,0,0],"登攀":[40,0,0,0,0],"図書館":[25,0,0,0,0],"目星":[25,0,45,0,0],"運転":[20,0,0,0,0],"機械修理":[20,0,0,0,0],"重機械操作":[1,0,0,0,0],"乗馬":[5,0,0,0,0],"水泳":[25,0,0,0,0],"製作":[5,0,0,0,0],"操縦":[1,0,0,0,0],"跳躍":[25,0,0,0,0],"電気修理":[10,0,0,0,0],"ナビゲート":[10,0,0,0,0],"変装":[1,58,0,0,0],"言いくるめ":[5,0,0,0,0],"信用":[15,0,0,0,0],"説得":[15,0,0,0,0],"値切り":[5,0,0,0,0],"母国語":[65,0,0,0,0],"医学":[5,0,0,0,0],"オカルト":[5,0,0,0,0],"化学":[1,0,0,0,0],"クトゥルフ神話":[0,0,0,0,0],"芸術":[5,0,0,0,0],"経理":[10,0,0,0,0],"考古学":[1,0,0,0,0],"コンピューター":[1,0,0,0,0],"心理学":[5,0,0,0,0],"人類学":[1,0,0,0,0],"生物学":[1,0,0,0,0],"地質学":[1,0,0,0,0],"電子工学":[1,0,0,0,0],"天文学":[1,0,0,0,0],"博物学":[10,0,0,0,0],"物理学":[1,0,0,0,0],"法律":[5,0,0,0,0],"薬学":[1,0,0,0,0],"歴史":[20,0,0,0,0]},"高嶺  天":{"回避":[32,0,40,0,0],"キック":[25,0,0,0,0],"組み付き":[25,0,0,0,0],"こぶし（パンチ）":[50,0,0,0,0],"頭突き":[10,0,0,0,0],"投擲":[25,0,0,0,0],"マーシャルアーツ":[1,0,0,0,0],"拳銃":[20,45,0,0,0],"サブマシンガン":[15,0,0,0,0],"ショットガン":[30,0,0,0,0],"マシンガン":[15,0,0,0,0],"ライフル":[25,0,0,0,0],"応急手当":[30,0,50,0,0],"鍵開け":[1,0,0,0,0],"隠す":[15,5,0,0,0],"隠れる":[10,40,0,0,0],"聞き耳":[25,0,0,0,0],"忍び歩き":[10,0,0,0,0],"写真術":[10,0,0,0,0],"精神分析":[1,0,0,0,0],"追跡":[10,0,0,0,0],"登攀":[40,0,0,0,0],"図書館":[25,0,20,0,0],"目星":[25,50,0,0,0],"運転":[20,0,0,0,0],"機械修理":[20,0,0,0,0],"重機械操作":[1,0,0,0,0],"乗馬":[5,0,0,0,0],"水泳":[25,0,0,0,0],"製作":[5,0,0,0,0],"操縦":[1,0,0,0,0],"跳躍":[25,0,0,0,0],"電気修理":[10,0,0,0,0],"ナビゲート":[10,0,0,0,0],"変装":[1,0,0,0,0],"言いくるめ":[5,50,0,0,20],"信用":[15,0,0,0,0],"説得":[15,0,0,0,0],"値切り":[5,5,0,0,0],"母国語":[80,0,0,0,0],"医学":[5,0,0,0,0],"オカルト":[5,0,0,0,0],"化学":[1,0,0,0,0],"クトゥルフ神話":[0,0,0,5,0],"芸術（イカサマ）":[5,55,0,0,0],"経理":[10,0,0,0,0],"考古学":[1,0,0,0,0],"コンピューター":[1,0,0,0,0],"心理学":[5,70,0,0,0],"人類学":[1,0,0,0,0],"生物学":[1,0,0,0,0],"地質学":[1,0,0,0,0],"電子工学":[1,0,0,0,0],"天文学":[1,0,0,0,0],"博物学":[10,0,0,0,0],"物理学":[1,0,0,0,0],"法律":[5,0,0,0,0],"薬学":[1,0,0,0,0],"歴史":[20,0,0,0,0]},"William・Glau":{"回避":[26,0,36,0,0],"キック":[25,0,0,0,0],"組み付き":[25,0,0,0,0],"こぶし（パンチ）":[50,0,0,0,0],"頭突き":[10,0,0,0,0],"投擲":[25,0,0,0,0],"マーシャルアーツ":[1,0,0,0,0],"拳銃":[20,0,0,0,0],"サブマシンガン":[15,0,0,0,0],"ショットガン":[30,0,0,0,0],"マシンガン":[15,0,0,0,0],"ライフル":[25,0,0,0,0],"祈祷術:タイムラプス":[0,0,0,0,85],"ナイフ":[25,0,35,0,0],"応急手当":[30,35,0,0,0],"鍵開け":[1,0,0,0,0],"隠す":[15,50,0,0,0],"隠れる":[10,45,0,0,0],"聞き耳":[25,40,0,0,0],"忍び歩き":[10,0,0,0,0],"写真術":[10,0,0,0,0],"精神分析":[1,0,49,0,0],"追跡":[10,20,0,0,0],"登攀":[40,0,0,0,0],"図書館":[25,40,10,0,0],"目星":[25,40,0,0,0],"運転":[20,0,0,0,0],"機械修理":[20,0,0,0,0],"重機械操作":[1,0,0,0,0],"乗馬":[5,0,0,0,0],"水泳":[25,0,0,0,0],"製作":[5,0,0,0,0],"操縦":[1,0,0,0,0],"跳躍":[25,0,0,0,0],"電気修理":[10,0,0,0,0],"ナビゲート":[10,0,0,0,0],"変装":[1,0,0,0,0],"言いくるめ":[5,50,0,0,0],"信用":[15,0,0,0,0],"説得":[15,0,0,0,0],"値切り":[5,0,0,0,0],"母国語":[80,0,0,0,0],"医学":[5,0,0,0,0],"オカルト":[5,0,0,0,0],"化学":[1,0,0,0,0],"クトゥルフ神話":[0,0,0,0,0],"芸術":[5,0,0,0,0],"経理":[10,0,0,0,0],"考古学":[1,0,0,0,0],"コンピューター":[1,0,0,0,0],"心理学":[5,0,0,0,0],"人類学":[1,0,0,0,0],"生物学":[1,0,0,0,0],"地質学":[1,0,0,0,0],"電子工学":[1,0,0,0,0],"天文学":[1,0,0,0,0],"博物学":[10,0,0,0,0],"物理学":[1,0,0,0,0],"法律":[5,0,0,0,0],"薬学":[1,0,0,0,0],"歴史":[20,0,0,0,0]},"憐":{"回避":[24,0,0,0,0],"キック":[25,0,0,0,0],"組み付き":[25,0,0,0,0],"こぶし（パンチ）":[50,0,0,0,0],"頭突き":[10,0,0,0,0],"投擲":[25,0,0,0,0],"マーシャルアーツ":[1,0,0,0,0],"拳銃":[20,0,0,0,0],"サブマシンガン":[15,0,0,0,0],"ショットガン":[30,0,0,0,0],"マシンガン":[15,0,0,0,0],"ライフル":[25,0,0,0,0],"応急手当":[30,0,0,0,0],"鍵開け":[1,0,0,0,0],"隠す":[15,0,0,0,0],"隠れる":[10,50,0,0,0],"聞き耳":[25,40,0,0,0],"忍び歩き":[10,0,0,0,0],"写真術":[10,0,0,0,0],"精神分析":[1,0,0,0,0],"追跡":[10,0,0,0,0],"登攀":[40,0,0,0,0],"図書館":[25,50,0,0,0],"目星":[25,10,0,0,0],"運転":[20,0,0,0,0],"機械修理":[20,0,0,0,0],"重機械操作":[1,0,0,0,0],"乗馬":[5,0,0,0,0],"水泳":[25,0,0,0,0],"製作（押し花）":[5,0,50,0,0],"操縦":[1,0,0,0,0],"跳躍":[25,0,0,0,0],"電気修理":[10,0,0,0,0],"ナビゲート":[10,0,0,0,0],"変装":[1,40,0,0,0],"言いくるめ":[5,0,0,0,0],"信用":[15,0,0,0,0],"説得":[15,5,0,0,0],"値切り":[5,0,0,0,0],"母国語":[55,0,0,0,0],"医学":[5,0,0,0,0],"オカルト":[5,0,0,0,0],"化学":[1,0,0,0,0],"クトゥルフ神話":[0,0,0,0,0],"芸術":[5,0,0,0,0],"経理":[10,0,0,0,0],"考古学":[1,0,0,0,0],"コンピューター":[1,0,0,0,0],"心理学":[5,10,40,0,0],"人類学":[1,0,0,0,0],"生物学":[1,15,40,0,0],"地質学":[1,0,0,0,0],"電子工学":[1,0,0,0,0],"天文学":[1,0,0,0,0],"博物学":[10,0,0,0,0],"物理学":[1,0,0,0,0],"法律":[5,0,0,0,0],"薬学":[1,0,0,0,0],"歴史":[20,0,0,0,0]},"哀条 真人":{"回避":[20,0,30,0,0],"キック":[25,0,0,0,0],"組み付き":[25,0,0,0,0],"こぶし（パンチ）":[50,0,0,0,0],"頭突き":[10,0,0,0,0],"投擲":[25,0,0,0,0],"マーシャルアーツ":[1,0,0,0,0],"拳銃":[20,40,0,0,0],"サブマシンガン":[15,0,0,0,0],"ショットガン":[30,0,0,0,0],"マシンガン":[15,0,0,0,0],"ライフル":[25,0,0,0,0],"応急手当":[30,0,40,0,0],"鍵開け":[1,0,0,0,0],"隠す":[15,0,0,0,0],"隠れる":[10,0,0,0,0],"聞き耳":[25,0,40,0,0],"忍び歩き":[10,0,0,0,0],"写真術":[10,15,0,0,0],"精神分析":[1,0,0,0,0],"追跡":[10,0,0,0,0],"登攀":[40,0,0,0,0],"図書館":[25,50,0,0,0],"目星":[25,0,50,0,0],"運転（自動車）":[20,15,0,0,0],"機械修理":[20,0,0,0,0],"重機械操作":[1,0,0,0,0],"乗馬":[5,0,0,0,0],"水泳":[25,0,0,0,0],"製作（絵の修復）":[5,0,10,0,50],"操縦":[1,0,0,0,0],"跳躍":[25,0,0,0,0],"電気修理":[10,0,0,0,0],"ナビゲート":[10,0,0,0,0],"変装":[1,0,0,0,0],"言いくるめ":[5,0,0,0,0],"信用":[15,60,0,0,0],"説得":[15,0,0,0,0],"値切り":[5,0,0,0,0],"母国語":[75,0,0,0,0],"ほかの言語（フランス語）":[1,60,0,0,0],"医学":[5,0,0,0,0],"オカルト":[5,0,0,0,0],"化学":[1,0,0,0,0],"クトゥルフ神話":[0,0,0,0,0],"芸術（絵画）":[5,40,0,0,30],"経理":[10,0,0,0,0],"考古学":[1,0,0,0,0],"コンピューター":[1,0,0,0,0],"心理学":[5,0,0,0,0],"人類学":[1,0,0,0,0],"生物学":[1,0,0,0,0],"地質学":[1,0,0,0,0],"電子工学":[1,0,0,0,0],"天文学":[1,0,0,0,0],"博物学":[10,0,0,0,0],"物理学":[1,0,0,0,0],"法律":[5,20,0,0,0],"薬学":[1,0,0,0,0],"歴史":[20,0,0,0,0]},"胡鈴":{"回避":[18,0,30,0,0],"キック":[25,0,0,0,0],"組み付き":[25,0,0,0,0],"こぶし（パンチ）":[50,0,0,0,0],"頭突き":[10,0,0,0,0],"投擲":[25,0,0,0,0],"マーシャルアーツ":[1,0,0,0,0],"拳銃":[20,0,0,0,0],"サブマシンガン":[15,0,0,0,0],"ショットガン":[30,0,0,0,0],"マシンガン":[15,0,0,0,0],"ライフル":[25,0,0,0,0],"日本刀":[25,50,0,0,0],"応急手当":[30,0,0,0,0],"鍵開け":[1,0,0,0,0],"隠す":[15,35,0,0,0],"隠れる":[10,40,0,0,0],"聞き耳":[25,0,40,0,0],"忍び歩き":[10,0,0,0,0],"写真術":[10,0,0,0,0],"精神分析":[1,0,0,0,0],"追跡":[10,0,0,0,0],"登攀":[40,0,0,0,0],"図書館":[25,0,0,0,0],"目星":[25,50,0,0,0],"運転":[20,0,0,0,0],"機械修理":[20,0,0,0,0],"重機械操作":[1,0,0,0,0],"乗馬":[5,0,0,0,0],"水泳":[25,0,0,0,0],"製作":[5,0,0,0,0],"操縦":[1,0,0,0,0],"跳躍":[25,0,0,0,0],"電気修理":[10,0,0,0,0],"ナビゲート":[10,0,0,0,0],"変装":[1,0,0,0,0],"言いくるめ":[5,50,0,0,0],"信用":[15,0,0,0,0],"説得":[15,0,0,0,0],"値切り":[5,10,0,0,0],"母国語":[75,0,0,0,0],"医学":[5,0,0,0,0],"オカルト":[5,0,0,0,0],"化学":[1,0,0,0,0],"クトゥルフ神話":[0,0,0,0,0],"芸術（イカサマ）":[5,5,0,5,0],"経理":[10,0,0,0,0],"考古学":[1,0,0,0,0],"コンピューター":[1,0,80,0,0],"心理学":[5,60,0,0,0],"人類学":[1,0,0,0,0],"生物学":[1,0,0,0,0],"地質学":[1,0,0,0,0],"電子工学":[1,0,0,0,0],"天文学":[1,0,0,0,0],"博物学":[10,0,0,0,0],"物理学":[1,0,0,0,0],"法律":[5,0,0,0,0],"薬学":[1,0,0,0,0],"歴史":[20,0,0,0,0]},"太嶋 唯":{"回避":[26,50,0,0,1],"キック":[25,50,0,0,5],"組み付き":[25,0,0,0,0],"こぶし（パンチ）":[50,0,0,0,0],"頭突き":[10,0,0,0,0],"投擲":[25,0,0,0,0],"マーシャルアーツ":[1,60,0,0,19],"拳銃":[20,0,0,0,0],"サブマシンガン":[15,0,0,0,0],"ショットガン":[30,0,0,0,0],"マシンガン":[15,0,0,0,0],"ライフル":[25,0,0,0,0],"応急手当":[30,0,20,0,0],"鍵開け":[1,0,0,0,0],"隠す":[15,0,0,0,0],"隠れる":[10,0,0,0,0],"聞き耳":[25,45,0,0,0],"忍び歩き":[10,0,0,0,0],"写真術":[10,0,0,0,0],"精神分析":[1,0,50,0,9],"追跡":[10,0,0,0,0],"登攀":[40,0,0,0,0],"図書館":[25,40,0,0,0],"目星":[25,45,0,0,0],"運転":[20,0,0,0,0],"機械修理":[20,0,0,0,0],"重機械操作":[1,0,0,0,0],"乗馬":[5,0,0,0,0],"水泳":[25,0,0,0,0],"製作":[5,0,0,0,0],"操縦":[1,0,0,0,0],"跳躍":[25,0,0,0,0],"電気修理":[10,0,0,0,0],"ナビゲート":[10,0,0,0,0],"変装":[1,0,0,0,0],"言いくるめ":[5,0,0,0,0],"信用":[15,0,0,0,0],"説得":[15,10,0,0,35],"値切り":[5,0,0,0,0],"母国語":[80,0,0,0,0],"他の言語:英語":[1,20,0,0,35],"〈異能:グッド・バイ〉":[50,0,30,0,0],"医学":[5,0,0,0,0],"オカルト":[5,0,0,0,0],"化学":[1,0,0,0,0],"クトゥルフ神話":[0,0,0,0,0],"芸術":[5,0,0,0,0],"経理":[10,0,0,0,0],"考古学":[1,0,0,0,0],"コンピューター":[1,0,0,0,0],"心理学":[5,0,35,0,35],"人類学":[1,0,0,0,0],"生物学":[1,0,0,0,0],"地質学":[1,0,0,0,0],"電子工学":[1,0,0,0,0],"天文学":[1,0,0,0,0],"博物学":[10,0,0,0,0],"物理学":[1,0,0,0,0],"法律":[5,0,35,0,0],"薬学":[1,0,0,0,0],"歴史":[20,0,0,0,0]},"来世 楓歌":{"回避":[28,0,0,7,0],"キック":[25,0,0,0,0],"組み付き":[25,0,0,0,0],"こぶし（パンチ）":[50,0,0,0,0],"頭突き":[10,0,0,0,0],"投擲":[25,0,0,0,0],"マーシャルアーツ":[1,0,0,0,0],"拳銃":[20,0,0,0,0],"サブマシンガン":[15,0,0,0,0],"ショットガン":[30,0,0,0,0],"マシンガン":[15,0,0,0,0],"ライフル":[25,0,0,0,0],"魔法武器":[50,0,40,0,0],"日本刀":[25,20,0,0,0],"応急手当":[30,0,30,0,0],"鍵開け":[1,0,0,0,0],"隠す":[15,5,0,0,0],"隠れる":[10,25,0,0,0],"聞き耳":[25,0,40,0,0],"忍び歩き":[10,0,0,0,0],"写真術":[10,0,0,0,0],"精神分析":[1,0,0,0,0],"追跡":[10,0,0,0,0],"登攀":[40,0,0,0,0],"図書館":[25,0,30,0,0],"目星":[25,50,0,17,0],"運転":[20,0,0,0,0],"機械修理":[20,0,0,0,0],"重機械操作":[1,0,0,0,0],"乗馬":[5,0,0,0,0],"水泳":[25,0,0,0,0],"製作":[5,0,0,0,0],"操縦":[1,0,0,0,0],"跳躍":[25,0,0,0,0],"電気修理":[10,0,0,0,0],"ナビゲート":[10,0,0,0,0],"変装":[1,0,0,0,0],"言いくるめ":[5,50,0,0,0],"信用":[15,0,0,0,0],"説得":[15,0,0,0,0],"値切り":[5,5,0,0,0],"母国語":[50,0,0,0,0],"医学":[5,0,0,0,0],"オカルト":[5,0,0,0,0],"化学":[1,0,0,0,0],"クトゥルフ神話":[0,0,0,0,0],"芸術（イカサマ）":[5,5,0,0,0],"経理":[10,0,0,0,0],"考古学":[1,0,0,0,0],"コンピューター":[1,0,0,0,0],"心理学":[5,30,0,0,0],"人類学":[1,0,0,0,0],"生物学":[1,0,0,0,0],"地質学":[1,0,0,0,0],"電子工学":[1,0,0,0,0],"天文学":[1,0,0,0,0],"博物学":[10,0,0,0,0],"物理学":[1,0,0,0,0],"法律":[5,0,0,0,0],"薬学":[1,0,0,0,0],"歴史":[20,0,0,0,0]},"大智":{"回避":[18,0,51,3,0],"キック":[25,0,0,0,0],"組み付き":[25,0,0,0,0],"こぶし（パンチ）":[50,0,0,0,0],"頭突き":[10,0,0,0,0],"投擲":[25,0,0,0,0],"マーシャルアーツ":[1,0,0,0,0],"拳銃":[20,5,0,0,0],"サブマシンガン":[15,0,0,0,0],"ショットガン":[30,0,0,0,0],"マシンガン":[15,0,0,0,0],"ライフル":[25,0,0,0,0],"日本刀":[25,50,0,20,0],"能力:《紫陽花》":[70,0,0,0,0],"武器:《太刀魚》":[0,0,0,24,0],"応急手当":[30,0,0,6,0],"鍵開け":[1,0,0,0,0],"隠す":[15,0,30,0,20],"隠れる":[10,0,35,0,20],"聞き耳":[25,50,0,0,0],"忍び歩き":[10,0,0,0,0],"写真術":[10,0,0,0,0],"精神分析":[1,0,0,0,0],"追跡":[10,0,0,0,0],"登攀":[40,0,0,0,0],"図書館":[25,0,40,0,0],"目星":[25,20,0,1,0],"運転":[20,0,0,0,0],"機械修理":[20,0,0,0,0],"重機械操作":[1,0,0,0,0],"乗馬":[5,0,0,0,0],"水泳":[25,0,0,0,0],"製作":[5,0,0,0,0],"操縦":[1,0,0,0,0],"跳躍":[25,0,0,0,0],"電気修理":[10,0,0,0,0],"ナビゲート":[10,0,0,0,0],"変装":[1,0,0,0,0],"言いくるめ":[5,0,0,0,0],"信用":[15,0,0,0,0],"説得":[15,30,0,0,0],"値切り":[5,0,0,0,0],"母国語":[70,0,0,0,0],"医学":[5,45,0,0,0],"オカルト":[5,30,0,0,0],"化学":[1,0,0,0,0],"クトゥルフ神話":[0,0,0,4,5],"芸術":[5,0,0,0,0],"経理":[10,0,0,0,0],"考古学":[1,0,0,0,0],"コンピューター":[1,0,0,0,0],"心理学":[5,0,0,0,0],"人類学":[1,0,0,0,0],"生物学":[1,50,24,0,0],"地質学":[1,0,0,0,0],"電子工学":[1,0,0,0,0],"天文学":[1,0,0,0,0],"博物学":[10,0,0,0,0],"物理学":[1,0,0,0,0],"法律":[5,0,0,0,0],"薬学":[1,0,0,0,0],"歴史":[20,0,0,0,0]},"月詠 宵":{"回避":[28,0,45,0,0],"キック":[25,0,0,0,0],"組み付き":[25,0,0,0,0],"こぶし（パンチ）":[50,0,10,0,0],"頭突き":[10,0,0,0,0],"投擲":[25,0,0,0,0],"マーシャルアーツ":[1,0,0,0,0],"拳銃":[20,0,0,0,0],"サブマシンガン":[15,0,0,0,0],"ショットガン":[30,0,0,0,0],"マシンガン":[15,0,0,0,0],"ライフル":[25,0,0,0,0],"応急手当":[30,0,30,0,0],"鍵開け":[1,0,0,0,0],"隠す":[15,0,0,0,0],"隠れる":[10,0,0,0,0],"聞き耳":[25,0,15,0,0],"忍び歩き":[10,0,0,0,0],"写真術":[10,0,50,0,0],"精神分析":[1,0,0,0,0],"追跡":[10,0,0,0,0],"登攀":[40,0,0,0,0],"図書館":[25,55,0,0,0],"目星":[25,55,0,0,0],"運転":[20,0,0,0,0],"機械修理":[20,0,0,0,0],"重機械操作":[1,0,0,0,0],"乗馬":[5,0,0,0,0],"水泳":[25,0,0,0,0],"製作（古書修復）":[5,50,0,0,0],"操縦":[1,0,0,0,0],"跳躍":[25,0,0,0,0],"電気修理":[10,0,0,0,0],"ナビゲート":[10,0,0,0,0],"変装":[1,0,0,0,0],"言いくるめ":[5,0,0,0,0],"信用":[15,60,0,0,0],"説得":[15,0,0,0,0],"値切り":[5,0,0,0,0],"母国語":[95,0,0,0,0],"ほかの言語（ラテン語）":[1,54,0,0,0],"医学":[5,0,0,0,0],"オカルト":[5,0,0,0,0],"化学":[1,0,0,0,0],"クトゥルフ神話":[0,0,0,0,0],"芸術":[5,0,0,0,0],"経理":[10,0,0,0,0],"考古学":[1,0,0,0,0],"コンピューター":[1,61,0,0,0],"心理学":[5,0,0,0,0],"人類学":[1,0,0,0,0],"生物学":[1,0,0,0,0],"地質学":[1,0,0,0,0],"電子工学":[1,0,0,0,0],"天文学":[1,0,0,0,0],"博物学":[10,0,0,0,0],"物理学":[1,0,0,0,0],"法律":[5,0,0,0,0],"薬学":[1,0,0,0,0],"歴史":[20,45,0,0,0]},"丘咲 颯太":{"回避":[22,0,50,0,0],"キック":[25,0,25,0,0],"組み付き":[25,45,0,0,0],"こぶし（パンチ）":[50,0,0,0,0],"頭突き":[10,0,0,0,0],"投擲":[25,0,0,0,0],"マーシャルアーツ":[1,0,0,0,0],"拳銃":[20,0,0,0,0],"サブマシンガン":[15,0,0,0,0],"ショットガン":[30,0,0,0,0],"マシンガン":[15,0,0,0,0],"ライフル":[25,0,0,0,0],"杖":[25,50,0,0,0],"十二形拳:鼈型":[0,0,0,61,0],"応急手当":[30,0,25,0,0],"鍵開け":[1,0,0,0,0],"隠す":[15,0,0,0,0],"隠れる":[10,0,0,0,0],"聞き耳":[25,45,0,0,0],"忍び歩き":[10,0,0,0,0],"写真術":[10,0,0,0,0],"精神分析":[1,0,0,0,0],"追跡":[10,5,0,0,0],"登攀":[40,0,0,0,0],"図書館":[25,0,0,0,0],"目星":[25,50,0,0,0],"運転":[20,0,0,0,0],"機械修理":[20,0,0,0,0],"重機械操作":[1,0,0,0,0],"乗馬":[5,0,0,0,0],"水泳":[25,0,0,0,0],"製作":[5,0,0,0,0],"操縦":[1,0,0,0,0],"跳躍":[25,0,0,0,0],"電気修理":[10,0,0,0,0],"ナビゲート":[10,0,0,0,0],"変装":[1,0,0,0,0],"言いくるめ":[5,0,0,0,0],"信用":[15,0,0,0,0],"説得":[15,15,0,0,0],"値切り":[5,0,0,0,0],"母国語":[55,0,0,0,0],"医学":[5,5,0,0,0],"オカルト":[5,0,0,0,0],"化学":[1,0,0,0,0],"クトゥルフ神話":[0,0,0,0,0],"芸術":[5,0,0,0,0],"経理":[10,0,0,0,0],"考古学":[1,0,0,0,0],"コンピューター":[1,0,0,0,0],"心理学":[5,5,0,0,0],"人類学":[1,0,0,0,0],"生物学":[1,0,0,0,0],"地質学":[1,0,0,0,0],"電子工学":[1,0,0,0,0],"天文学":[1,0,0,0,0],"博物学":[10,0,0,0,0],"物理学":[1,0,0,0,0],"法律":[5,0,0,0,0],"薬学":[1,0,0,0,0],"歴史":[20,0,0,0,0]},"剱﨑 旭":{"回避":[22,0,45,0,0],"キック":[25,0,0,7,0],"組み付き":[25,25,0,3,0],"こぶし（パンチ）":[50,0,20,0,0],"頭突き":[10,0,0,0,0],"投擲":[25,0,0,0,0],"マーシャルアーツ":[1,0,65,2,0],"拳銃":[20,0,0,0,0],"サブマシンガン":[15,0,0,0,0],"ショットガン":[30,0,0,0,0],"マシンガン":[15,0,0,0,0],"ライフル":[25,0,0,0,0],"応急手当":[30,0,0,0,0],"鍵開け":[1,0,0,0,0],"隠す":[15,0,0,0,0],"隠れる":[10,0,0,0,0],"聞き耳":[25,50,0,0,0],"忍び歩き":[10,0,0,10,0],"写真術":[10,0,0,0,0],"精神分析":[1,0,0,0,0],"追跡":[10,10,0,0,0],"登攀":[40,0,0,0,0],"図書館":[25,0,0,0,0],"目星":[25,50,0,0,0],"運転":[20,0,0,0,0],"機械修理":[20,0,0,0,0],"重機械操作":[1,0,0,0,0],"乗馬":[5,0,0,0,0],"水泳":[25,0,0,0,0],"製作":[5,0,0,0,0],"操縦":[1,0,0,0,0],"跳躍":[25,0,0,0,0],"電気修理":[10,0,0,0,0],"ナビゲート":[10,0,0,0,0],"変装":[1,0,0,0,0],"言いくるめ":[5,5,0,0,0],"信用":[15,0,0,0,0],"説得":[15,25,0,2,0],"値切り":[5,0,0,0,0],"母国語":[55,0,0,0,0],"英語":[22,0,0,8,0],"医学":[5,0,0,0,0],"オカルト":[5,0,0,0,0],"化学":[1,0,0,0,0],"クトゥルフ神話":[0,0,0,5,0],"芸術":[5,0,0,0,0],"経理":[10,0,0,1,0],"考古学":[1,0,0,0,0],"コンピューター":[1,0,0,0,0],"心理学":[5,45,0,0,0],"人類学":[1,0,0,0,0],"生物学":[1,0,0,0,0],"地質学":[1,0,0,0,0],"電子工学":[1,0,0,0,0],"天文学":[1,0,0,0,0],"博物学":[10,0,0,0,0],"物理学":[1,0,0,0,0],"法律":[5,10,0,0,0],"薬学":[1,0,0,0,0],"歴史":[20,0,0,0,0]},"シズ":{"回避":[24,55,0,0,0],"キック":[25,0,0,0,0],"組み付き":[25,0,0,0,0],"こぶし（パンチ）":[50,0,0,0,0],"頭突き":[10,0,0,0,0],"投擲":[25,0,0,0,0],"マーシャルアーツ":[1,0,0,0,0],"拳銃":[20,0,42,0,0],"サブマシンガン":[15,0,0,0,0],"ショットガン":[30,0,0,0,0],"マシンガン":[15,0,0,0,0],"ライフル":[25,0,0,0,0],"応急手当":[30,25,0,0,0],"鍵開け":[1,0,0,0,0],"隠す":[15,0,0,0,0],"隠れる":[10,10,0,0,0],"聞き耳":[25,0,30,0,0],"忍び歩き":[10,40,0,0,0],"写真術":[10,0,0,0,0],"精神分析":[1,40,39,0,0],"追跡":[10,0,0,0,0],"登攀":[40,0,0,0,0],"図書館":[25,0,0,0,0],"目星":[25,0,30,6,0],"運転":[20,0,0,0,0],"機械修理":[20,0,0,0,0],"重機械操作":[1,0,0,0,0],"乗馬":[5,0,0,0,0],"水泳":[25,0,0,0,0],"製作":[5,0,0,0,0],"操縦":[1,0,0,0,0],"跳躍":[25,0,0,0,0],"電気修理":[10,0,0,0,0],"ナビゲート":[10,0,0,0,0],"変装":[1,0,0,0,0],"言いくるめ":[5,0,0,0,0],"信用":[15,30,0,0,0],"説得":[15,0,0,0,0],"値切り":[5,0,0,0,0],"母国語":[70,0,0,0,0],"医学":[5,0,0,0,0],"オカルト":[5,0,0,0,0],"化学":[1,0,0,0,0],"クトゥルフ神話":[0,0,0,5,0],"芸術":[5,0,0,0,0],"経理":[10,0,0,0,0],"考古学":[1,0,0,0,0],"コンピューター":[1,0,0,0,0],"心理学":[5,40,0,0,0],"人類学":[1,0,0,0,0],"生物学":[1,0,0,0,0],"地質学":[1,0,0,0,0],"電子工学":[1,0,0,0,0],"天文学":[1,0,0,0,0],"博物学":[10,0,0,0,0],"物理学":[1,0,0,0,0],"法律":[5,0,0,0,0],"薬学":[1,40,39,0,0],"歴史":[20,0,0,0,0]},"小夜鳴 楓奈":{"回避":[28,0,35,0,0],"キック":[25,0,0,0,0],"組み付き":[25,0,0,0,0],"こぶし（パンチ）":[50,0,0,0,0],"頭突き":[10,0,0,0,0],"投擲":[25,0,0,0,0],"マーシャルアーツ":[1,0,0,0,0],"拳銃":[20,0,0,0,0],"サブマシンガン":[15,0,0,0,0],"ショットガン":[30,0,0,0,0],"マシンガン":[15,0,0,0,0],"ライフル":[25,0,0,0,0],"日本刀":[15,0,60,0,0],"杖":[25,50,0,0,0],"応急手当":[30,0,0,0,0],"鍵開け":[1,0,0,0,0],"隠す":[15,0,0,0,0],"隠れる":[10,0,0,0,0],"聞き耳":[25,50,0,0,0],"忍び歩き":[10,0,0,0,0],"写真術":[10,0,0,0,0],"精神分析":[1,0,0,0,0],"追跡":[10,25,0,0,0],"登攀":[40,0,0,0,0],"図書館":[25,0,15,0,0],"目星":[25,50,0,0,0],"運転":[20,0,0,0,0],"機械修理":[20,0,0,0,0],"重機械操作":[1,0,0,0,0],"乗馬":[5,0,0,0,0],"水泳":[25,0,0,0,0],"製作":[5,0,0,0,0],"操縦":[1,0,0,0,0],"跳躍":[25,0,0,0,0],"電気修理":[10,0,0,0,0],"ナビゲート":[10,0,0,0,0],"変装":[1,0,0,0,0],"言いくるめ":[5,15,0,0,0],"信用":[15,35,0,10,0],"説得":[15,0,0,0,0],"値切り":[5,0,0,0,0],"母国語":[80,0,0,0,0],"医学":[5,0,0,0,0],"オカルト":[5,0,0,2,0],"化学":[1,0,0,0,0],"クトゥルフ神話":[0,0,0,0,0],"芸術":[5,0,0,0,0],"経理":[10,0,0,0,0],"考古学":[1,0,0,0,0],"コンピューター":[1,0,0,0,0],"心理学":[5,65,0,0,0],"人類学":[1,0,0,0,0],"生物学":[1,0,0,0,0],"地質学":[1,0,0,0,0],"電子工学":[1,0,0,0,0],"天文学":[1,0,0,0,0],"博物学":[10,0,0,0,0],"物理学":[1,0,0,0,0],"法律":[5,30,0,0,0],"薬学":[1,0,0,0,0],"歴史":[20,0,0,0,0]},"春河 奏汰":{"回避":[28,0,0,0,0],"キック":[25,0,0,0,0],"組み付き":[25,0,0,0,0],"こぶし（パンチ）":[50,0,0,9,0],"頭突き":[10,0,0,0,0],"投擲":[25,0,0,0,0],"マーシャルアーツ":[1,0,0,0,0],"拳銃":[20,0,0,0,0],"サブマシンガン":[15,0,0,0,0],"ショットガン":[30,0,0,0,0],"マシンガン":[15,0,0,0,0],"ライフル":[25,0,0,0,0],"応急手当":[30,30,0,8,0],"鍵開け":[1,0,0,0,0],"隠す":[15,0,0,0,0],"隠れる":[10,0,0,0,0],"聞き耳":[25,60,0,0,0],"忍び歩き":[10,0,0,0,0],"写真術":[10,0,0,0,0],"精神分析":[1,0,0,0,0],"追跡":[10,0,0,0,0],"登攀":[40,0,0,0,0],"図書館":[25,20,40,0,0],"目星":[25,35,25,0,0],"運転":[20,0,0,0,0],"機械修理":[20,0,0,0,0],"重機械操作":[1,0,0,0,0],"乗馬":[5,0,0,0,0],"水泳":[25,0,0,0,0],"製作（作曲）":[5,20,25,0,0],"操縦":[1,0,0,0,0],"跳躍":[25,0,0,0,0],"電気修理":[10,0,0,0,0],"ナビゲート":[10,0,0,0,0],"変装":[1,0,0,0,0],"言いくるめ":[5,3,0,0,0],"信用":[15,0,0,0,0],"説得":[15,5,0,0,0],"値切り":[5,2,0,0,0],"母国語":[90,0,0,0,0],"ほかの言語（英語）":[1,74,0,10,0],"ほかの言語（イタリア語）":[1,0,10,0,0],"医学":[5,0,0,0,0],"オカルト":[5,0,0,0,0],"化学":[1,0,0,0,0],"クトゥルフ神話":[0,0,0,18,0],"芸術（ピアノ）":[5,10,40,0,0],"経理":[10,0,0,0,0],"考古学":[1,0,0,0,0],"コンピューター":[1,0,0,0,0],"心理学":[5,60,0,0,0],"人類学":[1,0,0,0,0],"生物学":[1,0,0,0,0],"地質学":[1,0,0,0,0],"電子工学":[1,0,0,0,0],"天文学":[1,15,0,0,0],"博物学":[10,15,0,0,0],"物理学":[1,0,0,0,0],"法律":[5,0,0,0,0],"薬学":[1,11,0,0,0],"歴史":[20,0,0,2,0],"芸術（料理）":[5,0,0,5,0]},"空瀬 巽海":{"回避":[26,0,50,0,0],"キック":[25,0,0,0,0],"組み付き":[25,0,0,0,0],"こぶし（パンチ）":[50,0,0,0,0],"頭突き":[10,0,0,0,0],"投擲":[25,0,0,0,0],"マーシャルアーツ":[1,0,0,0,0],"拳銃":[20,20,0,0,0],"サブマシンガン":[15,0,0,0,0],"ショットガン":[30,0,0,0,0],"マシンガン":[15,0,0,0,0],"ライフル":[25,0,0,0,0],"大鎌":[10,70,0,0,0],"応急手当":[30,0,0,0,0],"鍵開け":[1,0,0,0,0],"隠す":[15,45,0,0,0],"隠れる":[10,0,0,0,0],"聞き耳":[25,0,0,0,0],"忍び歩き":[10,0,0,0,0],"写真術":[10,0,0,0,0],"精神分析":[1,0,0,0,0],"追跡":[10,0,0,0,0],"登攀":[40,0,0,0,0],"図書館":[25,0,40,0,5],"目星":[25,40,0,0,0],"運転":[20,0,0,0,0],"機械修理":[20,0,0,0,0],"重機械操作":[1,0,0,0,0],"乗馬":[5,0,0,0,0],"水泳":[25,0,0,0,0],"製作":[5,0,0,0,0],"操縦":[1,0,0,0,0],"跳躍":[25,0,0,0,0],"電気修理":[10,0,0,0,0],"ナビゲート":[10,0,0,0,0],"変装":[1,0,0,0,0],"言いくるめ":[5,50,0,0,0],"信用":[15,0,0,0,0],"説得":[15,0,0,0,0],"値切り":[5,5,0,0,0],"母国語":[85,0,0,0,0],"医学":[5,0,0,0,0],"オカルト":[5,0,35,0,10],"化学":[1,0,0,0,0],"クトゥルフ神話":[0,0,0,0,0],"芸術（イカサマ）":[5,50,0,0,0],"経理":[10,0,0,0,0],"考古学":[1,0,0,0,0],"コンピューター":[1,0,0,0,0],"心理学":[5,60,0,0,0],"人類学":[1,0,15,0,0],"生物学":[1,0,0,0,0],"地質学":[1,0,0,0,0],"電子工学":[1,0,0,0,0],"天文学":[1,0,0,0,0],"博物学":[10,0,0,0,0],"物理学":[1,0,0,0,0],"法律":[5,0,0,0,0],"薬学":[1,0,0,0,0],"歴史":[20,0,0,0,0]},"星月 天夜":{"回避":[20,0,50,0,0],"キック":[25,45,0,0,0],"組み付き":[25,0,0,0,0],"こぶし（パンチ）":[50,0,0,0,0],"頭突き":[10,0,0,0,0],"投擲":[25,0,0,0,0],"マーシャルアーツ":[1,0,0,0,0],"拳銃":[20,0,0,0,0],"サブマシンガン":[15,0,0,0,0],"ショットガン":[30,0,0,0,0],"マシンガン":[15,0,0,0,0],"ライフル":[25,0,0,0,0],"応急手当":[30,10,0,0,0],"鍵開け":[1,0,0,0,0],"隠す":[15,0,0,0,0],"隠れる":[10,0,0,0,0],"聞き耳":[25,35,0,0,0],"忍び歩き":[10,0,0,0,0],"写真術":[10,0,55,0,0],"精神分析":[1,0,0,0,0],"追跡":[10,40,0,0,0],"登攀":[40,40,0,0,0],"図書館":[25,0,0,0,0],"目星":[25,35,0,0,0],"運転":[20,0,0,0,0],"機械修理":[20,0,0,0,0],"重機械操作":[1,0,0,0,0],"乗馬":[5,0,0,0,0],"水泳":[25,0,0,0,0],"製作（現像）":[5,0,25,0,0],"操縦":[1,0,0,0,0],"跳躍":[25,45,0,0,0],"電気修理":[10,0,0,0,0],"ナビゲート":[10,50,0,0,0],"変装":[1,0,0,0,0],"言いくるめ":[5,0,0,0,0],"信用":[15,0,0,0,0],"説得":[15,0,0,0,0],"値切り":[5,0,0,0,0],"母国語（日本語）":[75,0,0,0,0],"医学":[5,0,0,0,0],"オカルト":[5,0,0,0,0],"化学":[1,0,0,0,0],"クトゥルフ神話":[0,0,0,0,0],"芸術":[5,0,0,0,0],"経理":[10,0,0,0,0],"考古学":[1,0,0,0,0],"コンピューター":[1,0,0,0,0],"心理学":[5,0,0,0,0],"人類学":[1,0,0,0,0],"生物学":[1,0,0,0,0],"地質学":[1,0,0,0,0],"電子工学":[1,0,0,0,0],"天文学":[1,0,0,0,0],"博物学":[10,0,0,0,0],"物理学":[1,0,0,0,0],"法律":[5,0,0,0,0],"薬学":[1,0,0,0,0],"歴史":[20,0,0,0,0]},"榎樹 侑莉":{"回避":[26,0,0,0,0],"キック":[25,0,0,0,0],"組み付き":[25,0,0,0,0],"こぶし（パンチ）":[50,0,0,0,0],"頭突き":[10,0,0,0,0],"投擲":[25,0,0,0,0],"マーシャルアーツ":[1,0,0,0,0],"拳銃":[20,0,0,0,0],"サブマシンガン":[15,0,0,0,0],"ショットガン":[30,0,0,0,0],"マシンガン":[15,0,0,0,0],"ライフル":[25,0,0,0,0],"応急手当":[30,0,0,0,0],"鍵開け":[1,0,0,0,0],"隠す":[15,0,0,0,0],"隠れる":[10,0,0,0,0],"聞き耳":[25,50,0,0,0],"忍び歩き":[10,0,0,0,0],"写真術":[10,0,0,0,0],"精神分析":[1,0,0,0,0],"追跡":[10,0,0,0,0],"登攀":[40,0,0,0,0],"図書館":[25,0,30,0,0],"目星":[25,0,35,0,0],"運転":[20,0,0,0,0],"機械修理":[20,0,0,0,0],"重機械操作":[1,0,0,0,0],"乗馬":[5,0,0,0,0],"水泳":[25,0,0,0,0],"製作":[5,0,0,0,0],"操縦":[1,0,0,0,0],"跳躍":[25,0,0,0,0],"電気修理":[10,0,0,0,0],"ナビゲート":[10,0,0,0,0],"変装":[1,0,0,0,0],"言いくるめ":[5,0,0,0,0],"信用":[15,20,0,0,0],"説得":[15,25,0,0,0],"値切り":[5,0,0,0,0],"母国語（日本語）":[50,20,0,0,0],"他の言語:英語":[1,50,0,0,0],"医学":[5,0,0,0,0],"オカルト":[5,0,45,0,0],"化学":[1,0,0,0,0],"クトゥルフ神話":[0,0,0,0,0],"芸術（ツンデレ）":[5,0,10,0,0],"経理":[10,0,0,0,0],"考古学":[1,0,0,0,0],"コンピューター":[1,20,0,0,0],"心理学":[5,10,0,0,0],"人類学":[1,0,0,0,0],"生物学":[1,0,0,0,0],"地質学":[1,0,0,0,0],"電子工学":[1,0,0,0,0],"天文学":[1,0,0,0,0],"博物学":[10,0,0,0,0],"物理学":[1,0,0,0,0],"法律":[5,5,0,0,0],"薬学":[1,0,0,0,0],"歴史":[20,0,0,0,0]},"瀬川 奏音":{"回避":[30,0,25,0,0],"キック":[25,5,0,0,0],"組み付き":[25,0,0,0,0],"こぶし（パンチ）":[50,0,0,0,0],"頭突き":[10,0,0,0,0],"投擲":[25,0,0,0,0],"マーシャルアーツ":[1,0,0,0,0],"拳銃":[20,0,0,0,0],"サブマシンガン":[15,0,0,0,0],"ショットガン":[30,0,0,0,0],"マシンガン":[15,0,0,0,0],"ライフル":[25,0,0,0,0],"応急手当":[30,0,0,0,0],"鍵開け":[1,0,0,0,0],"隠す":[15,0,0,0,0],"隠れる":[10,0,0,0,0],"聞き耳":[25,50,0,0,10],"忍び歩き":[10,0,0,0,0],"写真術":[10,0,0,0,0],"精神分析":[1,0,0,0,0],"追跡":[10,0,0,0,0],"登攀":[40,0,0,0,0],"図書館":[25,45,0,0,0],"目星":[25,40,0,0,0],"運転":[20,0,0,0,0],"機械修理":[20,0,0,0,0],"重機械操作":[1,0,0,0,0],"乗馬":[5,0,0,0,0],"水泳":[25,0,0,0,0],"製作（作詞作曲）":[5,25,20,0,0],"操縦":[1,0,0,0,0],"跳躍":[25,0,0,0,0],"電気修理":[10,0,0,0,0],"ナビゲート":[10,0,0,0,0],"変装":[1,45,0,0,0],"言いくるめ":[5,0,45,0,0],"信用":[15,30,0,0,0],"説得":[15,0,0,0,0],"値切り":[5,0,0,0,0],"母国語":[75,0,0,0,0],"他の言語:イタリア語":[0,0,55,0,0],"医学":[5,0,0,0,0],"オカルト":[5,0,15,0,0],"化学":[1,0,0,0,0],"クトゥルフ神話":[0,0,0,0,0],"芸術（ピアノ演奏）":[5,0,0,0,90],"経理":[10,0,0,0,0],"考古学":[1,0,0,0,0],"コンピューター":[1,0,0,0,0],"心理学":[5,60,0,0,0],"人類学":[1,0,0,0,0],"生物学":[1,0,0,0,0],"地質学":[1,0,0,0,0],"電子工学":[1,0,0,0,0],"天文学":[1,0,0,0,0],"博物学":[10,0,0,0,0],"物理学":[1,0,0,0,0],"法律":[5,0,0,0,0],"薬学":[1,0,0,0,0],"歴史":[20,0,0,0,0]},"Selen Wittstock":{"回避":[34,0,0,0,0],"キック":[25,0,0,0,0],"組み付き":[25,0,0,0,0],"こぶし（パンチ）":[50,0,0,0,0],"頭突き":[10,0,0,0,0],"投擲":[25,0,0,0,0],"マーシャルアーツ":[1,0,30,0,0],"拳銃":[20,0,0,9,0],"サブマシンガン":[15,0,0,0,0],"ショットガン":[30,0,0,0,0],"マシンガン":[15,0,0,0,0],"ライフル":[25,0,0,0,0],"応急手当":[30,0,0,0,0],"鍵開け":[1,0,0,0,0],"隠す":[15,0,0,0,0],"隠れる":[10,0,0,0,0],"聞き耳":[25,0,25,0,0],"忍び歩き":[10,0,0,0,0],"写真術":[10,0,0,0,0],"精神分析":[1,0,0,0,0],"追跡":[10,0,0,0,0],"登攀":[40,0,20,0,0],"図書館":[25,0,35,0,0],"目星":[25,45,0,0,0],"運転（プライベートジェット）":[20,0,30,0,0],"機械修理":[20,40,0,0,0],"重機械操作":[1,0,0,0,0],"乗馬":[5,0,0,0,0],"水泳":[25,0,0,0,0],"製作":[5,0,0,0,0],"操縦（宇宙船）":[1,50,0,0,0],"跳躍":[25,0,0,0,0],"電気修理":[10,0,0,0,0],"ナビゲート":[10,0,0,0,0],"変装":[1,0,0,0,0],"言いくるめ":[5,0,0,0,0],"信用":[15,30,0,0,0],"説得":[15,0,0,0,0],"値切り":[5,0,0,0,0],"母国語（英語）":[80,0,0,0,0],"その他の言語:日本語":[1,15,0,0,0],"医学":[5,0,0,0,0],"オカルト":[5,0,0,0,0],"化学":[1,0,0,0,0],"クトゥルフ神話":[0,0,0,0,0],"芸術":[5,0,0,0,0],"経理":[10,0,0,0,0],"考古学":[1,0,0,0,0],"コンピューター":[1,0,0,0,0],"心理学":[5,50,0,0,0],"人類学":[1,0,0,0,0],"生物学":[1,0,0,0,0],"地質学":[1,0,0,0,0],"電子工学":[1,0,0,0,0],"天文学":[1,45,0,0,0],"博物学":[10,0,0,0,0],"物理学":[1,0,0,0,0],"法律":[5,0,0,0,0],"薬学":[1,0,0,0,0],"歴史":[20,0,0,0,0],"宇宙工学":[1,45,0,0,0]},"透詠 繕":{"回避":[32,0,30,0,0],"キック":[25,0,0,0,0],"組み付き":[25,0,0,0,0],"こぶし（パンチ）":[50,0,0,0,0],"頭突き":[10,0,0,0,0],"投擲":[25,0,0,0,0],"マーシャルアーツ":[1,0,0,0,0],"拳銃":[20,50,0,21,0],"サブマシンガン":[15,0,0,0,0],"ショットガン":[30,0,0,0,0],"マシンガン":[15,0,0,0,0],"ライフル":[25,0,0,0,0],"応急手当":[30,0,20,0,0],"鍵開け":[1,0,0,0,0],"隠す":[15,0,0,0,0],"隠れる":[10,0,45,0,0],"聞き耳":[25,30,0,6,0],"忍び歩き":[10,0,0,0,0],"写真術":[10,0,0,0,0],"精神分析":[1,0,0,0,0],"追跡":[10,25,0,0,0],"登攀":[40,0,0,0,0],"図書館":[25,0,35,0,0],"目星":[25,45,0,16,0],"運転（自動車）":[20,25,0,0,0],"機械修理":[20,0,0,0,0],"重機械操作":[1,0,0,0,0],"乗馬":[5,0,0,0,0],"水泳":[25,0,0,0,0],"製作":[5,0,0,0,0],"操縦":[1,0,0,0,0],"跳躍":[25,0,0,0,0],"電気修理":[10,0,0,0,0],"ナビゲート":[10,0,0,0,0],"変装":[1,0,0,0,0],"言いくるめ":[5,5,0,0,0],"信用":[15,0,0,0,0],"説得":[15,40,0,0,0],"値切り":[5,0,0,0,0],"母国語":[70,0,0,0,0],"医学":[5,0,0,12,0],"オカルト":[5,0,0,0,0],"化学":[1,0,0,0,0],"クトゥルフ神話":[0,0,0,12,0],"芸術（音楽）":[5,0,0,20,0],"経理":[10,0,0,0,0],"考古学":[1,0,0,0,0],"コンピューター":[1,0,0,0,0],"心理学":[5,30,30,0,0],"人類学":[1,0,0,0,0],"生物学":[1,0,0,0,0],"地質学":[1,0,0,0,0],"電子工学":[1,0,0,0,0],"天文学":[1,0,0,0,0],"博物学":[10,0,0,0,0],"物理学":[1,0,0,0,0],"法律":[5,30,0,0,0],"薬学":[1,0,0,0,0],"歴史":[20,0,0,0,0]},"久景 千暁":{"回避":[26,0,0,0,0],"キック":[25,0,0,0,0],"組み付き":[25,0,0,0,0],"こぶし（パンチ）":[50,0,0,0,0],"頭突き":[10,0,0,0,0],"投擲":[25,0,0,0,0],"マーシャルアーツ":[1,0,0,0,0],"拳銃":[20,0,0,0,0],"サブマシンガン":[15,0,0,0,0],"ショットガン":[30,0,0,0,0],"マシンガン":[15,0,0,0,0],"ライフル":[25,0,0,0,0],"応急手当":[30,25,0,0,0],"鍵開け":[1,0,0,0,0],"隠す":[15,0,40,0,0],"隠れる":[10,0,0,0,0],"聞き耳":[25,50,0,0,0],"忍び歩き":[10,0,10,0,0],"写真術":[10,0,0,0,0],"精神分析":[1,0,0,0,0],"追跡":[10,0,0,0,0],"登攀":[40,0,0,0,0],"図書館":[25,5,50,0,0],"目星":[25,0,0,0,0],"運転":[20,0,0,0,0],"機械修理":[20,0,0,0,0],"重機械操作":[1,0,0,0,0],"乗馬":[5,0,0,0,0],"水泳":[25,0,0,0,0],"製作（料理）":[5,0,20,6,0],"操縦":[1,0,0,0,0],"跳躍":[25,0,0,0,0],"電気修理":[10,0,0,0,0],"ナビゲート":[10,0,0,0,0],"変装":[1,0,0,0,0],"言いくるめ":[5,0,0,0,0],"信用":[15,20,0,0,20],"説得":[15,30,0,0,0],"値切り":[5,0,0,0,0],"母国語（日本語）":[50,5,20,0,0],"医学":[5,0,0,0,0],"オカルト":[5,0,40,3,0],"化学":[1,0,0,0,0],"クトゥルフ神話":[0,0,0,0,0],"芸術（文学）":[5,15,0,0,0],"経理":[10,0,0,0,0],"考古学":[1,0,0,0,0],"コンピューター":[1,0,0,0,0],"心理学":[5,50,0,0,0],"人類学":[1,0,0,0,0],"生物学":[1,0,0,0,0],"地質学":[1,0,0,0,0],"電子工学":[1,0,0,0,0],"天文学":[1,0,0,0,0],"博物学":[10,0,0,0,0],"物理学":[1,0,0,0,0],"法律":[5,0,0,0,0],"薬学":[1,0,0,0,0],"歴史":[20,0,0,0,0]},"未澪 来依":{"回避":[26,0,40,0,0],"キック":[25,0,0,0,0],"組み付き":[25,0,0,0,0],"こぶし（パンチ）":[50,0,0,0,0],"頭突き":[10,0,0,0,0],"投擲":[25,0,0,0,0],"マーシャルアーツ":[1,0,0,0,0],"拳銃":[20,0,20,0,0],"サブマシンガン":[15,0,0,0,0],"ショットガン":[30,0,0,0,0],"マシンガン":[15,0,0,0,0],"ライフル":[25,0,0,0,0],"ナイフ":[25,0,55,0,0],"応急手当":[30,0,0,0,0],"鍵開け":[1,0,0,0,0],"隠す":[15,0,0,0,0],"隠れる":[10,20,25,0,0],"聞き耳":[25,50,0,0,0],"忍び歩き":[10,10,0,0,0],"写真術":[10,0,0,0,0],"精神分析":[1,0,0,0,0],"追跡":[10,0,0,0,0],"登攀":[40,0,0,0,0],"図書館":[25,0,20,0,0],"目星":[25,50,0,0,0],"運転":[20,0,0,0,0],"機械修理":[20,0,0,0,0],"重機械操作":[1,0,0,0,0],"乗馬":[5,0,0,0,0],"水泳":[25,0,0,0,0],"製作":[5,0,0,0,0],"操縦":[1,0,0,0,0],"跳躍":[25,0,30,0,0],"電気修理":[10,0,0,0,0],"ナビゲート":[10,0,0,0,0],"変装":[1,0,50,0,0],"言いくるめ":[5,20,0,0,0],"信用":[15,0,0,0,0],"説得":[15,0,0,0,0],"値切り":[5,10,0,9,0],"母国語":[50,0,0,0,0],"他の言語（英語）":[1,10,0,0,0],"医学":[5,0,0,0,0],"オカルト":[5,0,0,0,0],"化学":[1,0,0,0,0],"クトゥルフ神話":[0,0,0,1,0],"芸術":[5,0,0,0,0],"経理":[10,0,0,0,0],"考古学":[1,0,0,0,0],"コンピューター":[1,0,0,0,0],"心理学":[5,30,10,0,0],"人類学":[1,0,0,0,0],"生物学":[1,0,0,0,0],"地質学":[1,0,0,0,0],"電子工学":[1,0,0,0,0],"天文学":[1,0,0,0,0],"博物学":[10,0,0,0,0],"物理学":[1,0,0,0,0],"法律":[5,0,0,0,0],"薬学":[1,0,0,0,0],"歴史":[20,0,0,0,0]},"錦冰 彩媛":{"回避":[24,0,0,0,0],"キック":[25,0,0,0,0],"組み付き":[25,0,0,0,0],"こぶし（パンチ）":[50,0,0,0,0],"頭突き":[10,0,0,0,0],"投擲":[25,0,0,0,0],"マーシャルアーツ":[1,0,0,0,0],"拳銃":[20,0,0,0,0],"サブマシンガン":[15,0,0,0,0],"ショットガン":[30,0,0,0,0],"マシンガン":[15,0,0,0,0],"ライフル":[25,0,0,0,0],"応急手当":[30,0,20,0,0],"鍵開け":[1,0,0,0,0],"隠す":[15,0,0,0,0],"隠れる":[10,0,0,0,0],"聞き耳":[25,45,0,0,0],"忍び歩き":[10,0,0,0,0],"写真術":[10,20,0,0,0],"精神分析":[1,0,0,0,0],"追跡":[10,0,0,0,0],"登攀":[40,0,0,0,0],"図書館":[25,0,45,0,0],"目星":[25,45,0,0,0],"運転（自動車）":[20,0,30,0,0],"機械修理":[20,0,0,0,0],"重機械操作":[1,0,0,0,0],"乗馬":[5,35,0,0,0],"水泳":[25,0,0,0,0],"製作":[5,0,0,0,0],"操縦":[1,0,0,0,0],"跳躍":[25,15,0,0,0],"電気修理":[10,0,0,0,0],"ナビゲート":[10,0,0,0,0],"変装":[1,0,0,0,0],"言いくるめ":[5,0,0,0,0],"信用":[15,20,0,0,0],"説得":[15,0,0,0,0],"値切り":[5,0,0,0,0],"母国語":[65,0,0,0,0],"医学":[5,0,0,0,0],"オカルト":[5,0,0,0,0],"化学":[1,0,0,0,0],"クトゥルフ神話":[0,0,0,0,0],"芸術（飼育）":[5,50,0,0,0],"経理":[10,0,0,0,0],"考古学":[1,0,0,0,0],"コンピューター":[1,0,0,0,0],"心理学":[5,0,50,0,0],"人類学":[1,0,0,0,0],"生物学":[1,30,35,0,0],"地質学":[1,0,0,0,0],"電子工学":[1,0,0,0,0],"天文学":[1,0,0,0,0],"博物学":[10,0,0,0,0],"物理学":[1,0,0,0,0],"法律":[5,0,0,0,0],"薬学":[1,0,0,0,0],"歴史":[20,0,0,0,0]},"翠月 紅依":{"回避":[34,36,0,0,0],"キック":[25,0,0,0,0],"組み付き":[25,0,0,0,0],"こぶし（パンチ）":[50,0,0,0,0],"頭突き":[10,0,0,0,0],"投擲":[25,0,0,0,0],"マーシャルアーツ":[1,0,0,0,0],"拳銃":[20,0,0,0,0],"サブマシンガン":[15,0,0,0,0],"ショットガン":[30,0,0,0,0],"マシンガン":[15,0,0,0,0],"ライフル":[25,0,0,0,0],"レイピア":[10,60,10,0,0],"応急手当":[30,0,0,0,0],"鍵開け":[1,0,0,0,0],"隠す":[15,0,0,0,0],"隠れる":[10,40,0,0,0],"聞き耳":[25,25,0,0,0],"忍び歩き":[10,0,0,0,0],"写真術":[10,0,0,0,0],"精神分析":[1,0,0,0,0],"追跡":[10,0,0,0,0],"登攀":[40,0,0,0,0],"図書館":[25,20,0,0,0],"目星":[25,5,0,0,30],"運転":[20,0,0,0,0],"機械修理":[20,0,0,0,0],"重機械操作":[1,0,0,0,0],"乗馬":[5,0,0,0,0],"水泳":[25,0,0,0,0],"製作":[5,0,0,0,0],"操縦":[1,0,0,0,0],"跳躍":[25,14,0,0,0],"電気修理":[10,0,0,0,0],"ナビゲート":[10,0,0,0,0],"変装":[1,0,35,0,0],"言いくるめ":[5,0,0,0,0],"信用":[15,0,0,0,0],"説得":[15,20,0,0,30],"値切り":[5,0,0,0,0],"母国語":[55,0,0,0,0],"医学":[5,0,0,0,0],"オカルト":[5,0,0,0,0],"化学":[1,0,0,0,0],"クトゥルフ神話":[0,0,0,0,5],"芸術（料理）":[5,0,50,0,0],"経理":[10,0,0,0,0],"考古学":[1,0,0,0,0],"コンピューター":[1,0,0,0,0],"心理学":[5,0,45,0,30],"人類学":[1,0,0,0,0],"生物学":[1,0,0,0,0],"地質学":[1,0,0,0,0],"電子工学":[1,0,0,0,0],"天文学":[1,0,0,0,0],"博物学":[10,0,0,0,0],"物理学":[1,0,0,0,0],"法律":[5,0,0,0,0],"薬学":[1,0,0,0,0],"歴史":[20,0,0,0,0]},"来馬 悠陽":{"回避":[42,38,0,0,0],"近接戦闘（格闘）":[25,20,0,0,0],"投擲":[20,0,0,0,0],"射撃（弓）":[15,0,65,0,0],"陰陽道":[65,0,0,9,15],"応急手当":[30,20,0,0,0],"鍵開け":[1,0,0,0,0],"手さばき":[10,0,0,0,0],"聞き耳":[20,55,0,0,0],"隠密":[20,50,0,0,0],"精神分析":[1,0,0,0,0],"追跡":[10,50,0,0,0],"登攀":[20,0,0,0,0],"図書館":[20,0,0,0,0],"目星":[25,50,0,0,0],"鑑定":[5,0,0,0,0],"運転":[20,0,0,0,0],"機械修理":[10,0,0,0,0],"重機械操作":[1,0,0,0,0],"乗馬":[5,0,0,0,0],"水泳":[20,0,0,0,0],"芸術/製作":[5,0,0,0,0],"操縦":[1,0,0,0,0],"跳躍":[20,0,0,0,0],"電気修理":[10,0,0,0,0],"ナビゲート":[10,0,0,0,0],"変装":[5,0,0,0,0],"言いくるめ":[5,0,0,0,0],"信用":[0,0,20,0,30],"説得":[10,27,0,4,0],"母国語":[80,0,0,0,0],"威圧":[15,0,0,0,0],"魅惑":[15,0,0,0,0],"言語":[1,0,0,0,0],"読唇術":[1,0,25,2,0],"医学":[1,0,0,0,0],"オカルト":[5,0,0,0,0],"クトゥルフ神話":[0,0,0,0,0],"経理":[5,0,0,0,0],"考古学":[1,0,0,0,0],"コンピューター":[5,0,0,0,0],"科学":[1,0,0,0,0],"心理学":[10,0,0,0,0],"人類学":[1,0,0,0,0],"電子工学":[1,0,0,0,0],"自然":[10,0,0,0,0],"法律":[5,0,30,0,0],"歴史":[5,0,0,0,0],"サバイバル":[10,0,0,0,0]}};
 /* 保存済みデータの名前に括弧が残っているキャラを、よみへ振り分けて直す */
 function rgNormalizeNames() {
 var changed = false;
@@ -10595,6 +11052,38 @@ CHARACTERS.forEach(function (c) {
 if (!c || !c.name) return;
 var ny = rgSplitNameYomi(c.name, c.yomi || "");
 if (ny.name !== c.name || ny.yomi !== (c.yomi || "")) { c.name = ny.name; c.yomi = ny.yomi; changed = true; }
+});
+if (changed) saveChars();
+}
+/* 照合用の技能名・キャラ名の正規化（空白を除き、括弧は全角に寄せる）。
+   データセット側の技能名はこの形に正規化済み */
+function rgBdKey(name) {
+return String(name == null ? "" : name).replace(/[\s　]+/g, "").replace(/\(/g, "（").replace(/\)/g, "）");
+}
+/* 同梱の内訳データセットを、保存済みキャラの技能に当てはめる。
+   「キャラ名＋技能名」が一致し、かつ内訳の総和が保存済みの合計と
+   一致する技能にだけ入れる（合計が違う技能には当てない）。
+   すでに内訳がある技能は触らない。当てはめたら保存し直すので、
+   ページを更新するだけで過去に登録したキャラにも反映される */
+function rgApplyBreakdowns() {
+if (typeof SKILL_BREAKDOWNS === "undefined" || !SKILL_BREAKDOWNS) return;
+var byChar = {};
+Object.keys(SKILL_BREAKDOWNS).forEach(function (nm) { byChar[rgBdKey(nm)] = SKILL_BREAKDOWNS[nm]; });
+var changed = false;
+CHARACTERS.forEach(function (c) {
+if (!c || !c.name || !c.skills) return;
+var table = byChar[rgBdKey(c.name)];
+if (!table) return;
+c.skills.forEach(function (s) {
+if (!s || !s.name || s.base != null) return;
+var v = table[rgBdKey(s.name)];
+if (!v || v.length < 5) return;
+var tot = parseInt(s.total, 10);
+if (isNaN(tot)) return;
+if (v[0] + v[1] + v[2] + v[3] + v[4] !== tot) return;
+s.base = v[0]; s.job = v[1]; s.hobby = v[2]; s.growth = v[3]; s.other = v[4];
+changed = true;
+});
 });
 if (changed) saveChars();
 }
@@ -10755,15 +11244,38 @@ for (var i = 0; i < btns.length; i++) btns[i].classList.toggle("active", btns[i]
 }
 function rgSkillsToText(list, cat) {
 return (list || []).filter(function (s) { return s.cat === cat;})
-.map(function (s) { return s.name + " " + s.total;}).join("\n");
+.map(function (s) {
+/* 内訳がある技能は「名前 合計 初期値 職業P 興味P 成長分 その他」の形で書き出し、
+   編集して保存し直しても内訳が消えないようにする。途中の空きは位置が
+   ずれないよう 0 で埋め、末尾の無い分は省略する */
+var nums = [s.total];
+if (s.base != null) {
+var slots = [s.base, s.job, s.hobby, s.growth, s.other];
+var last = -1;
+for (var si = 0; si < slots.length; si++) if (slots[si] != null) last = si;
+for (var sj = 0; sj <= last; sj++) nums.push(slots[sj] != null ? slots[sj] : 0);
+}
+return s.name + " " + nums.join(" ");
+}).join("\n");
 }
 function rgTextToSkills(txt, cat) {
 var out = [];
 String(txt || "").split(/\r?\n/).forEach(function (line) {
 line = line.trim();
 if (!line) return;
-var m = /^(.+?)[\s　：:]+(\d+)\s*%?$/.exec(line);
-if (m) out.push({ cat: cat, name: m[1].trim(), total: parseInt(m[2], 10)});
+var m = /^(.+?)[\s　：:]+(-?\d+(?:[\s　]+-?\d+)*)\s*%?$/.exec(line);
+if (m) {
+var nums = m[2].split(/[\s　]+/).map(function (x) { return parseInt(x, 10);});
+var sk = { cat: cat, name: m[1].trim(), total: nums[0]};
+if (nums.length >= 2) {
+sk.base = nums[1];
+if (nums.length >= 3) sk.job = nums[2];
+if (nums.length >= 4) sk.hobby = nums[3];
+if (nums.length >= 6) { sk.growth = nums[4]; sk.other = nums[5]; }
+else if (nums.length >= 5) sk.other = nums[4];
+}
+out.push(sk);
+}
 else out.push({ cat: cat, name: line, total: 0});
 });
 return out;
@@ -11231,6 +11743,7 @@ toast("書き出しました");
 function rgReloadFromStore() {
 CHARACTERS = loadArray(CHARS_KEY);
 rgNormalizeNames();
+rgApplyBreakdowns();
 custAll = loadJSON(CUST_KEY);
 imgsAll = loadJSON(IMGS_KEY);
 bgimgAll = loadJSON(BGIMG_KEY);
@@ -11457,6 +11970,7 @@ rgPwRefreshState();
       initStep(function () { $("notesBack").addEventListener("click", function () { closeSettings(); showView("home"); }); });
       initStep(function () { $("tutClose").addEventListener("click", closeTutorial); });
       initStep(rgNormalizeNames);
+      initStep(rgApplyBreakdowns);
       initStep(buildJobFilter);
       initStep(renderList);
       initStep(applyUiTheme);
