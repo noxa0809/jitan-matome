@@ -9,7 +9,7 @@
          下の app-version を比べることで行う（version.json は使わない） -->
     <meta http-equiv="Cache-Control" content="no-cache" />
     <!-- 更新チェック用バージョン（JS側の APP_VERSION と必ず同じ値にすること） -->
-    <meta name="app-version" content="2026-12-03-u5" />
+    <meta name="app-version" content="2026-12-03-u7" />
     <!-- ホーム画面に追加したときはアプリとして全画面（standalone）で開く -->
     <!-- theme-color は JS の updateThemeColor が画面上部の見た目に合わせて書き換える（初期値は白基調用） -->
     <meta name="theme-color" id="metaThemeColor" content="#ffffff" />
@@ -4871,12 +4871,14 @@
             取得できない環境では何もしない。公開は index.html だけを
             置く形なので、別ファイル（version.json 等）は使わない。
          ================================================================ */
-      var APP_VERSION = "2026-12-03-u5";
-      /* 今回（u5）は版番号だけを上げる：詳細画面の能力値レーダーチャートで
-         左右のラベル（POW／INT など）が描画エリアからはみ出して切れていた
-         不具合を直したのみで、新しいお知らせ項目は追加しない。
+      var APP_VERSION = "2026-12-03-u7";
+      /* 今回（u7）は版番号だけを上げる：詳細画面の「カラー設定」を
+         お金・資産と同じく大きな見出しタップで開閉できるようにし、
+         あそぶの色相環でスロットを切り替えてもアイコン画像が読み込み
+         直しにならないよう要素を使い回す形にしたのみで、新しい
+         お知らせ項目は追加しない。
          空にしておくと、updNoticePending が「新しい紹介文が無い」と判定し、
-         ポップアップは出ずに版の記録だけ u5 へ進む（自動更新チェックは
+         ポップアップは出ずに版の記録だけ u7 へ進む（自動更新チェックは
          版番号の差で効くので、アプリ版にも新しい版はそのまま届く） */
       var APP_UPDATE_NOTES = [];
       var APPVER_KEY = "haifu-appver-v1";
@@ -6664,7 +6666,7 @@
       var memoFoldState = {};
       /* メモ小見出しの開閉状態（最初は全部閉じている： "order:msub番号" → true のものだけ開く） */
       var memoOpenState = {};
-      /* 最初は閉じているセクション（お金・資産）の開閉状態（ "order:セクション名" → true のものだけ開く） */
+      /* 最初は閉じているセクション（お金・資産／カラー設定）の開閉状態（ "order:セクション名" → true のものだけ開く） */
       var secOpenState = {};
 
       /* 能力値レーダーチャート（STR〜EDU の8軸）
@@ -6737,7 +6739,12 @@
             + "</div>";
         });
         slotHtml += "</div>";
-        var html = '<section class="block" id="colorSection"><h2 class="sec">カラー設定</h2>'
+        /* カラー設定もお金・資産と同じ仕組み：大きな見出しタップで開閉でき、
+           最初は閉じた状態がデフォルト（開閉状態は secOpenState で管理する） */
+        var colOpen = !!secOpenState[c.order + ":color"];
+        var html = '<section class="block fold-sec" id="colorSection"><h2 class="sec"><button type="button" class="fold-sec-head" data-foldsec="color" aria-expanded="' + (colOpen ? "true" : "false") + '"><span>カラー設定</span>'
+          + '<svg class="sc-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></h2>'
+          + '<div class="fold-body"' + (colOpen ? "" : ' style="display:none"') + '>'
           + '<div class="cp-wrap" id="cpWrap">'
           + '<div class="cp-ring" id="cpRing"><div class="cp-diamond" id="cpDiamond"><div class="cp-dot" id="cpDot"></div></div><div class="cp-handle" id="cpHandle"></div></div>'
           + '<div class="cp-hexrow"><span class="cp-swatch" id="cpSwatch"></span>'
@@ -6758,7 +6765,7 @@
           + '<div class="cp-cand-title">色の候補（選んだ画像の上半分から自動抽出）</div>'
           + '<div class="cp-cands" id="cpCands"><span class="mini-note">読み込み中…</span></div>'
           + '<p class="mini-note">ホーム画面の背景は、画面右上の歯車ボタン（全体設定）から変えられます。</p>'
-          + "</section>";
+          + "</div></section>";
         return html;
       }
       function bgSectionHTML(c) {
@@ -8247,13 +8254,13 @@
         for (var fi = 0; fi < foldHeads.length; fi++) {
           foldHeads[fi].addEventListener("click", function () {
             var fold = this.getAttribute("aria-expanded") !== "false";
-            if (this.getAttribute("data-foldsec") === "money") {
-              /* お金・資産は「最初は閉じている」側の状態管理（開いたときだけ記録する） */
+            if (this.getAttribute("data-foldsec") === "money" || this.getAttribute("data-foldsec") === "color") {
+              /* お金・資産とカラー設定は「最初は閉じている」側の状態管理（開いたときだけ記録する） */
               this.setAttribute("aria-expanded", fold ? "false" : "true");
               var secM = this.closest ? this.closest(".fold-sec") : null;
               var bodyM = secM ? secM.querySelector(".fold-body") : null;
               if (bodyM) bodyM.style.display = fold ? "none" : "";
-              var keyM = c.order + ":money";
+              var keyM = c.order + ":" + this.getAttribute("data-foldsec");
               if (fold) delete secOpenState[keyM]; else secOpenState[keyM] = true;
               return;
             }
@@ -9539,6 +9546,72 @@
       }
       /* 扇ずらしの幅の倍率：広げるほど重なりの塊もほぐす */
       function hueFanSpread() { return 1 + (hueZoom - 1) * 0.9; }
+      /* ---------- 色相環：アイコン要素の使い回し ----------
+         スロット（イメカラ／髪色／目の色）の切り替えや拡大スライダーで
+         描き直すたびに innerHTML で作り直すと、<img> が毎回読み込み直しに
+         なってしまう。そこでアイコンのボタン要素はキャラごとに1つだけ
+         作って使い回し、描き直しでは位置・大きさ・枠色・title だけを
+         更新する。画像URLや名前が変わったときだけ中身を作り直す */
+      var hueIcEls = {};
+      var hueTrayEls = {};
+      function hueInitialOf(c) { return esc(c.name.replace(/[\s　]/g, "").charAt(0) || "?"); }
+      function hueIcEl(c) {
+        var art = (c.icons && c.icons[0]) || "";
+        var el = hueIcEls[c.order];
+        if (!el) {
+          el = document.createElement("button");
+          el.type = "button";
+          el.className = "hue-ic";
+          el.setAttribute("data-order", c.order);
+          el.addEventListener("click", function () { openDetail(parseInt(this.getAttribute("data-order"), 10)); });
+          hueIcEls[c.order] = el;
+          el._hueArt = null;
+          el._hueName = null;
+        }
+        if (el._hueArt !== art || el._hueName !== c.name) {
+          el._hueArt = art;
+          el._hueName = c.name;
+          /* 丸い絵は立ち絵ではなく、各キャラの登録画像の1枚目 */
+          el.innerHTML = art
+            ? '<img src="' + esc(art) + '" alt="' + esc(c.name) + '" loading="lazy">'
+            : '<span class="hue-initial">' + hueInitialOf(c) + "</span>";
+        }
+        return el;
+      }
+      function hueTrayEl(c) {
+        var art = (c.icons && c.icons[0]) || "";
+        var el = hueTrayEls[c.order];
+        if (!el) {
+          el = document.createElement("button");
+          el.type = "button";
+          el.className = "hue-tray-ic";
+          el.setAttribute("data-order", c.order);
+          el.addEventListener("click", function () { openDetail(parseInt(this.getAttribute("data-order"), 10)); });
+          hueTrayEls[c.order] = el;
+          el._hueArt = null;
+          el._hueName = null;
+        }
+        if (el._hueArt !== art || el._hueName !== c.name) {
+          el._hueArt = art;
+          el._hueName = c.name;
+          el.title = c.name;
+          el.innerHTML = (art
+            ? '<img src="' + esc(art) + '" alt="" loading="lazy">'
+            : '<span class="hue-initial">' + hueInitialOf(c) + "</span>")
+            + '<span class="hue-tray-name">' + esc(c.name) + "</span>";
+        }
+        return el;
+      }
+      /* 箱の中から、今回載せない子の要素を外す（要素自体は使い回し用に残る） */
+      function pruneHueBox(box, keepOrders) {
+        var keep = {};
+        keepOrders.forEach(function (o) { keep[o] = true; });
+        var kids = Array.prototype.slice.call(box.children);
+        kids.forEach(function (k) {
+          var o = k.getAttribute ? k.getAttribute("data-order") : null;
+          if (o === null || !keep[parseInt(o, 10)]) box.removeChild(k);
+        });
+      }
       function renderHue() {
         var iconsBox = $("hueIcons");
         if (!iconsBox) return;
@@ -9587,41 +9660,47 @@
         mono.forEach(function (p) { p.my = hueSpreadMono(6 + (1 - p.bri) * 88); });
         fanMonoIcons(mono);
         var icPx = hueIconPx();
-        var html = "";
+        /* アイコン要素はキャラごとに作って使い回す（hueIcEl／hueTrayEl）。
+           スロット切り替えや拡大で描き直しても <img> は作り直さないので、
+           画像の読み込み直しは入らない。ここでは位置・大きさ・枠色・
+           title だけを更新し、appendChild で並べ直す */
         placed.forEach(function (p) {
           var briPct = Math.round(p.bri * 100);
-          /* 丸い絵は立ち絵ではなく、各キャラの登録画像の1枚目 */
-          var art = (p.c.icons && p.c.icons[0]) || "";
-          html += '<button type="button" class="hue-ic" data-order="' + p.c.order + '" title="' + esc(p.c.name) + " " + esc(p.col) + " 明度" + briPct + '%" style="left:' + p.x.toFixed(1) + "%;top:" + p.y.toFixed(1) + "%;width:" + icPx + "px;height:" + icPx + "px;border-color:" + esc(p.col) + '">'
-            + (art
-                ? '<img src="' + esc(art) + '" alt="' + esc(p.c.name) + '" loading="lazy">'
-                : '<span class="hue-initial">' + esc(p.c.name.replace(/[\s　]/g, "").charAt(0) || "?") + "</span>")
-            + "</button>";
+          var el = hueIcEl(p.c);
+          el.title = p.c.name + " " + p.col + " 明度" + briPct + "%";
+          el.style.left = p.x.toFixed(1) + "%";
+          el.style.top = p.y.toFixed(1) + "%";
+          el.style.width = icPx + "px";
+          el.style.height = icPx + "px";
+          el.style.borderColor = p.col;
+          iconsBox.appendChild(el);
         });
+        /* 今回環に載らない子の要素は箱から外す（要素自体は使い回し用に残る） */
+        pruneHueBox(iconsBox, placed.map(function (p) { return p.c.order; }));
         /* モノトーンは右端の明度バーの上に描く（上＝明るい・下＝暗い）。
            丸い絵は色相側と同じく各キャラの登録画像の1枚目 */
-        var monoHtml = "";
-        mono.forEach(function (p) {
-          var briPct = Math.round(p.bri * 100);
-          var art = (p.c.icons && p.c.icons[0]) || "";
-          monoHtml += '<button type="button" class="hue-ic" data-order="' + p.c.order + '" title="' + esc(p.c.name) + " " + esc(p.col) + " モノトーン 明度" + briPct + '%" style="left:50%;top:' + p.my.toFixed(1) + "%;width:" + icPx + "px;height:" + icPx + "px;border-color:" + esc(p.col) + '">'
-            + (art
-                ? '<img src="' + esc(art) + '" alt="' + esc(p.c.name) + '" loading="lazy">'
-                : '<span class="hue-initial">' + esc(p.c.name.replace(/[\s\u3000]/g, "").charAt(0) || "?") + "</span>")
-            + "</button>";
-        });
         var monoBox = $("hueMonoIcons");
-        if (monoBox) monoBox.innerHTML = monoHtml;
-        iconsBox.innerHTML = html;
-        $("hueTray").innerHTML = unset.length
-          ? unset.map(function (c) {
-              return '<button type="button" class="hue-tray-ic" data-order="' + c.order + '" title="' + esc(c.name) + '">'
-                + (c.icons && c.icons[0]
-                    ? '<img src="' + esc(c.icons[0]) + '" alt="" loading="lazy">'
-                    : '<span class="hue-initial">' + esc(c.name.replace(/[\s　]/g, "").charAt(0) || "?") + "</span>")
-                + '<span class="hue-tray-name">' + esc(c.name) + "</span></button>";
-            }).join("")
-          : '<span class="mini-note">全員設定ずみです</span>';
+        if (monoBox) {
+          mono.forEach(function (p) {
+            var briPct = Math.round(p.bri * 100);
+            var el = hueIcEl(p.c);
+            el.title = p.c.name + " " + p.col + " モノトーン 明度" + briPct + "%";
+            el.style.left = "50%";
+            el.style.top = p.my.toFixed(1) + "%";
+            el.style.width = icPx + "px";
+            el.style.height = icPx + "px";
+            el.style.borderColor = p.col;
+            monoBox.appendChild(el);
+          });
+          pruneHueBox(monoBox, mono.map(function (p) { return p.c.order; }));
+        }
+        var trayBox = $("hueTray");
+        if (unset.length) {
+          unset.forEach(function (c) { trayBox.appendChild(hueTrayEl(c)); });
+          pruneHueBox(trayBox, unset.map(function (c) { return c.order; }));
+        } else {
+          trayBox.innerHTML = '<span class="mini-note">全員設定ずみです</span>';
+        }
         var btns = $("hueCenter").querySelectorAll("button");
         for (var b = 0; b < btns.length; b++) btns[b].classList.toggle("active", btns[b].getAttribute("data-hueslot") === hueSlot);
         /* 拡大スライダーと「もとに戻す」の表示を現在の倍率に合わせる */
@@ -9629,10 +9708,6 @@
         if (zr && document.activeElement !== zr) zr.value = hueZoom;
         var zb = $("hueZoomReset");
         if (zb) zb.style.display = hueZoom > 1.01 ? "" : "none";
-        var all = $("playHue").querySelectorAll("[data-order]");
-        for (var i = 0; i < all.length; i++) {
-          all[i].addEventListener("click", function () { openDetail(parseInt(this.getAttribute("data-order"), 10)); });
-        }
       }
 
       /* ---------- 色相環：同じ場所に集まる子の扇ずらし ----------
