@@ -9,7 +9,7 @@
          下の app-version を比べることで行う（version.json は使わない） -->
     <meta http-equiv="Cache-Control" content="no-cache" />
     <!-- 更新チェック用バージョン（JS側の APP_VERSION と必ず同じ値にすること） -->
-    <meta name="app-version" content="2026-12-03-u4" />
+    <meta name="app-version" content="2026-12-03-u5" />
     <!-- ホーム画面に追加したときはアプリとして全画面（standalone）で開く -->
     <!-- theme-color は JS の updateThemeColor が画面上部の見た目に合わせて書き換える（初期値は白基調用） -->
     <meta name="theme-color" id="metaThemeColor" content="#ffffff" />
@@ -4871,12 +4871,12 @@
             取得できない環境では何もしない。公開は index.html だけを
             置く形なので、別ファイル（version.json 等）は使わない。
          ================================================================ */
-      var APP_VERSION = "2026-12-03-u4";
-      /* 今回（u4）は版番号だけを上げる：カラー設定でカラーピッカーと
-         イメージカラー／髪色／目の色の枠の上下を入れ替えたのみで、
-         新しいお知らせ項目は追加しない。
+      var APP_VERSION = "2026-12-03-u5";
+      /* 今回（u5）は版番号だけを上げる：詳細画面の能力値レーダーチャートで
+         左右のラベル（POW／INT など）が描画エリアからはみ出して切れていた
+         不具合を直したのみで、新しいお知らせ項目は追加しない。
          空にしておくと、updNoticePending が「新しい紹介文が無い」と判定し、
-         ポップアップは出ずに版の記録だけ u4 へ進む（自動更新チェックは
+         ポップアップは出ずに版の記録だけ u5 へ進む（自動更新チェックは
          版番号の差で効くので、アプリ版にも新しい版はそのまま届く） */
       var APP_UPDATE_NOTES = [];
       var APPVER_KEY = "haifu-appver-v1";
@@ -6671,12 +6671,16 @@
          目盛りの最大値はシステムで切り替える：6版は小さい数字（最大でも20前後）なので21、
          7版は100段階の数字（例：STR55・DEX85）なので100。 */
       function radarSVG(ab, sys) {
-        var max = (sys === "coc7") ? 100 : 21, cx = 110, cy = 102, R = 76;
+        /* 描画エリアはラベル（名前＋数値）が左右に収まるよう横に広く取り、
+           チャート本体は少し小さめにして四辺にラベルの余白を確保する。
+           以前は viewBox 220×208・R=76 で、左右のラベル（POW／INT）が
+           エリア外にはみ出して切れていた。 */
+        var max = (sys === "coc7") ? 100 : 21, cx = 144, cy = 100, R = 68;
         function pt(i, ratio) {
           var ang = (Math.PI * 2 * i / ABILITY_MAIN.length) - Math.PI / 2;
           return [Math.round((cx + Math.cos(ang) * R * ratio) * 10) / 10, Math.round((cy + Math.sin(ang) * R * ratio) * 10) / 10];
         }
-        var s = '<svg viewBox="0 0 220 208" width="252" height="238" role="img" aria-label="能力値のレーダーチャート">';
+        var s = '<svg viewBox="0 0 288 200" width="288" height="200" role="img" aria-label="能力値のレーダーチャート">';
         [0.25, 0.5, 0.75, 1].forEach(function (r) {
           s += '<polygon points="' + ABILITY_MAIN.map(function (k, i) { return pt(i, r).join(","); }).join(" ") + '" fill="none" stroke="var(--line)" stroke-width="1"/>';
         });
@@ -6693,7 +6697,7 @@
           var v = parseFloat(ab[k]); if (isNaN(v)) v = 0;
           var p = pt(i, Math.min(v, max) / max);
           s += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="3" fill="var(--accent)"/>';
-          var lp = pt(i, 1.24);
+          var lp = pt(i, 1.25);
           var anchor = Math.abs(lp[0] - cx) < 10 ? "middle" : (lp[0] > cx ? "start" : "end");
           s += '<text x="' + lp[0] + '" y="' + (lp[1] + 4) + '" text-anchor="' + anchor + '" font-size="11.5" font-weight="700" fill="var(--muted)">' + k + " " + esc(ab[k]) + "</text>";
         });
