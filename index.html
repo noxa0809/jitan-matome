@@ -9,7 +9,7 @@
          下の app-version を比べることで行う（version.json は使わない） -->
     <meta http-equiv="Cache-Control" content="no-cache" />
     <!-- 更新チェック用バージョン（JS側の APP_VERSION と必ず同じ値にすること） -->
-    <meta name="app-version" content="2026-12-03-u3" />
+    <meta name="app-version" content="2026-12-03-u4" />
     <!-- ホーム画面に追加したときはアプリとして全画面（standalone）で開く -->
     <!-- theme-color は JS の updateThemeColor が画面上部の見た目に合わせて書き換える（初期値は白基調用） -->
     <meta name="theme-color" id="metaThemeColor" content="#ffffff" />
@@ -2417,7 +2417,7 @@
       .cp-section-locked .cp-cand { opacity: .45; pointer-events: none; }
       .cp-hex:disabled { background: var(--surface2); color: var(--muted); cursor: not-allowed; }
       .entry-btn:disabled { opacity: .5; cursor: not-allowed; }
-      .cp-wrap { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+      .cp-wrap { display: flex; flex-direction: column; align-items: center; gap: 14px; margin-bottom: 16px; }
       .cp-ring {
         position: relative; width: min(290px, 80vw); aspect-ratio: 1 / 1; border-radius: 50%;
         background: conic-gradient(from 0deg, #ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000);
@@ -4871,11 +4871,12 @@
             取得できない環境では何もしない。公開は index.html だけを
             置く形なので、別ファイル（version.json 等）は使わない。
          ================================================================ */
-      var APP_VERSION = "2026-12-03-u3";
-      /* 今回（u3）は版番号だけを上げる：カラー設定の説明文とロック帯の
-         削除のみで、新しいお知らせ項目は追加しない。
+      var APP_VERSION = "2026-12-03-u4";
+      /* 今回（u4）は版番号だけを上げる：カラー設定でカラーピッカーと
+         イメージカラー／髪色／目の色の枠の上下を入れ替えたのみで、
+         新しいお知らせ項目は追加しない。
          空にしておくと、updNoticePending が「新しい紹介文が無い」と判定し、
-         ポップアップは出ずに版の記録だけ u3 へ進む（自動更新チェックは
+         ポップアップは出ずに版の記録だけ u4 へ進む（自動更新チェックは
          版番号の差で効くので、アプリ版にも新しい版はそのまま届く） */
       var APP_UPDATE_NOTES = [];
       var APPVER_KEY = "haifu-appver-v1";
@@ -6719,11 +6720,11 @@
           var kind = i < iconLen ? (isIconSrc(c, u) ? "アイコン" : (standSrcOf(c) === u ? "立ち絵" : "画像" + (i + 1))) : "追加" + (i - iconLen + 1);
           dropList.push({ src: u, kind: kind });
         });
-        var html = '<section class="block" id="colorSection"><h2 class="sec">カラー設定</h2><div class="slot-row" id="slotRow">';
+        var slotHtml = '<div class="slot-row" id="slotRow">';
         COLOR_SLOTS.forEach(function (s) {
           var col = cust.colors[s.id];
           var locked = !!cust.colorLocks[s.id];
-          html += '<div class="slot-item">'
+          slotHtml += '<div class="slot-item">'
             + '<button type="button" class="slot-btn' + (locked ? " is-locked" : "") + '" data-slot="' + s.id + '" aria-label="' + s.label + 'を選ぶ">'
             + '<span class="slot-chip"' + (col ? ' style="background:' + esc(col) + '"' : "") + "></span>"
             + '<span><span class="sl">' + s.label + '</span><span class="sh">' + (col ? esc(col) : "未設定") + "</span></span>"
@@ -6731,13 +6732,15 @@
             + '<button type="button" class="slot-lock" data-lockslot="' + s.id + '" aria-pressed="' + (locked ? "true" : "false") + '" aria-label="' + s.label + 'の鍵を切り替える">' + (locked ? LOCK_SVG : UNLOCK_SVG) + "</button>"
             + "</div>";
         });
-        html += "</div>"
+        slotHtml += "</div>";
+        var html = '<section class="block" id="colorSection"><h2 class="sec">カラー設定</h2>'
           + '<div class="cp-wrap" id="cpWrap">'
           + '<div class="cp-ring" id="cpRing"><div class="cp-diamond" id="cpDiamond"><div class="cp-dot" id="cpDot"></div></div><div class="cp-handle" id="cpHandle"></div></div>'
           + '<div class="cp-hexrow"><span class="cp-swatch" id="cpSwatch"></span>'
           + '<input class="cp-hex" id="cpHex" type="text" maxlength="7" spellcheck="false" autocomplete="off" autocapitalize="none" aria-label="カラーコード">'
           + '<button type="button" class="entry-btn sub" id="cpClear">クリア</button></div>'
           + "</div>"
+          + slotHtml
           + '<h3 class="cat">画像から色を取る（スポイト）</h3>'
           + (dropList.length > 1 ? '<div class="cp-drop-pick-label">色を取る画像を選ぶ</div>' : "")
           + '<div class="cp-drop-thumbs" id="cpDropThumbs" role="group" aria-label="色を取る画像を選ぶ">'
