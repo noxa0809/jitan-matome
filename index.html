@@ -9,7 +9,7 @@
          下の app-version を比べることで行う（version.json は使わない） -->
     <meta http-equiv="Cache-Control" content="no-cache" />
     <!-- 更新チェック用バージョン（JS側の APP_VERSION と必ず同じ値にすること） -->
-    <meta name="app-version" content="2026-12-03-u1" />
+    <meta name="app-version" content="2026-12-03-u2" />
     <!-- ホーム画面に追加したときはアプリとして全画面（standalone）で開く -->
     <!-- theme-color は JS の updateThemeColor が画面上部の見た目に合わせて書き換える（初期値は白基調用） -->
     <meta name="theme-color" id="metaThemeColor" content="#ffffff" />
@@ -426,8 +426,11 @@
       .tabbar button.active { color: var(--accent); }
 
       /* ---------- toast ---------- */
+      /* z-index は登録・設定オーバーレイ（120）より上に置く：
+         登録画面を開いたまま出す「登録しました：○○」等が幕の後ろに
+         隠れて見えなくならないようにするため（パスワードロック 300 の下） */
       .toast {
-        position: fixed; left: 50%; bottom: calc(86px + env(safe-area-inset-bottom, 0px)); z-index: 60;
+        position: fixed; left: 50%; bottom: calc(86px + env(safe-area-inset-bottom, 0px)); z-index: 200;
         transform: translateX(-50%) translateY(16px); opacity: 0; pointer-events: none;
         background: rgba(43, 63, 73, .94); color: #f2f7f9; font-size: 13.5px; font-weight: 600;
         padding: 10px 18px; border-radius: 999px; box-shadow: var(--shadow);
@@ -4537,23 +4540,24 @@
         </div>
         <div id="setPaneReg">
         <p class="mini-note">登録したデータは、この端末のブラウザの中に保存されます。</p>
-        <div class="set-hist-label">いあきゃらテキストから登録（6版・7版）</div>
         <div class="seg-btns" id="rgPasteSeg">
           <button type="button" data-rgpaste="auto" class="active">自動判別</button>
           <button type="button" data-rgpaste="coc6">6版</button>
           <button type="button" data-rgpaste="coc7">7版</button>
         </div>
+        <div class="set-hist-label">ファイル（.txt）で登録</div>
+        <div class="img-add-row"><label class="img-add-btn">ファイル（.txt）を選んで登録<input type="file" id="rgTxtFile" accept=".txt,text/plain" hidden></label></div>
+        <p class="mini-note">端末に保存した いあきゃら のテキストファイル（.txt）をそのまま選んで登録できます。</p>
+        <div class="set-hist-label">ZIPからまとめて登録</div>
+        <p class="mini-note">いあきゃらテキスト（.txt）をまとめたZIPを選ぶと、中の格納順に1人ずつ登録します。</p>
+        <div class="img-add-row"><label class="img-add-btn">ZIPを選んで一括登録<input type="file" id="rgZipFile" accept=".zip,application/zip" hidden></label></div>
+        <div id="rgZipResult"></div>
+        <div class="set-hist-label">テキスト貼り付けで登録</div>
         <textarea id="rgPaste" class="lines-input rg-textarea" rows="6" placeholder="いあきゃらからコピーしたテキストをここに貼ってください"></textarea>
         <div class="img-add-row">
           <button type="button" class="entry-btn filled" id="rgPasteBtn">読み取って登録</button>
           <button type="button" class="entry-btn sub" id="rgResetBtn">リセット</button>
         </div>
-        <div class="img-add-row"><label class="img-add-btn">ファイル（.txt）を選んで登録<input type="file" id="rgTxtFile" accept=".txt,text/plain" hidden></label></div>
-        <p class="mini-note">貼り付けの代わりに、端末に保存した いあきゃら のテキストファイル（.txt）をそのまま選んでも登録できます。版の選択（自動判別／6版／7版）は貼り付けと同じものが効きます。</p>
-        <div class="set-hist-label">ZIPからまとめて登録</div>
-        <p class="mini-note">いあきゃらテキスト（.txt）をまとめたZIPを選ぶと、中の格納順に1人ずつ登録します。版は自動判別し、同じ名前は上書き更新します。</p>
-        <div class="img-add-row"><label class="img-add-btn">ZIPを選んで一括登録<input type="file" id="rgZipFile" accept=".zip,application/zip" hidden></label></div>
-        <div id="rgZipResult"></div>
         <div class="set-hist-label" id="rgFormHead">手入力・編集フォーム</div>
         <div class="seg-btns" id="rgFormSeg">
           <button type="button" data-rgform="coc6" class="active">6版</button>
@@ -4867,17 +4871,13 @@
             取得できない環境では何もしない。公開は index.html だけを
             置く形なので、別ファイル（version.json 等）は使わない。
          ================================================================ */
-      var APP_VERSION = "2026-12-03-u1";
-      var APP_UPDATE_NOTES = [
-        "技能の内訳（初期値・職業P・興味P・成長分）が表で見られるようになりました",
-        "所持品と武器の表示を見やすくしました",
-        "魔導書・呪文・アーティファクトと遭遇した存在がカード表示になりました",
-        "ホームでセリフが立ち絵に重なって出るようになりました",
-        "色相環でアイコンの間隔を広げられるようになりました",
-        "立ち絵の位置をドラッグで調整できるようになりました（ホームの立ち絵は設定マークの「見た目」から変えられます）",
-        "登録のときにファイル（.txt）を選べるようになりました",
-        "アプリ版でも自動で最新版に追いつくようになりました"
-      ];
+      var APP_VERSION = "2026-12-03-u2";
+      /* 今回（u2）は版番号だけを上げる：登録まわりの並び替え・文言整理・
+         「登録しました」表示の修正のみで、新しいお知らせ項目は追加しない。
+         空にしておくと、updNoticePending が「新しい紹介文が無い」と判定し、
+         ポップアップは出ずに版の記録だけ u2 へ進む（自動更新チェックは
+         版番号の差で効くので、アプリ版にも新しい版はそのまま届く） */
+      var APP_UPDATE_NOTES = [];
       var APPVER_KEY = "haifu-appver-v1";
       var UPD_TRY_KEY = "haifu-upd-try-v1";
 
