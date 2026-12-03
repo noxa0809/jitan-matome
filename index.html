@@ -2586,6 +2586,45 @@
       .bgcrop-zoom input[type="range"] { flex: 1 1 auto; min-width: 0; accent-color: var(--accent); height: 32px; }
       .bgcrop-zoom .entry-btn { flex: 0 0 auto; min-height: 34px; padding: 5px 11px; }
 
+      /* ================================================================
+         立ち絵の表示位置調整（ホーム用／詳細用・別々に保存）
+         ----------------------------------------------------------------
+         ・ホーム用：保存値（エリアに対する％）を実寸の px に換算して
+           translate プロパティでずらす（left/top の％指定は iPhone の
+           Safari で上下だけ効かなかったため）。floaty アニメーションは
+           transform を使うため、translate/scale 系の独立プロパティとは
+           競合しない
+         ・詳細用：heroImg の object-position と scale（origin は位置に連動）
+         ・編集ポップアップ（.artpos-frame）は bg-crop の部品を土台にし、
+           ホーム用はホーム縦画面の立ち絵レイアウト（幅132%・上端揃え・
+           contain）を模した枠、詳細用は正方形の cover 枠でプレビューする
+         ================================================================ */
+      .home-art img { position: relative; }
+      .artpos-thumbs { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+      .artpos-thumbs button {
+        width: 52px; height: 52px; padding: 0; border-radius: 10px; overflow: hidden;
+        border: 2px solid var(--line); background: var(--surface2); cursor: pointer; flex: 0 0 auto;
+      }
+      .artpos-thumbs button.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+      .artpos-thumbs img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; display: block; }
+      .artpos-frame {
+        position: relative; width: min(300px, 82vw); margin: 10px auto 0;
+        border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
+        background: var(--surface2); touch-action: none; cursor: grab;
+        -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
+      }
+      .artpos-frame:active { cursor: grabbing; }
+      .artpos-frame.mode-home { aspect-ratio: 3 / 4; display: flex; align-items: flex-start; justify-content: center; }
+      .artpos-frame.mode-detail { aspect-ratio: 1 / 1; width: min(320px, 82vw); }
+      .artpos-frame img { display: block; pointer-events: none; }
+      .artpos-frame.mode-home img {
+        width: 132%; height: calc(132% + 120px); max-width: none; max-height: none;
+        flex: 0 0 auto; object-fit: contain; object-position: 50% 0; position: relative;
+      }
+      .artpos-frame.mode-detail img { width: 100%; height: 100%; object-fit: cover; }
+      .bg-crop-btns { display: flex; gap: 8px; margin-top: 10px; }
+      .bg-crop-btns .entry-btn { flex: 1 1 0; justify-content: center; min-height: 44px; }
+
       /* ---------- シナリオ／遭遇エントリ（ログURL・ログ） ---------- */
       .entry-row {
         background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
@@ -3755,9 +3794,11 @@
       /* 正方形・丸形のアイコンは中央基準（既定の object-position: 50% 50%）だと
          縦長の元画像で顔ではなく胴体が映ることがあるため、アイコンが出る
          場所すべてで上端基準にそろえる。立ち絵（.home-art img／ガチャの
-         全身絵／スポイトの元画像／拡大表示／背景画像）は対象外で今のまま */
-      .iconwrap img,
-      .thumbs img,
+         全身絵／スポイトの元画像／拡大表示／背景画像）は対象外で今のまま。
+         詳細のメイン画像（#heroImg）と詳細のサムネイルは、表示位置の調整
+         （個人用と同じ仕組み）がインラインで当たるよう対象から外してある
+         （既定の上端基準は通常ルールの .topalign 側で保たれる） */
+      .iconwrap img:not(#heroImg),
       .cp-drop-thumbs img,
       .home-player img,
       .gacha-faces img,
@@ -3797,6 +3838,9 @@
          （個人用と同じ方式：高さを固定しない） */
       .home-art { touch-action: manipulation; }
       .home-art img { -webkit-user-drag: none; -webkit-user-select: none; user-select: none; }
+      /* 立ち絵の表示位置は translate（実寸px）で当てるため relative にする
+         （個人用と同じ方式） */
+      .home-art img { position: relative; }
 
       /* ---------- 画像の保存防止（サイト内の全画像） ----------
          長押しで出る保存メニュー（-webkit-touch-callout）と、ドラッグでの
@@ -4379,6 +4423,11 @@
           <div class="bg-history" id="bgHistory"></div>
           <p class="mini-note" id="bgHistEmpty">まだ履歴がありません。「新しい画像を選ぶ」から追加できます。</p>
         </div>
+        <div class="settings-sec">ホームの立ち絵の位置</div>
+        <p class="mini-note">今ホームに設定しているキャラの立ち絵だけを調整できます。詳細画面の表示位置とは別々に保存されます。</p>
+        <div class="set-hist-label" id="setArtHomeName"></div>
+        <div class="artpos-thumbs" id="setArtThumbs"></div>
+        <div class="img-add-row"><button type="button" class="entry-btn sub" id="setArtPosBtn">位置を調整（ホーム用）</button></div>
         <div class="settings-sec">UIの色</div>
         <div class="seg-btns" id="setBaseModes">
           <button type="button" data-basemode="light">白基調</button>
@@ -4501,6 +4550,8 @@
           <button type="button" class="entry-btn filled" id="rgPasteBtn">読み取って登録</button>
           <button type="button" class="entry-btn sub" id="rgResetBtn">リセット</button>
         </div>
+        <div class="img-add-row"><label class="img-add-btn">ファイル（.txt）を選んで登録<input type="file" id="rgTxtFile" accept=".txt,text/plain" hidden></label></div>
+        <p class="mini-note">貼り付けの代わりに、端末に保存した いあきゃら のテキストファイル（.txt）をそのまま選んでも登録できます。版の選択（自動判別／6版／7版）は貼り付けと同じものが効きます。</p>
         <div class="set-hist-label">ZIPからまとめて登録</div>
         <p class="mini-note">いあきゃらテキスト（.txt）をまとめたZIPを選ぶと、中の格納順に1人ずつ登録します。版は自動判別し、同じ名前は上書き更新します。</p>
         <div class="img-add-row"><label class="img-add-btn">ZIPを選んで一括登録<input type="file" id="rgZipFile" accept=".zip,application/zip" hidden></label></div>
@@ -4598,6 +4649,26 @@
         <div class="img-add-row">
           <button type="button" class="entry-btn filled" id="bgCropOk">決定</button>
           <button type="button" class="entry-btn sub" id="bgCropCancel">キャンセル</button>
+        </div>
+      </div>
+    </div>
+    <!-- ======== 立ち絵の表示位置調整（ホーム用／詳細用で共用・保存は別々） ======== -->
+    <div class="bgcrop-overlay artpos-overlay" id="artPosOverlay" role="dialog" aria-label="立ち絵の表示位置" aria-hidden="true">
+      <div class="bgcrop-card">
+        <div class="settings-head">
+          <span class="settings-title" id="artPosTitle">立ち絵の位置</span>
+          <button type="button" class="settings-x" id="artPosCancelX" aria-label="閉じる">×</button>
+        </div>
+        <p class="mini-note" id="artPosNote"></p>
+        <div class="artpos-frame mode-home" id="artPosFrame"><img id="artPosImg" alt="" draggable="false"></div>
+        <div class="bgcrop-zoom">
+          <label for="artPosZoom">拡大</label>
+          <input type="range" id="artPosZoom" min="100" max="300" step="1" value="100" aria-label="拡大率">
+        </div>
+        <div class="bg-crop-btns">
+          <button type="button" class="entry-btn sub" id="artPosReset">リセット</button>
+          <button type="button" class="entry-btn sub" id="artPosCancel">キャンセル</button>
+          <button type="button" class="entry-btn filled" id="artPosOk">決定</button>
         </div>
       </div>
     </div>
@@ -4858,6 +4929,107 @@
         return c;
       }
       function saveCust() { saveJSON(CUST_KEY, custAll); }
+      function bgHashOf(str) {
+        var h = 0x811c9dc5, s = String(str || "");
+        for (var i = 0; i < s.length; i++) {
+          h ^= s.charCodeAt(i);
+          h = (typeof Math.imul === "function") ? Math.imul(h, 0x01000193) : ((h * 0x01000193) >>> 0);
+        }
+        return (h >>> 0).toString(16);
+      }
+      function clampCrop(v, min, max, def) {
+        v = parseFloat(v);
+        if (!isFinite(v)) return def;
+        return Math.min(max, Math.max(min, v));
+      }
+
+      /* ================================================================
+         立ち絵の表示位置（ホーム用／詳細用・独立保存）
+         ----------------------------------------------------------------
+         保存先は custAll[order] の中（端末保存・再登録不要）：
+           artHome   : { [画像ハッシュ]: {x, y, z} }
+                       x/y = ずらし量（枠に対する％、-60〜60、既定0）
+                       z   = 拡大率（0.7〜2、既定1）
+           artDetail : { [画像ハッシュ]: {x, y, z} }
+                       x/y = object-position（％、x既定50・y既定0）
+                       z   = 拡大率（1〜3、既定1）
+         キーは画像そのもののハッシュ（bgHashOf）なので、画像の追加・
+         削除・並び替えで番号がずれても位置が別の画像に移らない。
+         ホーム用と詳細用は別のマップで、片方を変えても他方は変わらない
+         ================================================================ */
+      function artPosDefault(scope) { return scope === "home" ? { x: 0, y: 0, z: 1 } : { x: 50, y: 0, z: 1 }; }
+      function getArtPos(order, scope, src) {
+        var def = artPosDefault(scope);
+        if (!src) return def;
+        var cu = getCust(order);
+        var map = scope === "home" ? cu.artHome : cu.artDetail;
+        var hit = (map && typeof map === "object") ? map[bgHashOf(src)] : null;
+        if (!hit) {
+          /* 配布用の旧方式（キャラ単位の posHome／posDetail）で保存済みの
+             位置があれば、画像ごとの保存が無い間はそちらを引き継ぐ。
+             旧方式で調整した人の位置が、開き直すだけでそのまま効く */
+          var legacy = scope === "home" ? cu.posHome : cu.posDetail;
+          if (legacy && typeof legacy === "object") {
+            if (scope === "home") return { x: clampCrop(legacy.x, -60, 60, 0), y: clampCrop(legacy.y, -60, 60, 0), z: 1 };
+            return { x: clampCrop(legacy.x, 0, 100, 50), y: clampCrop(legacy.y, 0, 100, 0), z: 1 };
+          }
+          return def;
+        }
+        if (scope === "home") {
+          return { x: clampCrop(hit.x, -60, 60, 0), y: clampCrop(hit.y, -60, 60, 0), z: clampCrop(hit.z, 0.7, 2, 1) };
+        }
+        return { x: clampCrop(hit.x, 0, 100, 50), y: clampCrop(hit.y, 0, 100, 0), z: clampCrop(hit.z, 1, 3, 1) };
+      }
+      function saveArtPos(order, scope, src, pos) {
+        if (!src) return;
+        var cu = getCust(order);
+        var key = scope === "home" ? "artHome" : "artDetail";
+        if (!cu[key] || typeof cu[key] !== "object") cu[key] = {};
+        var def = artPosDefault(scope);
+        var h = bgHashOf(src);
+        if (pos.x === def.x && pos.y === def.y && pos.z === def.z) delete cu[key][h];
+        else cu[key][h] = { x: pos.x, y: pos.y, z: pos.z };
+        saveCust();
+      }
+      /* ホームの立ち絵 img へ位置を当てる。
+         ずらしは translate プロパティの px 指定で入れる。保存値 x/y の
+         意味（エリア＝.home-art に対する％）は変えず、適用時にエリアの
+         実寸を測って px に換算する。以前の left/top の％指定は、包含
+         ブロックの高さがフレックスで決まるこのレイアウトでは iPhone の
+         Safari で top の％が 0 扱いになり、上下だけ動かなかった（left の
+         ％は幅基準なので左右は効いていた）。％解決に頼らない px 換算なら
+         どの環境でも同じだけ動く。translate／scale は独立プロパティ
+         なので floaty の transform とは競合しない */
+      function applyHomeArtPos(imgEl, order, src) {
+        if (!imgEl || !src) return;
+        var p = getArtPos(order, "home", src);
+        var area = imgEl.parentElement;
+        var aw = area ? area.clientWidth : 0, ah = area ? area.clientHeight : 0;
+        imgEl.style.left = "";
+        imgEl.style.top = "";
+        imgEl.style.translate = (aw ? Math.round(p.x / 100 * aw) : 0) + "px " + (ah ? Math.round(p.y / 100 * ah) : 0) + "px";
+        imgEl.style.scale = String(p.z);
+      }
+      /* 画面サイズが変わったとき等に、ホームの立ち絵の位置を実寸で
+         付け直す（fitHomeArtClip と同じタイミングで呼ばれる）。
+         対象キャラは img の data-pos-order、画像は src 属性（生の文字列）
+         から復元する */
+      function refreshHomeArtPos() {
+        var img = $("homeCharImg");
+        if (!img) return;
+        var order = parseInt(img.getAttribute("data-pos-order") || "", 10);
+        if (!isFinite(order)) return;
+        applyHomeArtPos(img, order, img.getAttribute("src"));
+      }
+      /* 詳細のメイン画像へ位置を当てる */
+      function applyDetailArtPos(imgEl, order, src) {
+        if (!imgEl || !src) return;
+        var p = getArtPos(order, "detail", src);
+        imgEl.style.objectPosition = p.x + "% " + p.y + "%";
+        imgEl.style.transformOrigin = p.x + "% " + p.y + "%";
+        imgEl.style.scale = String(p.z);
+      }
+
       function getColor(order, slot) { return getCust(order).colors[slot] || null; }
       function isColorLocked(order, slot) { return !!getCust(order).colorLocks[slot]; }
       function setColorLocked(order, slot, locked) {
@@ -5307,6 +5479,329 @@
         $("bgCropOverlay").addEventListener("click", function (e) { if (e.target === this) closeBgCrop(); });
       }
 
+      /* ---------- 立ち絵位置の編集ポップアップ（ホーム用／詳細用で共用） ---------- */
+      var artPosUI = { scope: "home", order: 0, src: null, x: 0, y: 0, z: 1, iw: 0, ih: 0, onSave: null };
+      function artPosApply() {
+        var img = $("artPosImg"), fr = $("artPosFrame");
+        if (!img || !fr) return;
+        if (artPosUI.scope === "home") {
+          /* ずらしは translate の px 指定（枠の実寸で換算する）。
+             left/top の％指定は、枠の高さが aspect-ratio 依存のため
+             iPhone の Safari で top の％だけ 0 扱いになり、上下に
+             動かなかった。保存値の意味（枠に対する％）は変えない */
+          var fwA = fr.clientWidth || 0, fhA = fr.clientHeight || 0;
+          img.style.left = "";
+          img.style.top = "";
+          img.style.translate = (fwA ? Math.round(artPosUI.x / 100 * fwA) : 0) + "px " + (fhA ? Math.round(artPosUI.y / 100 * fhA) : 0) + "px";
+          img.style.scale = String(artPosUI.z);
+          img.style.objectPosition = "50% 0";
+          img.style.transformOrigin = "50% 50%";
+        } else {
+          img.style.left = "";
+          img.style.top = "";
+          img.style.translate = "";
+          img.style.scale = String(artPosUI.z);
+          img.style.objectPosition = artPosUI.x + "% " + artPosUI.y + "%";
+          img.style.transformOrigin = artPosUI.x + "% " + artPosUI.y + "%";
+        }
+        var zsl = $("artPosZoom");
+        if (zsl) zsl.value = String(Math.round(artPosUI.z * 100));
+      }
+      function openArtPos(scope, order, src, onSave) {
+        if (!src) return;
+        artPosUI.scope = scope;
+        artPosUI.order = order;
+        artPosUI.src = src;
+        artPosUI.onSave = typeof onSave === "function" ? onSave : null;
+        var p = getArtPos(order, scope, src);
+        artPosUI.x = p.x; artPosUI.y = p.y; artPosUI.z = p.z;
+        artPosUI.iw = 0; artPosUI.ih = 0;
+        var c = charByOrder(order);
+        $("artPosTitle").textContent = scope === "home" ? "ホームの立ち絵の位置" : "詳細の表示位置";
+        $("artPosNote").textContent = (c ? "「" + c.name + "」の画像です。" : "")
+          + (scope === "home"
+              ? "枠の中で画像をドラッグすると位置が動き、ピンチか下のスライダーで拡大もできます。これはホーム画面だけの位置で、詳細画面の位置とは別々に保存されます。"
+              : "枠の中で画像をドラッグすると見える範囲が動き、ピンチか下のスライダーで拡大もできます。これは詳細画面だけの位置で、ホーム画面の位置とは別々に保存されます。");
+        var fr = $("artPosFrame");
+        fr.className = "artpos-frame " + (scope === "home" ? "mode-home" : "mode-detail");
+        var img = $("artPosImg");
+        img.src = src;
+        var zsl = $("artPosZoom");
+        if (zsl) {
+          zsl.min = scope === "home" ? "70" : "100";
+          zsl.max = scope === "home" ? "200" : "300";
+        }
+        artPosApply();
+        var ov = $("artPosOverlay");
+        ov.classList.add("show");
+        ov.setAttribute("aria-hidden", "false");
+        /* 表示状態になってから枠の実寸を測り、ホーム用の px 換算を当て直す
+           （非表示のうちは clientWidth/Height が 0 で換算できない） */
+        artPosApply();
+        var probe = new Image();
+        probe.onload = function () { artPosUI.iw = probe.naturalWidth || 0; artPosUI.ih = probe.naturalHeight || 0; };
+        probe.src = src;
+      }
+      function closeArtPos() {
+        var ov = $("artPosOverlay");
+        if (!ov) return;
+        ov.classList.remove("show");
+        ov.setAttribute("aria-hidden", "true");
+      }
+      function bindArtPos() {
+        var frame = $("artPosFrame");
+        if (!frame) return;
+        var pointers = {};
+        var lastDist = 0;
+        function clampZ(z) {
+          return artPosUI.scope === "home" ? Math.min(2, Math.max(0.7, z)) : Math.min(3, Math.max(1, z));
+        }
+        function applyDrag(dx, dy) {
+          var fw = frame.clientWidth || 1, fh = frame.clientHeight || 1;
+          if (artPosUI.scope === "home") {
+            artPosUI.x = Math.min(60, Math.max(-60, artPosUI.x + dx / fw * 100));
+            artPosUI.y = Math.min(60, Math.max(-60, artPosUI.y + dy / fh * 100));
+          } else {
+            var iw = artPosUI.iw, ih = artPosUI.ih;
+            if (iw > 0 && ih > 0) {
+              var sc = Math.max(fw / iw, fh / ih) * artPosUI.z;
+              var dw = iw * sc, dh = ih * sc;
+              if (dw > fw + 0.5) artPosUI.x = Math.min(100, Math.max(0, artPosUI.x + dx / (fw - dw) * 100));
+              if (dh > fh + 0.5) artPosUI.y = Math.min(100, Math.max(0, artPosUI.y + dy / (fh - dh) * 100));
+            } else {
+              artPosUI.x = Math.min(100, Math.max(0, artPosUI.x - dx / fw * 100));
+              artPosUI.y = Math.min(100, Math.max(0, artPosUI.y - dy / fh * 100));
+            }
+          }
+          artPosApply();
+        }
+        function dist2(ax, ay, bx, by) {
+          var ddx = ax - bx, ddy = ay - by;
+          return Math.sqrt(ddx * ddx + ddy * ddy);
+        }
+        function pinchTo(d) {
+          if (lastDist > 0 && d > 0) {
+            artPosUI.z = clampZ(artPosUI.z * d / lastDist);
+            artPosApply();
+          }
+          lastDist = d;
+        }
+        /* 詳細用だけの事情：表示は cover（枠いっぱいに拡大して切り取る）方式
+           なので、拡大率1のままだと「画像が枠からはみ出す方向」にしか位置を
+           動かせない。正方形の枠に正方形の画像（アイコン等）だと両方向とも
+           はみ出しゼロ＝ドラッグしても計算上まったく動かなかった（入力自体は
+           届いていた）。背景トリミングで起きなかったのは、背景写真は横長で
+           枠が縦長（9:16）なため常にはみ出していたから。
+           そこで詳細用は、ドラッグ開始時点でどちらかの方向に動かせる幅が
+           無ければ、両方向に動かせるようになる所まで拡大率を少しだけ
+           引き上げてからドラッグを始める（保存される拡大率もその値になる
+           ので、プレビューと実際の表示は一致する） */
+        function ensurePanRange() {
+          if (artPosUI.scope !== "detail") return;
+          var iw = artPosUI.iw, ih = artPosUI.ih;
+          if (!(iw > 0 && ih > 0)) {
+            var im = $("artPosImg");
+            if (im && im.naturalWidth > 0) { iw = im.naturalWidth; ih = im.naturalHeight; artPosUI.iw = iw; artPosUI.ih = ih; }
+          }
+          if (!(iw > 0 && ih > 0)) return;
+          var fw = frame.clientWidth || 0, fh = frame.clientHeight || 0;
+          if (!fw || !fh) return;
+          var sc1 = Math.max(fw / iw, fh / ih);
+          var dw1 = iw * sc1, dh1 = ih * sc1;
+          var need = Math.max(fw / dw1, fh / dh1) * 1.15;
+          if (need > artPosUI.z && need <= 3) {
+            artPosUI.z = need;
+            artPosApply();
+          } else if (need > 3 && artPosUI.z < 3) {
+            artPosUI.z = 3;
+            artPosApply();
+          }
+        }
+        /* ドラッグの入力は、背景トリミング（bindBgCrop）とまったく同じ
+           方式に統一する。ティア表のアイコン（.ptok）方式＝Pointer Events
+           だけでは iPhone 実機で動かなかった。理由は置き場所の違い：
+           .ptok はページ直下にあるので touch-action:none が効いて指の
+           動きがポインターイベントとして届くが、この枠はスクロールする
+           カード（.bg-crop-card：overflow-y:auto ＋
+           -webkit-overflow-scrolling:touch）の中にあるため、iOS の
+           スクローラが指の動きを先に掴み、pointermove が届く前に
+           pointercancel で打ち切られてしまう。
+           そのためタッチは Touch Events で処理する：
+             ・開始は枠の touchstart（passive:false）で受け、その場で
+               preventDefault してスクローラの発動自体を止める
+             ・移動・終了は window のキャプチャ段階で拾い、ドラッグ中は
+               preventDefault ＋ stopPropagation で他へ流さない
+             ・ドラッグの間だけカードのスクロール自体も止める
+           マウス／ペンは従来どおり Pointer Events（タッチ分は素通り） */
+        frame.addEventListener("pointerdown", function (e) {
+          if (e.pointerType === "touch") return;
+          if (e.button != null && e.button !== 0) return;
+          ensurePanRange();
+          pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+          var ids = Object.keys(pointers);
+          if (ids.length === 2) {
+            var a = pointers[ids[0]], b = pointers[ids[1]];
+            lastDist = dist2(a.x, a.y, b.x, b.y);
+          }
+          try { frame.setPointerCapture(e.pointerId); } catch (err) {}
+          try { e.preventDefault(); } catch (err) {}
+        });
+        frame.addEventListener("pointermove", function (e) {
+          if (e.pointerType === "touch") return;
+          if (!pointers[e.pointerId]) return;
+          var prev = pointers[e.pointerId];
+          pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+          var ids = Object.keys(pointers);
+          if (ids.length === 2) {
+            var a = pointers[ids[0]], b = pointers[ids[1]];
+            pinchTo(dist2(a.x, a.y, b.x, b.y));
+          } else if (ids.length === 1) {
+            applyDrag(e.clientX - prev.x, e.clientY - prev.y);
+          }
+        });
+        function endPointer(e) {
+          if (e.pointerType === "touch") return;
+          delete pointers[e.pointerId];
+          lastDist = 0;
+        }
+        frame.addEventListener("pointerup", endPointer);
+        frame.addEventListener("pointercancel", endPointer);
+        /* タッチ用（Touch Events・移動と終了は window のキャプチャで受ける） */
+        var card = frame.parentElement;
+        var tDrag = null;   /* ドラッグ中の指 {id, x, y} */
+        var tPinch = false;
+        function lockCard(on) { if (card) card.style.overflowY = on ? "hidden" : ""; }
+        frame.addEventListener("touchstart", function (e) {
+          if (e.touches.length === 1) {
+            var t0 = e.touches[0];
+            tDrag = { id: t0.identifier, x: t0.clientX, y: t0.clientY };
+            tPinch = false; lastDist = 0;
+            ensurePanRange();
+            lockCard(true);
+            e.preventDefault();
+          } else if (e.touches.length >= 2) {
+            tDrag = null; tPinch = true;
+            lastDist = dist2(e.touches[0].clientX, e.touches[0].clientY, e.touches[1].clientX, e.touches[1].clientY);
+            lockCard(true);
+            e.preventDefault();
+          }
+        }, { passive: false });
+        window.addEventListener("touchmove", function (e) {
+          if (!tDrag && !tPinch) return;
+          if (e.cancelable) e.preventDefault();
+          e.stopPropagation();
+          if (tPinch) {
+            if (e.touches.length >= 2) pinchTo(dist2(e.touches[0].clientX, e.touches[0].clientY, e.touches[1].clientX, e.touches[1].clientY));
+            return;
+          }
+          for (var i = 0; i < e.changedTouches.length; i++) {
+            var t = e.changedTouches[i];
+            if (t.identifier !== tDrag.id) continue;
+            applyDrag(t.clientX - tDrag.x, t.clientY - tDrag.y);
+            tDrag.x = t.clientX; tDrag.y = t.clientY;
+          }
+        }, { passive: false, capture: true });
+        function endTouchWin(e) {
+          if (!tDrag && !tPinch) return;
+          if (e.touches.length === 1) {
+            var t1 = e.touches[0];
+            tDrag = { id: t1.identifier, x: t1.clientX, y: t1.clientY };
+            tPinch = false; lastDist = 0;
+          } else if (e.touches.length === 0) {
+            tDrag = null; tPinch = false; lastDist = 0;
+            lockCard(false);
+          }
+        }
+        window.addEventListener("touchend", endTouchWin, true);
+        window.addEventListener("touchcancel", endTouchWin, true);
+        window.addEventListener("touchstart", function (e) {
+          if ((tDrag || tPinch) && e.touches.length === 1 && (!tDrag || e.touches[0].identifier !== tDrag.id)) {
+            tDrag = null; tPinch = false; lastDist = 0;
+            lockCard(false);
+          }
+        }, true);
+        /* iPhone のピンチでページ側が拡大してしまわないように */
+        frame.addEventListener("gesturestart", function (e) { e.preventDefault(); });
+        frame.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+        /* 回転・リサイズで枠の実寸が変わったら、ホーム用の px 換算をやり直す */
+        window.addEventListener("resize", function () {
+          var ovA = $("artPosOverlay");
+          if (ovA && ovA.classList.contains("show")) artPosApply();
+        });
+        frame.addEventListener("wheel", function (e) {
+          e.preventDefault();
+          artPosUI.z = clampZ(artPosUI.z * (e.deltaY < 0 ? 1.07 : 0.93));
+          artPosApply();
+        }, { passive: false });
+        var artPosZoomEl = $("artPosZoom");
+        if (artPosZoomEl) artPosZoomEl.addEventListener("input", function () {
+          artPosUI.z = clampZ((parseInt(this.value, 10) || 100) / 100);
+          artPosApply();
+        });
+        $("artPosReset").addEventListener("click", function () {
+          var def = artPosDefault(artPosUI.scope);
+          artPosUI.x = def.x; artPosUI.y = def.y; artPosUI.z = def.z;
+          artPosApply();
+        });
+        $("artPosCancel").addEventListener("click", closeArtPos);
+        $("artPosCancelX").addEventListener("click", closeArtPos);
+        $("artPosOverlay").addEventListener("click", function (e) { if (e.target === this) closeArtPos(); });
+        $("artPosOk").addEventListener("click", function () {
+          var pos = {
+            x: Math.round(artPosUI.x * 10) / 10,
+            y: Math.round(artPosUI.y * 10) / 10,
+            z: Math.round(artPosUI.z * 100) / 100
+          };
+          var scope = artPosUI.scope, order = artPosUI.order, src = artPosUI.src;
+          var cb = artPosUI.onSave;
+          saveArtPos(order, scope, src, pos);
+          closeArtPos();
+          if (scope === "home") {
+            renderHome();
+            try { renderArtPosSettings(); } catch (e) {}
+            toast("ホームの表示位置を変えました");
+          } else {
+            if (cb) cb();
+            toast("詳細の表示位置を変えました");
+          }
+        });
+      }
+
+      /* ---------- 設定（見た目）内の「ホームの立ち絵の位置」 ----------
+         調整できるのは今ホームに設定しているキャラだけ。キャラを選ぶ欄はなく、
+         ホームキャラが変わったら対象も自動でそのキャラに切り替わる */
+      var artPosSelOrder = 0;
+      var artPosSelSrc = "";
+      var artPosSelList = [];
+      function renderArtPosSettings() {
+        var box = $("setArtThumbs"), btn = $("setArtPosBtn"), nameEl = $("setArtHomeName");
+        if (!box) return;
+        var order = getHomeOrder();
+        if (order !== artPosSelOrder) { artPosSelOrder = order; artPosSelSrc = ""; }
+        var c = charByOrder(artPosSelOrder);
+        if (nameEl) nameEl.textContent = c ? "ホームのキャラ：「" + c.name + "」" : "";
+        /* 配布用では、ホームのカルーセル対象（homeCarouselSrcs の pool）を
+           そのままサムネイル一覧にする。対象が無ければ全画像から作る */
+        artPosSelList = c ? homeCarouselSrcs(c).pool.map(function (s) { return { src: s }; }) : [];
+        if (!artPosSelList.length && c) artPosSelList = allImages(c).filter(function (u) { return !!u; }).map(function (s) { return { src: s }; });
+        var found = false;
+        artPosSelList.forEach(function (e) { if (e.src === artPosSelSrc) found = true; });
+        if (!found) artPosSelSrc = artPosSelList.length ? artPosSelList[0].src : "";
+        box.innerHTML = artPosSelList.map(function (e, i) {
+          return '<button type="button" data-apidx="' + i + '" class="' + (e.src === artPosSelSrc ? "sel" : "") + '" aria-label="画像' + (i + 1) + '"><img src="' + esc(e.src) + '" alt=""></button>';
+        }).join("");
+        var tbs = box.querySelectorAll("button");
+        for (var i = 0; i < tbs.length; i++) {
+          tbs[i].addEventListener("click", function () {
+            var e = artPosSelList[parseInt(this.getAttribute("data-apidx"), 10)];
+            if (!e) return;
+            artPosSelSrc = e.src;
+            renderArtPosSettings();
+          });
+        }
+        if (btn) btn.disabled = !artPosSelSrc;
+      }
+
       /* ---------- 設定ポップアップ（歯車） ---------- */
       function renderBgHistory() {
         var box = $("bgHistory");
@@ -5368,6 +5863,7 @@
         renderBgHistory();
         renderRegList();
         rgPwRefreshState();
+        try { renderArtPosSettings(); } catch (e) {}
       }
       function openSettings() {
         refreshSettingsUI();
@@ -5458,6 +5954,16 @@
           openBgCrop(u, homeBgCrop(s));
         });
         bindBgCrop();
+        bindArtPos();
+        var artPosBtn = $("setArtPosBtn");
+        if (artPosBtn) {
+          artPosBtn.addEventListener("click", function () {
+            /* 対象は常に今のホームキャラ。開く直前に最新の状態へそろえる */
+            renderArtPosSettings();
+            if (!artPosSelSrc) { toast("画像がありません"); return; }
+            openArtPos("home", getHomeOrder(), artPosSelSrc, null);
+          });
+        }
         bindRegUI();
         var baseBtns = $("setBaseModes").querySelectorAll("button");
         for (var bi = 0; bi < baseBtns.length; bi++) {
@@ -7436,12 +7942,14 @@
         html += '<div class="img-add-row">'
           + '<label class="img-add-btn">＋ 画像を追加<input type="file" id="imgAddInput" accept="image/*" multiple hidden></label>'
           + (imgs.length ? '<button type="button" class="entry-btn" id="homeArtBtn">ホームに表示する</button>' : "")
+          + (imgs.length ? '<button type="button" class="entry-btn sub" id="imgPosBtn">表示位置を調整</button>' : "")
           + '<button type="button" class="entry-btn sub" id="imgDelBtn" style="display:none">追加した画像を削除</button>'
           + '<button type="button" class="entry-btn" id="detailKomaBtn">コマ出力</button>'
           /* この列の右端：キャラ編集の入口はこの「編集」ボタン1つだけ。
              このキャラを手入力フォームに読み込んで編集画面へ直接飛ぶ */
           + '<button type="button" class="entry-btn sub" id="detailEditBtn" style="margin-left:auto">編集</button>'
           + "</div>"
+          + '<p class="mini-note">「表示位置を調整」は、今見ている画像の詳細画面での見え方だけを変えます（ホーム画面の位置とは別々です）。ホーム用の位置は、設定（歯車）の「ホームの立ち絵の位置」から変えられます。</p>'
           + '</div><div class="hero-text">'
           + '<div class="hero-order">EXPLORER No.' + dispNo(c) + " / " + CHARACTERS.length + "</div>"
           + '<h1 class="hero-name mincho">' + esc(c.name) + "</h1>"
@@ -7516,6 +8024,7 @@
         }
         var heroImg = $("heroImg");
         if (heroImg) {
+          applyDetailArtPos(heroImg, c.order, imgs[0]);
           heroImg.style.cursor = "zoom-in";
           var openHero = function () {
             if (heroImg.style.display !== "none") openLightbox(heroImg.getAttribute("src"), c.name);
@@ -7523,6 +8032,35 @@
           heroImg.addEventListener("click", openHero);
           heroImg.addEventListener("keydown", function (e) {
             if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openHero(); }
+          });
+        }
+        /* サムネイルにも詳細用の表示位置（object-position だけ）を反映する */
+        (function () {
+          var tbs = $("detailBody").querySelectorAll(".thumbs button");
+          for (var ti = 0; ti < tbs.length; ti++) {
+            var tImg = tbs[ti].querySelector("img");
+            if (!tImg) continue;
+            var tp = getArtPos(c.order, "detail", tbs[ti].getAttribute("data-src"));
+            tImg.style.objectPosition = tp.x + "% " + tp.y + "%";
+          }
+        })();
+        /* 「表示位置を調整」（詳細用）：今見ている画像だけを対象に、
+           詳細画面専用の位置を編集する。ホーム用とは保存先が別 */
+        var imgPosBtn = $("imgPosBtn");
+        if (imgPosBtn) {
+          imgPosBtn.addEventListener("click", function () {
+            var src = imgs[selIdx];
+            if (!src) { toast("画像がありません"); return; }
+            openArtPos("detail", c.order, src, function () {
+              var hi = $("heroImg");
+              if (hi) applyDetailArtPos(hi, c.order, src);
+              var tbs2 = $("detailBody").querySelectorAll(".thumbs button");
+              for (var tj = 0; tj < tbs2.length; tj++) {
+                if (tbs2[tj].getAttribute("data-src") !== src) continue;
+                var tImg2 = tbs2[tj].querySelector("img");
+                if (tImg2) { var tp2 = getArtPos(c.order, "detail", src); tImg2.style.objectPosition = tp2.x + "% " + tp2.y + "%"; }
+              }
+            });
           });
         }
         /* サムネイル切替＋追加画像の削除＋ホームの立ち絵の指定 */
@@ -7597,6 +8135,7 @@
             if (img) {
               img.style.display = ""; img.src = this.getAttribute("data-src");
               img.classList.add("topalign");
+              applyDetailArtPos(img, c.order, this.getAttribute("data-src"));
             }
             var all = $("detailBody").querySelectorAll(".thumbs button");
             for (var j = 0; j < all.length; j++) all[j].classList.toggle("active", all[j] === this);
@@ -8008,10 +8547,10 @@
           + '<div class="home-bg" aria-hidden="true"></div>'
           + '<div class="home-empty">'
           + '<p class="home-empty-title mincho">まだ探索者が登録されていません</p>'
-          + '<p class="home-empty-text">いあきゃらテキストの貼り付け・ZIPの一括登録・手入力に対応しています。</p>'
+          + '<p class="home-empty-text">いあきゃらテキストの貼り付け・ファイル選択・ZIPの一括登録・手入力に対応しています。</p>'
           + '<div class="home-usage"><p class="home-usage-title">使い方</p><ol class="home-usage-list">'
           + '<li>「登録画面を開く」ボタン、または探索者一覧のいちばん最後にある「＋」から登録できます</li>'
-          + '<li>いあきゃらで出したテキストを貼り付けるだけ。ZIPならまとめて登録もできます。手入力でも大丈夫です</li>'
+          + '<li>いあきゃらで出したテキストを貼り付けるか、ファイル（.txt）を選ぶだけ。ZIPならまとめて登録もできます。手入力でも大丈夫です</li>'
           + '<li>登録した探索者は、一覧や詳細でいつでも見られます。更新したテキストを再度登録すれば上書き更新もできて、手動での編集も可能です</li>'
           + '<li>セッションのログも残せて、ココフォリアのログ出力を貼るとチャットみたいに読み返せます。YouTubeのリンクもシナリオごとにまとめられます</li>'
           + '<li>データはこの端末の中に保存されます。ときどき設定の「書き出し」でバックアップを取っておくのがおすすめです</li>'
@@ -8096,6 +8635,11 @@
         });
 
         var initial = esc(c.name.replace(/[\s　]/g, "").charAt(0) || "?");
+        var mainPos = mainImg ? getArtPos(c.order, "home", mainImg) : { x: 0, y: 0, z: 1 };
+        /* 位置のずらし（translate の px）は描画後に実寸で当てる
+           （applyHomeArtPos／refreshHomeArtPos）。ここでは拡大だけ先に
+           入れ、対象キャラの番号を data-pos-order に持たせておく */
+        var mainPosStyle = mainImg ? ' data-pos-order="' + c.order + '" style="scale:' + mainPos.z + '"' : "";
         var html = ""
           + '<div class="home-flex">'
           + '<div class="home-stage">' + homeBgHTML(c)
@@ -8113,10 +8657,9 @@
           + '<div class="home-bubble" id="homeBubble" aria-live="polite">' + esc(vLines[0]) + "</div>"
           + '<div class="home-art" role="button" tabindex="0" aria-label="タップでセリフを表示">'
           + (mainImg
-              ? '<img id="homeCharImg" class="' + (mainIsIcon ? "is-icon" : "is-art") + '" src="' + esc(mainImg) + '" alt="' + esc(c.name) + '">'
+              ? '<img id="homeCharImg" class="' + (mainIsIcon ? "is-icon" : "is-art") + '" src="' + esc(mainImg) + '" alt="' + esc(c.name) + '"' + mainPosStyle + '>'
               : '<span class="initial mincho" style="font-size:120px;color:#7ba7bc">' + initial + "</span>")
           + artNavHTML
-          + '<span class="art-hint">タップでセリフ</span>'
           + "</div>"
           + '<div class="home-nameplate">'
           + '<div class="hn-order">No.' + dispNo(c) + " / " + CHARACTERS.length + "</div>"
@@ -8255,6 +8798,7 @@
               if (hImg) {
                 hImg.src = artList[artIdx].src;
                 hImg.className = artList[artIdx].icon ? "is-icon" : "is-art";
+                applyHomeArtPos(hImg, c.order, artList[artIdx].src);
               }
               var cu = getCust(c.order);
               cu.homeArtSrc = artList[artIdx].src;
@@ -8494,6 +9038,9 @@
          横画面ではこの変数は使われないので計測自体を省く */
       function fitHomeArtClip() {
         try {
+          /* 立ち絵の位置（translate の px 換算）も実寸で当て直す。
+             横画面でも位置は使うので、切り取り計算の前に行う */
+          refreshHomeArtPos();
           if (document.body.classList.contains("land-ui")) return;
           var art = $("homeView").querySelector(".home-art");
           var card = $("homePlanBtn");
@@ -11808,6 +12355,25 @@ setTimeout(function () { self.removeAttribute("data-armed"); self.textContent = 
 rgInitReorderDrag(box);
 }
 
+/* ---------- テキストからの登録（貼り付け・.txtファイル共通） ----------
+   貼り付け欄の「読み取って登録」と、ファイル選択の両方がここを通る。
+   版の選択（自動判別／6版／7版）は貼り付け側のセグメントと共通。
+   成功したら true、名前が読み取れなければ false を返す */
+function rgRegisterFromText(text) {
+if (!text || !text.trim()) return false;
+var sys = rgPasteSys === "auto"? rgDetectSystem(text): rgPasteSys;
+var c = parseIachara(text, sys);
+if (!c.name) return false;
+var wasEmpty = CHARACTERS.length === 0;
+var updated = rgUpsertParsed(c);
+saveChars();
+rgAfterDataChange();
+renderRegList();
+toast((updated? "更新しました：": "登録しました：") + c.name + "（" + RG_SYS_LABEL[sys] + "）");
+if (wasEmpty) maybeShowFirstNotice();
+return true;
+}
+
 /* ---------- ZIP一括登録 ---------- */
 function rgZipResultHTML(results, note) {
 var ok = results.filter(function (r) { return r.ok;}).length;
@@ -12038,17 +12604,23 @@ rgSetSeg("rgFormSeg", "data-rgform", rgFormSys);
 $("rgPasteBtn").addEventListener("click", function () {
 var text = $("rgPaste").value;
 if (!text.trim()) { toast("テキストを貼ってください"); return;}
-var sys = rgPasteSys === "auto"? rgDetectSystem(text): rgPasteSys;
-var c = parseIachara(text, sys);
-if (!c.name) { toast("名前が読み取れませんでした。テキストを確認してください"); return;}
-var wasEmpty = CHARACTERS.length === 0;
-var updated = rgUpsertParsed(c);
-saveChars();
-rgAfterDataChange();
-renderRegList();
+var ok = false;
+try { ok = rgRegisterFromText(text);} catch (e) {}
+if (!ok) { toast("名前が読み取れませんでした。テキストを確認してください"); return;}
 $("rgPaste").value = "";
-toast((updated? "更新しました：": "登録しました：") + c.name + "（" + RG_SYS_LABEL[sys] + "）");
-if (wasEmpty) maybeShowFirstNotice();
+});
+$("rgTxtFile").addEventListener("change", function () {
+var f = this.files && this.files[0];
+this.value = "";
+if (!f) return;
+var reader = new FileReader();
+reader.onload = function () {
+var ok = false;
+try { ok = rgRegisterFromText(String(reader.result || ""));} catch (e) {}
+if (!ok) toast("読み取れませんでした。いあきゃらのテキストファイルか確認してください");
+};
+reader.onerror = function () { toast("ファイルを開けませんでした"); };
+reader.readAsText(f);
 });
 $("rgZipFile").addEventListener("change", function () {
 var f = this.files && this.files[0];
