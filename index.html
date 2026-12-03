@@ -9,7 +9,7 @@
          下の app-version を比べることで行う（version.json は使わない） -->
     <meta http-equiv="Cache-Control" content="no-cache" />
     <!-- 更新チェック用バージョン（JS側の APP_VERSION と必ず同じ値にすること） -->
-    <meta name="app-version" content="2026-12-03-u26" />
+    <meta name="app-version" content="2026-12-03-u27" />
     <!-- ホーム画面に追加したときはアプリとして全画面（standalone）で開く -->
     <!-- theme-color は JS の updateThemeColor が画面上部の見た目に合わせて書き換える（初期値は白基調用） -->
     <meta name="theme-color" id="metaThemeColor" content="#ffffff" />
@@ -3681,12 +3681,15 @@
       body:not(.land-ui) .tabbar { padding-bottom: env(safe-area-inset-bottom, 0px); }
 
       /* ---------- ホームのアクションボタンのアイコン ----------
-         「キャラ詳細」「ホームキャラ変更」「おまかせ配置」は文字の左に
+         「詳細」「ホーム変更」「おまかせ」は文字の左に
          アイコンを並べる（個人用と同じ見た目）。横画面（land-ui）では
          少し小さくして、文字なしアイコンボタン（回転・全画面）には
-         触れないよう専用クラス subbtn-ic の付いたボタンだけを対象にする */
+         触れないよう専用クラス subbtn-ic の付いたボタンだけを対象にする。
+         ラベルは短くし、必ず1行に収める。ボタンの行も低く（スリムに）
+         するため、この3ボタンだけ高さと余白を締める */
       .home-subbtns button.subbtn-ic {
         display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+        white-space: nowrap; min-height: 38px; padding: 5px 4px;
       }
       .home-subbtns button.subbtn-ic svg { width: 17px; height: 17px; flex: 0 0 auto; }
       body.land-ui .home-subbtns button.subbtn-ic svg { width: 15px; height: 15px; }
@@ -3710,7 +3713,7 @@
          横画面は枠連動の小さい正方形・マークのみ） */
 
       /* ---------- 横画面ホーム：下段メニュー列を消し、ガチャバナーを大きく ----------
-         【最終決定】「キャラ詳細」「ホームキャラ変更」「おまかせ配置」の
+         【最終決定】「詳細」「ホーム変更」「おまかせ」の
          3ボタンは消さない。アイコンだけにもせず、文字ラベル付きで表示する。
          消すのは下段のメニュータイル列だけで、これは下の大きいタブバーと
          役割が被るため列ごと出さない（指定はこの直下）。縦横切替ボタンは
@@ -5008,8 +5011,15 @@
             取得できない環境では何もしない。公開は index.html だけを
             置く形なので、別ファイル（version.json 等）は使わない。
          ================================================================ */
-      var APP_VERSION = "2026-12-03-u26";
-      /* 今回（u26）の内容：
+      var APP_VERSION = "2026-12-03-u27";
+      /* 今回（u27）の内容：ホームの3ボタンの名前を短くした
+         （「キャラ詳細」→「詳細」、「ホームキャラ変更」→「ホーム変更」、
+         「おまかせ配置」→「おまかせ」）。3つとも1行に収まるようにし、
+         ボタンの行の高さも低く（スリムに）した。アイコンは従来どおり。
+         表示だけの修正で、保存データは変えない。
+         お知らせは出さない（APP_UPDATE_NOTES は u22 の確定文のまま、
+         新しい文は足さない）。版番号だけのマイナーアップデート。 */
+      /* 前回（u26）の内容：
          (1) 色相環の半径方向の並びを変更（表示だけの修正で、色データは
          変えない）。半径は明度だけでなく彩度も見るようにし、色の濃い
          （彩度の高い）子ほど環の外円に近い側へ寄せる。使う半径の範囲も
@@ -8885,9 +8895,9 @@
           + '<div class="home-actions">'
           + '<button type="button" class="next-plan" id="homePlanBtn">' + nextPlanCardHTML() + "</button>"
           + '<div class="home-subbtns">'
-          + '<button type="button" id="homeDetailBtn" class="subbtn-ic" aria-label="キャラ詳細" title="キャラ詳細"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1.2-3.6 4-5.4 7.5-5.4s6.3 1.8 7.5 5.4"/></svg>キャラ詳細</button>'
-          + '<button type="button" id="homeChangeBtn" class="subbtn-ic" aria-label="ホームキャラ変更" title="ホームキャラ変更"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h13l-3-3M20 17H7l3 3"/></svg>ホームキャラ変更</button>'
-          + '<button type="button" id="homeShuffleBtn" class="subbtn-ic" aria-label="おまかせ配置" title="おまかせ配置"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="m15 15 6 6"/><path d="M4 4l5 5"/></svg>おまかせ配置</button>'
+          + '<button type="button" id="homeDetailBtn" class="subbtn-ic" aria-label="詳細" title="詳細"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1.2-3.6 4-5.4 7.5-5.4s6.3 1.8 7.5 5.4"/></svg>詳細</button>'
+          + '<button type="button" id="homeChangeBtn" class="subbtn-ic" aria-label="ホーム変更" title="ホーム変更"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h13l-3-3M20 17H7l3 3"/></svg>ホーム変更</button>'
+          + '<button type="button" id="homeShuffleBtn" class="subbtn-ic" aria-label="おまかせ" title="おまかせ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="m15 15 6 6"/><path d="M4 4l5 5"/></svg>おまかせ</button>'
           + '<button type="button" id="landToggleBtn" class="land-toggle-btn" aria-pressed="false" aria-label="横画面レイアウトに切り替える" title="横画面レイアウト切替"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9a8 8 0 0 1 14.5-3L20 7.5"/><path d="M20 3v4.5h-4.5"/><path d="M20 15a8 8 0 0 1-14.5 3L4 16.5"/><path d="M4 21v-4.5h4.5"/></svg></button>'
           + '<button type="button" id="fsToggleBtn" class="fs-toggle-btn" aria-pressed="false" aria-label="全画面表示に切り替える" title="全画面表示"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H4v5"/><path d="M15 4h5v5"/><path d="M9 20H4v-5"/><path d="M15 20h5v-5"/></svg></button>'
           + "</div></div></div>"
