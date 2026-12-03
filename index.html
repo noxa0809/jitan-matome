@@ -2920,76 +2920,76 @@
       }
       .import-body .lines-input { margin-top: 12px; }
 
-      /* ---------- 色相環（色相＝まわりの角度／明度＝上下の小さなずれ） ---------- */
-      /* 環そのものは正円。アイコンは色相の角度で正円のまわりにつき、
-         明度は上下への小さなずれとしてだけ残す（明るい色ほど少し上、
-         暗い色ほど少し下） */
+      /* ---------- 色相環（色相＝まわりの角度／明度＝中心からの距離） ---------- */
+      /* 環はステージ中央に小さく置き、切り替えボタン（イメージカラー／
+         髪色／目の色）は環の上に横並びで置く。キャラの丸い絵は各キャラ
+         の登録画像の1枚目で、色相の角度で環の外側の広い余白に並ぶ。
+         明度は環の全員に判定があり、明度が高いほど中心から遠く（外側）、
+         低いほど環の外円に近くなる（計算は renderHue 側）。近い色同士は重なったままにするが、
+         同じ場所に集まる子は少しずつずらして扇のように広げ、全員が
+         少しは見えるようにする（ずらし方は renderHue 側）。モノトーンは本当に無彩色の色だけ
+         で、彩度が低くても色みがある色はその色相で環に載せる。無彩色は
+         色相が定まらないので環のまわりには載せず、右端の細い縦バー
+         （上＝白・下＝黒）の上に明度順で並べる */
       .hue-layout {
         display: flex; gap: 8px; align-items: stretch;
         width: min(96vw, 580px); margin: 6px auto 0;
       }
-      /* 明度の目安バー：左端の縦グラデーション（上＝明るい・下＝暗い）。
+      /* 右端の明度バーの置き場：モノトーンの子がバーの上に乗るので
+         アイコンが収まる幅を取り、バー自体はその中央に細く引く。
          文字ラベルは付けない */
-      .hue-axis {
-        flex: 0 0 30px; display: flex; flex-direction: column; align-items: center;
-        padding: 2px 0;
-      }
+      .hue-axis { flex: 0 0 52px; position: relative; }
+      /* バーは細く、外枠の線は付けない */
       .hue-axis-bar {
-        flex: 1 1 auto; width: 12px; border-radius: 6px; border: 1px solid var(--line);
+        position: absolute; left: 50%; top: 2px; bottom: 2px; width: 6px;
+        transform: translateX(-50%); border-radius: 3px; border: none;
         background: linear-gradient(180deg, #ffffff 0%, #d9d9d9 45%, #6a6a6a 78%, #000000 100%);
-      }
-      /* モノトーン帯：一番左の縦の列。環には載せず、明度だけで並べる
-         （上が明るい・下が暗い。帯の地色も明度の目安） */
-      .hue-mono-col {
-        flex: 0 0 56px; display: flex; flex-direction: column; gap: 5px; padding: 2px 0;
-      }
-      .hue-mono-title {
-        font-size: 9.5px; font-weight: 800; color: var(--muted); text-align: center;
-        white-space: nowrap; line-height: 1.3;
-      }
-      .hue-mono-strip {
-        position: relative; flex: 1 1 auto; border-radius: 999px;
-        border: 1px solid var(--line);
-        background: linear-gradient(180deg, #ffffff 0%, #d9d9d9 45%, #6a6a6a 78%, #000000 100%);
-      }
-      .hue-mono-ic { width: 42px; height: 42px; border-width: 3px; }
-      @media (max-width: 480px) {
-        .hue-mono-col { flex-basis: 50px; }
-        .hue-mono-ic { width: 38px; height: 38px; }
       }
       .hue-stage { position: relative; flex: 1 1 auto; min-width: 0; aspect-ratio: 1 / 1; }
+      /* 環は中央に小さく置く（以前よりさらにひと回り小さくした）。
+         アイコンはすべて環の外側に並び、暗い色ほど環の外円のすぐ近く、
+         明るい色ほど環から離れた外側に来るので、環と暗い子のあいだは
+         狭く、明るい子ほど間が広く空く。帯は細めにする */
       .hue-ring {
-        position: absolute; z-index: 0; left: 50%; top: 50%; width: 88%; height: 88%;
+        position: absolute; z-index: 0; left: 50%; top: 50%; width: 36%; height: 36%;
         transform: translate(-50%, -50%); border-radius: 50%;
         background: conic-gradient(from 0deg, #ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000);
         box-shadow: var(--shadow);
       }
       .hue-ring::after {
-        content: ""; position: absolute; inset: 18%; border-radius: 50%;
+        content: ""; position: absolute; inset: 11%; border-radius: 50%;
         background: var(--bg); box-shadow: inset 0 0 0 1px var(--line);
       }
+      /* 色の種類（イメージカラー／髪色／目の色）の切り替えボタン。
+         環の中心ではなく、環の上に横並びで置く */
       .hue-center {
-        position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 3;
-        display: flex; gap: 5px; flex-wrap: wrap; justify-content: center; width: 56%;
+        display: flex; gap: 6px; flex-wrap: wrap; justify-content: center;
+        margin: 10px auto 2px;
       }
       .hue-center button {
-        min-height: 34px; padding: 5px 11px; border-radius: 999px; cursor: pointer; font: inherit;
+        min-height: 34px; padding: 5px 14px; border-radius: 999px; cursor: pointer; font: inherit;
         border: 1px solid var(--line); background: var(--bg); color: var(--muted);
-        font-size: 11.5px; font-weight: 800; white-space: nowrap;
+        font-size: 12.5px; font-weight: 800; white-space: nowrap;
+        box-shadow: 0 1px 4px rgba(70, 100, 115, .18);
       }
       .hue-center button.active { background: var(--ink); border-color: var(--ink); color: #ffffff; }
       .hue-ic {
-        position: absolute; z-index: 2; width: 46px; height: 46px; border-radius: 50%;
-        padding: 0; border: 3px solid var(--line); background: var(--surface2); cursor: pointer;
+        position: absolute; z-index: 2; width: 30px; height: 30px; border-radius: 50%;
+        padding: 0; border: 2.5px solid var(--line); background: var(--surface2); cursor: pointer;
         transform: translate(-50%, -50%); overflow: hidden;
         box-shadow: 0 2px 8px rgba(70, 100, 115, .3);
       }
-      .hue-ic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+      /* 丸い絵は各キャラの登録画像の1枚目：切り取らずに丸の中へ
+         収める（中央基準で）。アイコンの大きさは人数・場所・画面幅に
+         よらず全員同じで、基本は 30px（重なりで顔が隠れにくいよう
+         以前の 38px から小さくした）。拡大スライダーを上げたときだけ、
+         全員そろって少し大きくなる（renderHue が同じ px を全員に付ける） */
+      .hue-ic img { width: 100%; height: 100%; object-fit: contain; display: block; }
+      .hue-layout .hue-ic img { object-position: 50% 50% !important; }
       .hue-initial {
         width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
-        color: var(--accent); font-size: 19px; font-weight: 800;
+        color: var(--accent); font-size: 15px; font-weight: 800;
       }
-      @media (max-width: 480px) { .hue-ic { width: 42px; height: 42px; } }
       .hue-tray { display: flex; flex-wrap: wrap; gap: 6px 4px; }
       .hue-tray-ic {
         display: flex; flex-direction: column; align-items: center; gap: 3px; width: 62px;
@@ -3003,6 +3003,56 @@
       .hue-tray-name {
         font-size: 9.5px; color: var(--muted); line-height: 1.25; max-width: 62px;
         white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      }
+      /* ---------- 色相環の拡大スライダー ----------
+         画面の下の方に固定し、スクロールしても常に見えるようにする。
+         位置は下の大きなタブメニュー（.tabbar）のすぐ上（トーストと
+         同じ 86px 基準）で、タブメニューには重ならない。明度バーと
+         同じ考え方でスライダー自体に外枠は付けず、細い線の上を丸い
+         ツマミが左右に動く形にする。浮いて見えるので、後ろの内容と
+         混ざらないよう枠なしの受け面と影だけ付ける。拡大・縮小は
+         このスライダーを触ったときだけ起き、ピンチ・ホイール・
+         ドラッグでは一切変わらない。右へ動かすほど、中心からの
+         距離と扇ずらしが広がって、くっついていたアイコン同士が
+         離れて1人ずつ見えるようになる（計算は renderHue 側）。
+         色相環の画面を開いているあいだだけ出す（#playHue の中に
+         置くので、他のモードでは display:none ごと隠れる） */
+      .hue-zoombar {
+        position: fixed; left: 50%; transform: translateX(-50%);
+        bottom: calc(86px + env(safe-area-inset-bottom, 0px)); z-index: 45;
+        display: flex; align-items: center; gap: 10px;
+        width: min(94vw, 560px); padding: 9px 14px;
+        background: var(--surface); border: none; border-radius: 999px;
+        box-shadow: 0 4px 18px rgba(70, 100, 115, .28);
+      }
+      /* 固定バーに一番下の内容が隠れないよう、色相環の画面には
+         下に十分な余白を足す */
+      #playHue { padding-bottom: 170px; }
+      .hue-zoombar .z-lab { color: var(--muted); font-size: 16px; font-weight: 800; line-height: 1; flex: 0 0 auto; }
+      #hueZoomRange {
+        flex: 1 1 auto; min-width: 0; -webkit-appearance: none; appearance: none;
+        height: 6px; border: none; border-radius: 3px; outline: none; cursor: pointer;
+        background: linear-gradient(90deg, #d9d9d9, #8a97a0 55%, var(--ink));
+      }
+      #hueZoomRange::-webkit-slider-thumb {
+        -webkit-appearance: none; appearance: none;
+        width: 26px; height: 26px; border-radius: 50%;
+        background: #ffffff; border: 2px solid var(--ink);
+        box-shadow: 0 2px 6px rgba(70, 100, 115, .35); cursor: grab;
+      }
+      #hueZoomRange::-moz-range-thumb {
+        width: 22px; height: 22px; border-radius: 50%;
+        background: #ffffff; border: 2px solid var(--ink);
+        box-shadow: 0 2px 6px rgba(70, 100, 115, .35); cursor: grab;
+      }
+      #hueZoomRange::-moz-range-track {
+        height: 6px; border: none; border-radius: 3px;
+        background: linear-gradient(90deg, #d9d9d9, #8a97a0 55%, var(--ink));
+      }
+      #hueZoomReset {
+        flex: 0 0 auto; min-height: 30px; padding: 4px 12px; border-radius: 999px; cursor: pointer; font: inherit;
+        border: 1px solid var(--line); background: var(--bg); color: var(--muted);
+        font-size: 12px; font-weight: 800; white-space: nowrap;
       }
 
       /* ================================================================
@@ -3774,6 +3824,66 @@
         word-break: break-all;
       }
       .koma-output:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+
+      /* ================================================================
+         縦画面ホーム：吹き出しを廃止し、名前の横に透けたセリフを出す（最終指定）
+         ----------------------------------------------------------------
+         ・これまでの吹き出しは通常フローの段として立ち絵エリアの上に
+           置かれていたため、セリフが長いとその分だけ立ち絵エリアが
+           縮んでキャラが小さくなっていた。吹き出し（しっぽ付きの白い
+           枠）は廃止し、セリフは横画面と同じ「透けた重ね表示」に統一
+           する：通常フローから外して名前プレートの右隣に絶対配置で
+           重ね、背景の不透明度を低く（白42%）して後ろの立ち絵が
+           透けて見えるようにする。文字自体は不透明のまま読みやすく
+           保ち、白いツヤ影で絵の上でも潰れないようにする
+         ・セリフをタップすると消える（JSで .voice-hidden を付ける）。
+           立ち絵をタップすると次のセリフが再び出る
+         ・吹き出しの段が消えた分、立ち絵エリアはそのまま広がる。
+           さらに絵の箱を 124%→146% に拡大し、上端揃えのまま
+           上半身寄りの構図にする（下側は従来どおり予定カードの
+           後ろで切り取られるので、足元は出ない）
+         ・「タップでセリフ」のヒントピルはセリフ表示と重ならない
+           ようエリア右上へ移す
+         横画面（body.land-ui／force-land）には触らない
+         ================================================================ */
+      body:not(.land-ui):not(.force-land) .home-bubble {
+        position: absolute; top: auto; left: auto; right: 10px; bottom: 14px;
+        width: min(56%, 320px); max-width: none; max-height: 46%;
+        margin: 0; align-self: auto; z-index: 7; overflow: hidden;
+        background: rgba(255, 255, 255, .42);
+        -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+        border: 1px solid rgba(255, 255, 255, .55); border-radius: 12px;
+        box-shadow: 0 4px 14px rgba(70, 100, 115, .14);
+        padding: 8px 11px;
+        font-size: 12.5px; line-height: 1.55; color: var(--ink);
+        text-shadow: 0 1px 3px rgba(255, 255, 255, .85), 0 0 2px rgba(255, 255, 255, .9);
+        cursor: pointer; pointer-events: auto;
+        -webkit-tap-highlight-color: transparent;
+        transition: opacity .22s ease, transform .22s ease;
+      }
+      body:not(.land-ui):not(.force-land) .home-bubble::before {
+        content: "VOICE"; display: block; font-size: 9px; font-weight: 800;
+        letter-spacing: .28em; color: var(--accent); margin-bottom: 2px; text-shadow: none;
+      }
+      body:not(.land-ui):not(.force-land) .home-bubble::after { content: none; display: none; }
+      body:not(.land-ui):not(.force-land) .home-bubble.voice-hidden {
+        opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(4px);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        body:not(.land-ui):not(.force-land) .home-bubble { transition: none; }
+      }
+      body.ui-dark:not(.land-ui):not(.force-land) .home-bubble {
+        background: rgba(28, 32, 38, .42); border-color: rgba(255, 255, 255, .25);
+        text-shadow: 0 1px 3px rgba(0, 0, 0, .65), 0 0 2px rgba(0, 0, 0, .8);
+      }
+      /* 立ち絵を大きく＋上半身寄りに（箱の拡大。上端揃えは維持） */
+      body:not(.land-ui):not(.force-land) .home-art img {
+        width: 146%; height: calc(146% + 200px);
+      }
+      /* ヒントピルはセリフ表示と重ならない右上へ */
+      body:not(.land-ui):not(.force-land) .home-art .art-hint {
+        top: 8px; bottom: auto; left: auto; right: 10px;
+      }
     </style>
   </head>
   <body class="view-home">
@@ -4163,24 +4273,30 @@
       </div>
       <!-- ======== 色相環 ======== -->
       <div class="play-wrap" id="playHue" style="display:none">
-        <p class="play-hint">色は各キャラの「カラー設定」で行えます</p>
+        <p class="play-hint">色は各キャラの「カラー設定」で行えます。下のバーでアイコンを広げられます</p>
+        <div class="hue-center" id="hueCenter">
+          <button type="button" data-hueslot="image">イメージカラー</button>
+          <button type="button" data-hueslot="hair">髪色</button>
+          <button type="button" data-hueslot="eye">目の色</button>
+        </div>
         <div class="hue-layout">
-          <div class="hue-mono-col" id="hueMonoCol" style="display:none">
-            <div class="hue-mono-title">モノトーン</div>
-            <div class="hue-mono-strip" id="hueMono"></div>
-          </div>
-          <div class="hue-axis" aria-hidden="true">
-            <div class="hue-axis-bar"></div>
-          </div>
           <div class="hue-stage" id="hueStage">
             <div class="hue-ring"></div>
-            <div class="hue-center" id="hueCenter">
-              <button type="button" data-hueslot="image">イメージカラー</button>
-              <button type="button" data-hueslot="hair">髪色</button>
-              <button type="button" data-hueslot="eye">目の色</button>
-            </div>
             <div id="hueIcons"></div>
           </div>
+          <div class="hue-axis">
+            <div class="hue-axis-bar" aria-hidden="true"></div>
+            <div id="hueMonoIcons"></div>
+          </div>
+        </div>
+        <!-- 拡大スライダー：画面の下の方（タブメニューの直上）に固定表示。
+             CSS で position:fixed にしてあるので、ここに置いても表示位置は
+             常に画面下部になる。拡大・縮小はこのスライダーだけ -->
+        <div class="hue-zoombar">
+          <span class="z-lab" aria-hidden="true">−</span>
+          <input type="range" id="hueZoomRange" min="1" max="2.6" step="0.01" value="1" aria-label="色相環の拡大">
+          <span class="z-lab" aria-hidden="true">＋</span>
+          <button type="button" id="hueZoomReset" style="display:none">もとに戻す</button>
         </div>
         <div class="tray-label" style="margin-top:12px">まだ色が設定されていない探索者</div>
         <div class="hue-tray" id="hueTray"></div>
@@ -8112,10 +8228,21 @@
             var b = $("homeBubble");
             if (!b) return;
             b.textContent = vLines[vIdx];
+            /* セリフがタップで消されているときは、立ち絵タップで次のセリフを出し直す */
+            b.classList.remove("voice-hidden");
             b.classList.remove("pop");
             void b.offsetWidth;
             b.classList.add("pop");
           };
+          /* セリフ表示そのもののタップでセリフを消す（縦画面の透けた重ね表示用。
+             横画面では pointer-events:none のためこのハンドラは発火しない） */
+          var hbub = $("homeBubble");
+          if (hbub) {
+            hbub.addEventListener("click", function (e) {
+              e.stopPropagation();
+              hbub.classList.add("voice-hidden");
+            });
+          }
           hart.addEventListener("click", function () {
             if (suppressTap) { suppressTap = false; return; }
             sayNext();
@@ -8867,6 +8994,32 @@
          色相環（あそぶタブの追加モード）
          ================================================================ */
       var hueSlot = "image";
+      /* 拡大スライダーの倍率（1〜2.6）。変えるのは下部固定のスライダー
+         だけで、ピンチ・ホイール・ドラッグでは変わらない。倍率が上がる
+         ほど「中心からの距離」と「扇ずらしの幅」を広げ、くっついて
+         いたアイコン同士が離れて1人ずつ見えるようにする。画面全体を
+         そのまま拡大する方式ではないので、端の子が画面外へ消えたり
+         はしない。保存データには触らず、表示のたびに計算するだけ */
+      var hueZoom = 1;
+      function hueIconPx() { return Math.round(30 * (1 + (hueZoom - 1) * 0.4)); }
+      /* 半径の広げ直し：環の外円（半径約19%）に近い側ほど大きく広げ、
+         ステージの縁（46.5%）で止まる。倍率1では元の半径そのまま */
+      function hueSpreadRadius(r) {
+        if (hueZoom <= 1) return r;
+        var lo = 19, hi = 46.5;
+        var t = (r - lo) / (hi - lo);
+        if (t < 0) t = 0; else if (t > 1) t = 1;
+        return lo + (hi - lo) * (1 - Math.pow(1 - t, hueZoom));
+      }
+      /* モノトーンの縦位置も同じ考え方で広げる（範囲は 4〜96%） */
+      function hueSpreadMono(my) {
+        if (hueZoom <= 1) return my;
+        var t = (my - 4) / 92;
+        if (t < 0) t = 0; else if (t > 1) t = 1;
+        return 4 + 92 * (1 - Math.pow(1 - t, hueZoom));
+      }
+      /* 扇ずらしの幅の倍率：広げるほど重なりの塊もほぐす */
+      function hueFanSpread() { return 1 + (hueZoom - 1) * 0.9; }
       function renderHue() {
         var iconsBox = $("hueIcons");
         if (!iconsBox) return;
@@ -8878,109 +9031,69 @@
           if (col) {
             var hsv = hexToHsv(col);
             var item = { c: c, col: col, hue: hsv.h, sat: hsv.s, bri: hsv.v };
-            /* モノトーン（彩度がほぼない白・黒・グレー系）は色相が定まらないので
-               環には載せず、一番左の帯へ回す。帯では明度だけを見る */
-            if (hsv.s < 0.12) mono.push(item);
+            /* モノトーンは「本当に無彩色」（白・黒・純粋なグレー）だけ。
+               彩度が低くても少しでも色みがある色はモノトーン扱いにせず、
+               その色相で環のまわりに置く。彩度ほぼ0の色は色相が定まら
+               ないので、右端の明度バーの上に明度順で置く */
+            if (hsv.s < 0.02) mono.push(item);
             else placed.push(item);
           } else unset.push(c);
         });
         placed.sort(function (a, b) { return (a.hue - b.hue) || (a.c.order - b.c.order); });
-        /* 配置：色相＝正円のまわりの角度（横・縦とも同じ半径で正円に並ぶ）。
-           明度は上下への小さなずれとしてだけ残す（明るい色ほど少し上、
-           暗い色ほど少し下）。環そのものは正円のまま */
+        /* 配置：色相＝正円のまわりの角度、明度＝中心からの距離。
+           明度が高い色ほど半径を大きくして外側へ、低い色ほど半径を
+           小さくして内側（環の外円のすぐ近く）へ置く。半径は明度0で
+           24.5%、明度1で44%：環（直径36%＝半径18%）のすぐ外側から
+           ステージの縁近くまでを使う。アイコンの大きさは人数や場所に
+           よらず全員いつも同じ。保存済みの色から表示のたびに計算する
+           だけなので、登録し直さなくても全員に反映される */
         placed.forEach(function (p) {
           var rad = p.hue * Math.PI / 180;
-          p.x = 50 + 42 * Math.sin(rad);
-          p.y = 50 - 42 * Math.cos(rad) - (p.bri - 0.5) * 14;
+          var radius = hueSpreadRadius(24.5 + p.bri * 19.5);
+          p.x = 50 + radius * Math.sin(rad);
+          p.y = 50 - radius * Math.cos(rad);
         });
-        /* 近すぎるアイコン同士は少しだけ押し広げて重なりをほどく
-           （元の色相・明度の位置からは大きく動かさない） */
-        for (var it = 0; it < 60; it++) {
-          var moved = false;
-          for (var i = 0; i < placed.length; i++) {
-            for (var j = i + 1; j < placed.length; j++) {
-              var a = placed[i], b = placed[j];
-              var dx = b.x - a.x, dy = b.y - a.y;
-              var dist = Math.sqrt(dx * dx + dy * dy);
-              if (dist < 10.5) {
-                if (dist < 0.01) { dx = (j % 2 ? 1 : -1); dy = 0.6; dist = Math.sqrt(dx * dx + dy * dy); }
-                var push = (10.5 - dist) / 2 + 0.1;
-                var ux = dx / dist, uy = dy / dist;
-                a.x -= ux * push; a.y -= uy * push;
-                b.x += ux * push; b.y += uy * push;
-                moved = true;
-              }
-            }
-          }
-          placed.forEach(function (p) {
-            p.x = Math.max(6.5, Math.min(93.5, p.x));
-            p.y = Math.max(6.5, Math.min(93.5, p.y));
-          });
-          if (!moved) break;
-        }
-        /* モノトーン帯の配置：横は帯の真ん中で固定し、縦だけを明度で決める
-           （明度100%＝一番上、0%＝一番下）。明度が近い同士は縦に少しずらして重なりをほどく。
-           人数が多くて明度どおりに置くと収まらないときは、明度の順番（明るい順＝上から）を
-           保ったまま等間隔に並べ替える */
+        /* 同じ場所に集まる子は、完全に隠れてしまわないよう扇のように
+           少しずつずらす。重なり自体は残したいので、ずらし幅はアイコン
+           の直径より小さくして「少しはみ出す」程度にとどめる。ずらす
+           向きはその場所での環に沿う向き（色相が進む向き）を主にし、
+           外側へも少しだけ広げる。大きさは全員一定のまま変えない */
+        fanHueIcons(placed);
+        /* モノトーンの配置：色相が定まらないので環のまわりには載せず、
+           右端の細い明度バー（上＝白・下＝黒）の上に置く。縦位置は明度
+           から決め、明度が近い子同士は環側と同じく少しずつ縦にずらして
+           扇状に重ねる。保存済みの色から表示のたびに計算するだけなの
+           で、登録し直さなくても全員に反映される */
         mono.sort(function (a, b) { return (b.bri - a.bri) || (a.c.order - b.c.order); });
-        if (mono.length > 8) {
-          mono.forEach(function (p, idx) {
-            p.x = 50;
-            p.y = mono.length === 1 ? 50 : 7 + idx * (86 / (mono.length - 1));
-          });
-        } else {
-          mono.forEach(function (p) {
-            p.x = 50;
-            p.y = 7 + (1 - p.bri) * 86;
-          });
-          for (var mit = 0; mit < 80; mit++) {
-            var mmoved = false;
-            for (var mi = 1; mi < mono.length; mi++) {
-              if (mono[mi].y - mono[mi - 1].y < 11) { mono[mi].y = mono[mi - 1].y + 11; mmoved = true; }
-            }
-            if (mono.length && mono[mono.length - 1].y > 93) {
-              var over = mono[mono.length - 1].y - 93;
-              mono.forEach(function (p) { p.y -= over; });
-              if (mono[0].y < 7) {
-                var under = 7 - mono[0].y;
-                mono.forEach(function (p) { p.y += under; });
-              }
-              mmoved = true;
-            }
-            if (mono.length && mono[0].y < 7) {
-              var under2 = 7 - mono[0].y;
-              mono.forEach(function (p) { p.y += under2; });
-              mmoved = true;
-            }
-            if (!mmoved) break;
-          }
-          mono.forEach(function (p) { p.y = Math.max(7, Math.min(93, p.y)); });
-        }
+        mono.forEach(function (p) { p.my = hueSpreadMono(6 + (1 - p.bri) * 88); });
+        fanMonoIcons(mono);
+        var icPx = hueIconPx();
         var html = "";
         placed.forEach(function (p) {
           var briPct = Math.round(p.bri * 100);
-          html += '<button type="button" class="hue-ic" data-order="' + p.c.order + '" title="' + esc(p.c.name) + " " + esc(p.col) + " 明度" + briPct + '%" style="left:' + p.x.toFixed(1) + "%;top:" + p.y.toFixed(1) + "%;border-color:" + esc(p.col) + '">'
-            + (p.c.icons && p.c.icons[0]
-                ? '<img src="' + esc(p.c.icons[0]) + '" alt="' + esc(p.c.name) + '" loading="lazy">'
+          /* 丸い絵は立ち絵ではなく、各キャラの登録画像の1枚目 */
+          var art = (p.c.icons && p.c.icons[0]) || "";
+          html += '<button type="button" class="hue-ic" data-order="' + p.c.order + '" title="' + esc(p.c.name) + " " + esc(p.col) + " 明度" + briPct + '%" style="left:' + p.x.toFixed(1) + "%;top:" + p.y.toFixed(1) + "%;width:" + icPx + "px;height:" + icPx + "px;border-color:" + esc(p.col) + '">'
+            + (art
+                ? '<img src="' + esc(art) + '" alt="' + esc(p.c.name) + '" loading="lazy">'
                 : '<span class="hue-initial">' + esc(p.c.name.replace(/[\s　]/g, "").charAt(0) || "?") + "</span>")
             + "</button>";
         });
+        /* モノトーンは右端の明度バーの上に描く（上＝明るい・下＝暗い）。
+           丸い絵は色相側と同じく各キャラの登録画像の1枚目 */
+        var monoHtml = "";
+        mono.forEach(function (p) {
+          var briPct = Math.round(p.bri * 100);
+          var art = (p.c.icons && p.c.icons[0]) || "";
+          monoHtml += '<button type="button" class="hue-ic" data-order="' + p.c.order + '" title="' + esc(p.c.name) + " " + esc(p.col) + " モノトーン 明度" + briPct + '%" style="left:50%;top:' + p.my.toFixed(1) + "%;width:" + icPx + "px;height:" + icPx + "px;border-color:" + esc(p.col) + '">'
+            + (art
+                ? '<img src="' + esc(art) + '" alt="' + esc(p.c.name) + '" loading="lazy">'
+                : '<span class="hue-initial">' + esc(p.c.name.replace(/[\s\u3000]/g, "").charAt(0) || "?") + "</span>")
+            + "</button>";
+        });
+        var monoBox = $("hueMonoIcons");
+        if (monoBox) monoBox.innerHTML = monoHtml;
         iconsBox.innerHTML = html;
-        var monoBox = $("hueMono");
-        var monoCol = $("hueMonoCol");
-        if (monoBox && monoCol) {
-          var mhtml = "";
-          mono.forEach(function (p) {
-            var briPct = Math.round(p.bri * 100);
-            mhtml += '<button type="button" class="hue-ic hue-mono-ic" data-order="' + p.c.order + '" title="' + esc(p.c.name) + " " + esc(p.col) + " モノトーン 明度" + briPct + '%" style="left:' + p.x.toFixed(1) + "%;top:" + p.y.toFixed(1) + "%;border-color:" + esc(p.col) + '">'
-              + (p.c.icons && p.c.icons[0]
-                  ? '<img src="' + esc(p.c.icons[0]) + '" alt="' + esc(p.c.name) + '" loading="lazy">'
-                  : '<span class="hue-initial">' + esc(p.c.name.replace(/[\s　]/g, "").charAt(0) || "?") + "</span>")
-              + "</button>";
-          });
-          monoBox.innerHTML = mhtml;
-          monoCol.style.display = mono.length ? "flex" : "none";
-        }
         $("hueTray").innerHTML = unset.length
           ? unset.map(function (c) {
               return '<button type="button" class="hue-tray-ic" data-order="' + c.order + '" title="' + esc(c.name) + '">'
@@ -8992,10 +9105,84 @@
           : '<span class="mini-note">全員設定ずみです</span>';
         var btns = $("hueCenter").querySelectorAll("button");
         for (var b = 0; b < btns.length; b++) btns[b].classList.toggle("active", btns[b].getAttribute("data-hueslot") === hueSlot);
+        /* 拡大スライダーと「もとに戻す」の表示を現在の倍率に合わせる */
+        var zr = $("hueZoomRange");
+        if (zr && document.activeElement !== zr) zr.value = hueZoom;
+        var zb = $("hueZoomReset");
+        if (zb) zb.style.display = hueZoom > 1.01 ? "" : "none";
         var all = $("playHue").querySelectorAll("[data-order]");
         for (var i = 0; i < all.length; i++) {
           all[i].addEventListener("click", function () { openDetail(parseInt(this.getAttribute("data-order"), 10)); });
         }
+      }
+
+      /* ---------- 色相環：同じ場所に集まる子の扇ずらし ----------
+         重なり自体は楽しみたいので残しつつ、同じ場所に集まった子が
+         完全に隠れてしまわないよう、環に沿う向きへ少しずつずらして
+         扇のように広げる。ずらし幅はアイコンの直径より小さく、全員が
+         少しはみ出して見える程度にとどめる。ステージ幅から直径の
+         割合を求めるので、画面の広さが変わっても見え方は同じになる。
+         アイコンの大きさ自体は全員一定のまま変えない */
+      function hueStageSize() {
+        var st = $("hueStage");
+        var w = st ? st.clientWidth : 0;
+        if (!w) w = Math.max(200, Math.min(window.innerWidth * 0.96, 580) - 60);
+        return w;
+      }
+      function fanHueIcons(placed) {
+        var dia = hueIconPx() / hueStageSize() * 100;   /* アイコン直径（ステージ幅に対する%） */
+        var near = dia * 0.6;                  /* この距離以内なら「同じ場所」の仲間 */
+        var clusters = [];
+        placed.forEach(function (p) {
+          var cl = null;
+          for (var i = 0; i < clusters.length; i++) {
+            var a = clusters[i].anchor;
+            if (Math.hypot(p.x - a.x, p.y - a.y) < near) { cl = clusters[i]; break; }
+          }
+          if (!cl) { cl = { anchor: { x: p.x, y: p.y }, items: [] }; clusters.push(cl); }
+          cl.items.push(p);
+        });
+        clusters.forEach(function (cl) {
+          var n = cl.items.length;
+          if (n < 2) return;
+          /* 人数が多い塊でも広がりすぎないよう、扇の幅は直径の約2.2個分まで。
+             拡大スライダーを上げたときは、その分だけ扇も広げてほぐす */
+          var step = Math.min(dia * 0.38, dia * 2.2 / (n - 1)) * hueFanSpread();
+          var th = Math.atan2(cl.anchor.x - 50, 50 - cl.anchor.y);
+          var tx = Math.cos(th), ty = Math.sin(th);    /* 環に沿う向き（色相が進む向き） */
+          var rx = Math.sin(th), ry = -Math.cos(th);   /* 中心から外向き */
+          cl.items.forEach(function (p, i) {
+            var k = i - (n - 1) / 2;
+            p.x += tx * k * step + rx * Math.abs(k) * step * 0.3;
+            p.y += ty * k * step + ry * Math.abs(k) * step * 0.3;
+            p.x = Math.min(95, Math.max(5, p.x));
+            p.y = Math.min(95, Math.max(5, p.y));
+          });
+        });
+      }
+      /* モノトーン側の扇ずらし：バーは縦一列なので、明度が近い子を
+         縦方向に少しずつずらす。並び順は明度順のまま */
+      function fanMonoIcons(mono) {
+        var dia = hueIconPx() / hueStageSize() * 100;   /* バーの高さ＝ステージの一辺 */
+        var near = dia * 0.6;
+        var clusters = [];
+        mono.forEach(function (p) {
+          var cl = null;
+          for (var i = 0; i < clusters.length; i++) {
+            if (Math.abs(p.my - clusters[i].anchor) < near) { cl = clusters[i]; break; }
+          }
+          if (!cl) { cl = { anchor: p.my, items: [] }; clusters.push(cl); }
+          cl.items.push(p);
+        });
+        clusters.forEach(function (cl) {
+          var n = cl.items.length;
+          if (n < 2) return;
+          var step = Math.min(dia * 0.38, dia * 2.2 / (n - 1)) * hueFanSpread();
+          cl.items.forEach(function (p, i) {
+            var k = i - (n - 1) / 2;
+            p.my = Math.min(96, Math.max(4, p.my + k * step));
+          });
+        });
       }
 
       /* ---------- あそぶコーナー：モード切替 ---------- */
@@ -10562,6 +10749,24 @@
       for (var hb = 0; hb < hueBtns.length; hb++) {
         hueBtns[hb].addEventListener("click", function () {
           hueSlot = this.getAttribute("data-hueslot");
+          renderHue();
+        });
+      }
+      /* 色相環の拡大・縮小は、下部固定のスライダーを触ったときだけ。
+         ドラッグ中（input のたび）に描き直して、うにうに動かす感覚で
+         広がり方が変わるようにする */
+      var hueZoomEl = $("hueZoomRange");
+      if (hueZoomEl) {
+        hueZoomEl.addEventListener("input", function () {
+          hueZoom = parseFloat(this.value) || 1;
+          renderHue();
+        });
+      }
+      var hueZoomResetEl = $("hueZoomReset");
+      if (hueZoomResetEl) {
+        hueZoomResetEl.addEventListener("click", function () {
+          hueZoom = 1;
+          if (hueZoomEl) hueZoomEl.value = "1";
           renderHue();
         });
       }
