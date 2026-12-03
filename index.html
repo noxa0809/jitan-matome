@@ -9,7 +9,7 @@
          下の app-version を比べることで行う（version.json は使わない） -->
     <meta http-equiv="Cache-Control" content="no-cache" />
     <!-- 更新チェック用バージョン（JS側の APP_VERSION と必ず同じ値にすること） -->
-    <meta name="app-version" content="2026-12-03-u22" />
+    <meta name="app-version" content="2026-12-03-u23" />
     <!-- ホーム画面に追加したときはアプリとして全画面（standalone）で開く -->
     <!-- theme-color は JS の updateThemeColor が画面上部の見た目に合わせて書き換える（初期値は白基調用） -->
     <meta name="theme-color" id="metaThemeColor" content="#ffffff" />
@@ -4460,8 +4460,11 @@
           <span class="z-lab" aria-hidden="true">＋</span>
           <button type="button" id="hueZoomReset" style="display:none">もとに戻す</button>
         </div>
-        <div class="tray-label" style="margin-top:12px">まだ色が設定されていない探索者</div>
-        <div class="hue-tray" id="hueTray"></div>
+        <!-- 未設定の子がいないときは、この枠ごと非表示にする（renderHue） -->
+        <div id="hueUnsetBox">
+          <div class="tray-label" style="margin-top:12px">まだ色が設定されていない探索者</div>
+          <div class="hue-tray" id="hueTray"></div>
+        </div>
       </div>
     </div>
 
@@ -5002,8 +5005,13 @@
             取得できない環境では何もしない。公開は index.html だけを
             置く形なので、別ファイル（version.json 等）は使わない。
          ================================================================ */
-      var APP_VERSION = "2026-12-03-u22";
-      /* 今回（u22）の内容：お知らせ文を差し替えた。ティア表・4象限の
+      var APP_VERSION = "2026-12-03-u23";
+      /* 今回（u23）の内容：色相環の下の「まだ色が設定されていない
+         探索者」の欄を、全員設定ずみのときは欄ごと非表示にした
+         （今までは「全員設定ずみです」と出ていた）。
+         お知らせは出さない（APP_UPDATE_NOTES は u22 の確定文のまま、
+         新しい文は足さない）。版番号だけのマイナーアップデート。 */
+      /* 前回（u22）の内容：お知らせ文を差し替えた。ティア表・4象限の
          お題対応（u19）と、画像保存でプレビューが出るようになった点
          （u20〜u21 の修正）を合わせた3文。文面はユーザーの確認が
          取れた確定文をそのまま APP_UPDATE_NOTES に入れてある。 */
@@ -10039,11 +10047,16 @@
           pruneHueBox(monoBox, mono.map(function (p) { return p.c.order; }));
         }
         var trayBox = $("hueTray");
+        var unsetBox = $("hueUnsetBox");
         if (unset.length) {
+          if (unsetBox) unsetBox.style.display = "";
           unset.forEach(function (c) { trayBox.appendChild(hueTrayEl(c)); });
           pruneHueBox(trayBox, unset.map(function (c) { return c.order; }));
         } else {
-          trayBox.innerHTML = '<span class="mini-note">全員設定ずみです</span>';
+          /* 全員設定ずみのときは「まだ色が設定されていない探索者」の
+             欄ごと表示を消す（見出しも含めて非表示） */
+          pruneHueBox(trayBox, []);
+          if (unsetBox) unsetBox.style.display = "none";
         }
         var btns = $("hueCenter").querySelectorAll("button");
         for (var b = 0; b < btns.length; b++) btns[b].classList.toggle("active", btns[b].getAttribute("data-hueslot") === hueSlot);
