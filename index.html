@@ -9,7 +9,7 @@
          下の app-version を比べることで行う（version.json は使わない） -->
     <meta http-equiv="Cache-Control" content="no-cache" />
     <!-- 更新チェック用バージョン（JS側の APP_VERSION と必ず同じ値にすること） -->
-    <meta name="app-version" content="2026-12-03-u23" />
+    <meta name="app-version" content="2026-12-03-u24" />
     <!-- ホーム画面に追加したときはアプリとして全画面（standalone）で開く -->
     <!-- theme-color は JS の updateThemeColor が画面上部の見た目に合わせて書き換える（初期値は白基調用） -->
     <meta name="theme-color" id="metaThemeColor" content="#ffffff" />
@@ -3041,10 +3041,10 @@
          明度は環の全員に判定があり、明度が高いほど中心から遠く（外側）、
          低いほど環の外円に近くなる（計算は renderHue 側）。近い色同士は重なったままにするが、
          同じ場所に集まる子は少しずつずらして扇のように広げ、全員が
-         少しは見えるようにする（ずらし方は renderHue 側）。モノトーンは本当に無彩色の色だけ
-         で、彩度が低くても色みがある色はその色相で環に載せる。無彩色は
-         色相が定まらないので環のまわりには載せず、右端の細い縦バー
-         （上＝白・下＝黒）の上に明度順で並べる */
+         少しは見えるようにする（ずらし方は renderHue 側）。無彩色寄りの色
+         （彩度がごく低い色と、とても暗くて色のばらつきが小さい色）は
+         色相が定まらない／ブレやすいので環のまわりには載せず、右端の
+         細い縦バー（上＝白・下＝黒）の上に明度順で並べる */
       .hue-layout {
         display: flex; gap: 8px; align-items: stretch;
         width: min(96vw, 580px); margin: 6px auto 0;
@@ -4456,7 +4456,7 @@
              常に画面下部になる。拡大・縮小はこのスライダーだけ -->
         <div class="hue-zoombar">
           <span class="z-lab" aria-hidden="true">−</span>
-          <input type="range" id="hueZoomRange" min="1" max="2.6" step="0.01" value="1" aria-label="色相環の拡大">
+          <input type="range" id="hueZoomRange" min="1" max="2.6" step="0.01" value="1.96" aria-label="色相環の拡大">
           <span class="z-lab" aria-hidden="true">＋</span>
           <button type="button" id="hueZoomReset" style="display:none">もとに戻す</button>
         </div>
@@ -5005,8 +5005,22 @@
             取得できない環境では何もしない。公開は index.html だけを
             置く形なので、別ファイル（version.json 等）は使わない。
          ================================================================ */
-      var APP_VERSION = "2026-12-03-u23";
-      /* 今回（u23）の内容：色相環の下の「まだ色が設定されていない
+      var APP_VERSION = "2026-12-03-u24";
+      /* 今回（u24）の内容：色相環の表示だけの修正（色データは変えない）。
+         (1) アイコンの広がる範囲を環のすぐ外〜ステージ端近くまで広げ、
+         重なった子の扇の開きも大きくした（茶・金・黒が右上に団子状に
+         固まる問題への対処）。
+         (2) 無彩色寄りの判定を広げ（彩度がごく低い色／とても暗くて
+         色のばらつきが小さい色も対象）、白・銀・黒などは右端の
+         明度バーに明るさ順で並べるようにした。
+         (3) 開いた時点からスライダー60%相当（倍率1.96）でほどよく
+         離れた状態で表示し、左端に戻せば元の位置に戻る。広げ具合は
+         タブ切り替えでも保持する。
+         (4) 広げた先の範囲に内側の余白を残し、スライダー最大でも
+         アイコンが端に張り付かないようにした。
+         お知らせは出さない（APP_UPDATE_NOTES は u22 の確定文のまま、
+         新しい文は足さない）。版番号だけのマイナーアップデート。 */
+      /* 前回（u23）の内容：色相環の下の「まだ色が設定されていない
          探索者」の欄を、全員設定ずみのときは欄ごと非表示にした
          （今までは「全員設定ずみです」と出ていた）。
          お知らせは出さない（APP_UPDATE_NOTES は u22 の確定文のまま、
@@ -9877,27 +9891,51 @@
          ほど「中心からの距離」と「扇ずらしの幅」を広げ、くっついて
          いたアイコン同士が離れて1人ずつ見えるようにする。画面全体を
          そのまま拡大する方式ではないので、端の子が画面外へ消えたり
-         はしない。保存データには触らず、表示のたびに計算するだけ */
-      var hueZoom = 1;
+         はしない。保存データには触らず、表示のたびに計算するだけ。
+         初期値はスライダー60%相当の 1.96 で、開いた時点からほどよく
+         離れた状態にする（左端の1に戻せば元の位置に戻る） */
+      /* 初期値はスライダー60%相当（1〜2.6 の 60%＝1.96）：開いた時点から
+         ほどよく離れた状態で表示する。スライダーを左端（倍率1）に戻せば
+         元の位置に戻る。この変数はタブ切り替えではリセットしないので、
+         広げ具合は切り替え後もそのまま保持される */
+      var hueZoom = 1.96;
       function hueIconPx() { return Math.round(30 * (1 + (hueZoom - 1) * 0.4)); }
       /* 半径の広げ直し：環の外円（半径約19%）に近い側ほど大きく広げ、
-         ステージの縁（46.5%）で止まる。倍率1では元の半径そのまま */
+         広げた先はステージの縁から内側に余白を残した 44% で止める
+         （スライダー最大でもアイコンが端に張り付かないようにする）。
+         倍率1では元の半径そのまま */
       function hueSpreadRadius(r) {
         if (hueZoom <= 1) return r;
-        var lo = 19, hi = 46.5;
+        var lo = 19.5, hi = 44;
         var t = (r - lo) / (hi - lo);
         if (t < 0) t = 0; else if (t > 1) t = 1;
         return lo + (hi - lo) * (1 - Math.pow(1 - t, hueZoom));
       }
-      /* モノトーンの縦位置も同じ考え方で広げる（範囲は 4〜96%） */
+      /* モノトーンの縦位置も同じ考え方で広げる（範囲は上下とも
+         内側に余白を残した 6〜94%） */
       function hueSpreadMono(my) {
         if (hueZoom <= 1) return my;
-        var t = (my - 4) / 92;
+        var t = (my - 6) / 88;
         if (t < 0) t = 0; else if (t > 1) t = 1;
-        return 4 + 92 * (1 - Math.pow(1 - t, hueZoom));
+        return 6 + 88 * (1 - Math.pow(1 - t, hueZoom));
       }
-      /* 扇ずらしの幅の倍率：広げるほど重なりの塊もほぐす */
-      function hueFanSpread() { return 1 + (hueZoom - 1) * 0.9; }
+      /* 扇ずらしの幅の倍率：広げるほど重なりの塊も大きくほぐす */
+      function hueFanSpread() { return 1 + (hueZoom - 1) * 1.4; }
+      /* 無彩色寄りかどうかの判定：彩度がごく低い色に加えて、とても
+         暗くて色のばらつき（RGBの最大−最小）が小さい色も無彩色寄り
+         とする。暗い色は彩度や色相の計算がブレやすく、そのまま環に
+         載せると白・銀・黒などが変な色相で散ってしまうため、そうした
+         色は右端の明度バーに明るさ順で並べる。色データ自体は変えず、
+         表示の振り分けだけの判定 */
+      function hueIsMono(hsv, col) {
+        if (hsv.s < 0.13) return true;
+        var rgb = hexToRgb(col);
+        if (rgb) {
+          var mx = Math.max(rgb.r, rgb.g, rgb.b), mn = Math.min(rgb.r, rgb.g, rgb.b);
+          if (hsv.v < 0.28 && (mx - mn) < 42) return true;
+        }
+        return false;
+      }
       /* ---------- 色相環：アイコン要素の使い回し ----------
          スロット（イメカラ／髪色／目の色）の切り替えや拡大スライダーで
          描き直すたびに innerHTML で作り直すと、<img> が毎回読み込み直しに
@@ -9975,11 +10013,11 @@
           if (col) {
             var hsv = hexToHsv(col);
             var item = { c: c, col: col, hue: hsv.h, sat: hsv.s, bri: hsv.v };
-            /* モノトーンは「本当に無彩色」（白・黒・純粋なグレー）だけ。
-               彩度が低くても少しでも色みがある色はモノトーン扱いにせず、
-               その色相で環のまわりに置く。彩度ほぼ0の色は色相が定まら
-               ないので、右端の明度バーの上に明度順で置く */
-            if (hsv.s < 0.02) mono.push(item);
+            /* 無彩色寄りの色（白・銀・黒など）は色相が定まらない／
+               ブレやすいので環のまわりには載せず、右端の明度バーの
+               上に明度順で置く。判定は hueIsMono（彩度がごく低い色と、
+               とても暗くて色のばらつきが小さい色） */
+            if (hueIsMono(hsv, col)) mono.push(item);
             else placed.push(item);
           } else unset.push(c);
         });
@@ -9987,13 +10025,16 @@
         /* 配置：色相＝正円のまわりの角度、明度＝中心からの距離。
            明度が高い色ほど半径を大きくして外側へ、低い色ほど半径を
            小さくして内側（環の外円のすぐ近く）へ置く。半径は明度0で
-           24.5%、明度1で44%：環（直径36%＝半径18%）のすぐ外側から
-           ステージの縁近くまでを使う。アイコンの大きさは人数や場所に
-           よらず全員いつも同じ。保存済みの色から表示のたびに計算する
-           だけなので、登録し直さなくても全員に反映される */
+           21%、明度1で44.5%：環（直径36%＝半径18%）のすぐ外側から
+           ステージの縁近くまでの余白を広く使う（茶・金・黒のように
+           暗めの色が環の近くに固まりすぎないように）。広げ直し
+           （hueSpreadRadius）でさらに外へ広がり、広げた先は縁から
+           内側に余白を残した範囲で止まる。アイコンの大きさは人数や
+           場所によらず全員いつも同じ。保存済みの色から表示のたびに
+           計算するだけなので、登録し直さなくても全員に反映される */
         placed.forEach(function (p) {
           var rad = p.hue * Math.PI / 180;
-          var radius = hueSpreadRadius(24.5 + p.bri * 19.5);
+          var radius = hueSpreadRadius(21 + p.bri * 23.5);
           p.x = 50 + radius * Math.sin(rad);
           p.y = 50 - radius * Math.cos(rad);
         });
@@ -10096,9 +10137,9 @@
         clusters.forEach(function (cl) {
           var n = cl.items.length;
           if (n < 2) return;
-          /* 人数が多い塊でも広がりすぎないよう、扇の幅は直径の約2.2個分まで。
-             拡大スライダーを上げたときは、その分だけ扇も広げてほぐす */
-          var step = Math.min(dia * 0.38, dia * 2.2 / (n - 1)) * hueFanSpread();
+          /* 人数が多い塊でも広がりすぎないよう、扇の幅は直径の約3個分まで。
+             拡大スライダーを上げたときは、その分だけ扇も大きく広げてほぐす */
+          var step = Math.min(dia * 0.5, dia * 3 / (n - 1)) * hueFanSpread();
           var th = Math.atan2(cl.anchor.x - 50, 50 - cl.anchor.y);
           var tx = Math.cos(th), ty = Math.sin(th);    /* 環に沿う向き（色相が進む向き） */
           var rx = Math.sin(th), ry = -Math.cos(th);   /* 中心から外向き */
@@ -10106,8 +10147,9 @@
             var k = i - (n - 1) / 2;
             p.x += tx * k * step + rx * Math.abs(k) * step * 0.3;
             p.y += ty * k * step + ry * Math.abs(k) * step * 0.3;
-            p.x = Math.min(95, Math.max(5, p.x));
-            p.y = Math.min(95, Math.max(5, p.y));
+            /* 端に寄せても内側に余白を残し、アイコンが縁に張り付かないようにする */
+            p.x = Math.min(93.5, Math.max(6.5, p.x));
+            p.y = Math.min(93.5, Math.max(6.5, p.y));
           });
         });
       }
@@ -10128,10 +10170,11 @@
         clusters.forEach(function (cl) {
           var n = cl.items.length;
           if (n < 2) return;
-          var step = Math.min(dia * 0.38, dia * 2.2 / (n - 1)) * hueFanSpread();
+          var step = Math.min(dia * 0.5, dia * 3 / (n - 1)) * hueFanSpread();
           cl.items.forEach(function (p, i) {
             var k = i - (n - 1) / 2;
-            p.my = Math.min(96, Math.max(4, p.my + k * step));
+            /* 上下とも内側に余白を残し、アイコンがバーの端に張り付かないようにする */
+            p.my = Math.min(94, Math.max(6, p.my + k * step));
           });
         });
       }
