@@ -9,7 +9,7 @@
          下の app-version を比べることで行う（version.json は使わない） -->
     <meta http-equiv="Cache-Control" content="no-cache" />
     <!-- 更新チェック用バージョン（JS側の APP_VERSION と必ず同じ値にすること） -->
-    <meta name="app-version" content="2026-12-03-u18" />
+    <meta name="app-version" content="2026-12-03-u22" />
     <!-- ホーム画面に追加したときはアプリとして全画面（standalone）で開く -->
     <!-- theme-color は JS の updateThemeColor が画面上部の見た目に合わせて書き換える（初期値は白基調用） -->
     <meta name="theme-color" id="metaThemeColor" content="#ffffff" />
@@ -2260,6 +2260,15 @@
       .play-btn.primary { background: var(--accent); border-color: var(--accent); color: #ffffff; }
       .play-btn.primary:active { background: var(--accent); opacity: .85; }
       .play-hint { font-size: 12px; color: var(--muted); margin: 0 2px 10px; }
+      /* 4象限のお題欄：軸ラベルの入力ブロックを横に2つ並べた幅（＝軸グリッド全幅）にし、
+         4つの入力ブロックの上に置く */
+      .matrix-title-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; width: 100%; max-width: 100%; }
+      .matrix-title-row label { grid-column: 1 / -1; display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 12.5px; font-weight: 700; color: var(--muted); }
+      .matrix-title-row input {
+        flex: 1 1 auto; width: 100%; max-width: 100%; min-width: 0; min-height: 40px; padding: 7px 10px; font: inherit; font-size: 14px;
+        border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink);
+      }
+      .matrix-title-row input:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
       .axis-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; width: 100%; max-width: 100%; }
       .axis-grid label { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 12.5px; font-weight: 700; color: var(--muted); }
       .axis-grid input {
@@ -3554,6 +3563,41 @@
         padding: 12px 20px; cursor: pointer;
       }
 
+      /* ---------- 画像保存プレビュー（ティア表・4象限の書き出し） ----------
+         生成した画像をその場で見せ、保存は利用者自身の操作（長押し／
+         ダウンロード）で行ってもらう。download つきリンクの自動クリックは
+         iPhone の Safari とホーム画面アプリ版で無視されて保存できないため */
+      .export-overlay {
+        position: fixed; inset: 0; z-index: 170; display: none;
+        align-items: center; justify-content: center;
+        background: rgba(43, 63, 73, .45); padding: 20px 16px;
+      }
+      .export-overlay.show { display: flex; }
+      .export-card {
+        background: var(--bg); border-radius: 16px; box-shadow: var(--shadow);
+        width: 100%; max-width: 440px; max-height: 88vh; overflow-y: auto;
+        padding: 20px 20px 16px;
+      }
+      .export-title {
+        font-size: 17px; font-weight: 800; margin: 0 0 12px;
+        padding-bottom: 7px; border-bottom: 2px solid var(--accent);
+      }
+      .export-imgwrap { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #ffffff; }
+      .export-imgwrap img { display: block; width: 100%; height: auto; max-height: 46vh; object-fit: contain; }
+      .export-hint { font-size: 12.5px; line-height: 1.7; color: var(--muted); margin: 10px 0 0; }
+      .export-btns { display: flex; gap: 10px; margin-top: 14px; }
+      .export-dl {
+        flex: 1; display: flex; align-items: center; justify-content: center;
+        font-weight: 800; font-size: 14.5px; color: var(--accent);
+        background: var(--bg); border: 2px solid var(--accent); border-radius: 999px;
+        padding: 10px 16px; text-decoration: none; cursor: pointer;
+      }
+      .export-close {
+        display: block; width: 100%; margin-top: 10px;
+        font: inherit; font-weight: 700; font-size: 14px; color: var(--muted);
+        background: none; border: none; padding: 10px; cursor: pointer;
+      }
+
       /* ---------- 0人のホーム（最初の画面） ----------
          読み物が縦に長いので、ステージは画面ぴったりの固定高さにせず
          中身に合わせて伸ばし、ホーム全体をスクロールできるようにする
@@ -4362,6 +4406,9 @@
 
       <!-- ======== 4象限マトリックス ======== -->
       <div class="play-wrap" id="playMatrix" style="display:none">
+        <div class="matrix-title-row">
+          <label>お題<input id="mxTitle" type="text" placeholder="お題（任意）" maxlength="40" aria-label="4象限のお題" /></label>
+        </div>
         <div class="axis-grid">
           <label>上<input id="mxTop" type="text" placeholder="例：好き" maxlength="20" aria-label="上の軸ラベル" /></label>
           <label>下<input id="mxBottom" type="text" placeholder="例：苦手" maxlength="20" aria-label="下の軸ラベル" /></label>
@@ -4766,6 +4813,19 @@
       </div>
     </div>
 
+    <!-- ======== 画像保存プレビュー（ティア表・4象限の書き出し画像を見せて、長押し／ダウンロードで保存してもらう） ======== -->
+    <div class="export-overlay" id="exportOverlay" role="dialog" aria-label="保存する画像" aria-hidden="true">
+      <div class="export-card">
+        <p class="export-title">画像ができました</p>
+        <div class="export-imgwrap"><img id="exportImg" alt="保存する画像" /></div>
+        <p class="export-hint">画像長押しでも保存できます</p>
+        <div class="export-btns">
+          <a class="export-dl" id="exportDownload" href="#" download>ダウンロード</a>
+        </div>
+        <button type="button" class="export-close" id="exportClose">閉じる</button>
+      </div>
+    </div>
+
     <!-- ======== lightbox ======== -->
     <div class="lightbox" id="lightbox" role="dialog" aria-label="画像の拡大表示">
       <img id="lightboxImg" alt="">
@@ -4942,24 +5002,39 @@
             取得できない環境では何もしない。公開は index.html だけを
             置く形なので、別ファイル（version.json 等）は使わない。
          ================================================================ */
-      var APP_VERSION = "2026-12-03-u18";
-      /* 今回（u18）は版番号だけを上げる（お知らせは出さない）：
-         (1) アプリ版で横画面に自動で切り替わったあと縦に戻すと、横画面
-         の拡大のまま文字やボタンが巨大化してはみ出したまま固まる問題
-         を直した。端末側の拡大（visualViewport の scale）が残っている
-         と、見えている狭い範囲の寸法でフレームを作ってしまい固まって
-         いたので、拡大中はレイアウト側の実寸（innerWidth /
-         innerHeight）で組み直すようにし、向きが変わったときは
-         ビューポート指定を入れ直して拡大率の再計算を促しつつ、
-         落ち着くまで数回に分けて実寸を取り直すようにした。
-         (2) 時間入力で、開始欄に4桁入れたら（例：1300 → 13:00）
-         自動で隣の終了欄へ移る動きが無くなっていたのを直した
-         （予定の直接入力とプリセットの入力の両方に効く）。
-         新しいお知らせ項目は追加しない。
-         空にしておくと、updNoticePending が「新しい紹介文が無い」と判定し、
-         ポップアップは出ずに版の記録だけ u18 へ進む（自動更新チェックは
-         版番号の差で効くので、アプリ版にも新しい版はそのまま届く） */
-      var APP_UPDATE_NOTES = [];
+      var APP_VERSION = "2026-12-03-u22";
+      /* 今回（u22）の内容：お知らせ文を差し替えた。ティア表・4象限の
+         お題対応（u19）と、画像保存でプレビューが出るようになった点
+         （u20〜u21 の修正）を合わせた3文。文面はユーザーの確認が
+         取れた確定文をそのまま APP_UPDATE_NOTES に入れてある。 */
+      /* 前回（u21）の内容：画像保存プレビューから「共有して保存」ボタンを
+         なくし、説明文を「画像長押しでも保存できます」に変更した。
+         保存は画像の長押し／ダウンロードリンクで行う。
+         お知らせ文は u19 の確定文のまま（今回分の文は足さない）。
+         公開へのアップロードはまだしない（ユーザーの指示待ち）。 */
+      /* 前回（u20）の内容：ティア表と4象限の「画像で保存」が、iPhone の
+         Safari とホーム画面アプリ版で押しても保存できなかった不具合の
+         修正。原因は download つきリンクの自動クリック方式で、その環境
+         では無視されていた（「保存しました」の表示だけ出ていた）。
+         生成した画像をプレビュー画面で見せ、「共有して保存」（共有シート
+         の「画像を保存」）／画像の長押し／ダウンロードリンクのいずれかで
+         保存してもらう形に変えた（presentExportImage）。
+         お知らせ文は u19 の確定文のまま（今回の修正分の文は足さない）。 */
+      /* 前回（u19）の内容：
+         (1) ティア表と4象限の画像保存で、お題（タイトル）も画像に
+         含まれるようにした。保存の瞬間に欄の今の値をそのまま読むので、
+         入力途中の変換確定前でも取りこぼさない。長いお題は画布の幅に
+         収まるよう末尾を詰めて必ず全体を写す。
+         (2) 4象限にお題の入力欄が無かったので、4つの軸ラベル入力
+         ブロックの上に、ブロックを横に2つ並べた幅のお題欄を追加した
+         （状態は matrixState.title に保持し、リセットで消える）。
+         お知らせは今回流す。文面はユーザーの確認が取れた確定文を
+         そのまま APP_UPDATE_NOTES に入れてある */
+      var APP_UPDATE_NOTES = [
+        "ティア表と4象限の画像保存で、お題も一緒に写るようになりました",
+        "4象限にもお題を入れる欄ができました",
+        "画像を保存するとプレビューが出るようになりました"
+      ];
       var APPVER_KEY = "haifu-appver-v1";
       var UPD_TRY_KEY = "haifu-upd-try-v1";
 
@@ -10304,30 +10379,62 @@
         ctx.stroke();
         ctx.restore();
       }
-      function downloadCanvas(cv, filename) {
-        var done = function () { toast("画像を保存しました"); };
+      /* 書き出した画像の渡し方：以前は Blob URL を download つきリンクで
+         自動クリックして保存させていたが、iPhone の Safari とホーム画面
+         アプリ版では download 属性つきリンクの自動クリックが無視され、
+         「保存しました」の表示だけ出て実際には1枚も保存できなかった
+         （ティア表・4象限とも同じ関数を通るので、両方同時に保存できなく
+         なっていた）。そこで生成した画像をプレビュー画面で見せ、保存は
+         利用者自身の操作で行う形に変える：
+         ・画像の長押し：写真への保存メニューが出る
+         ・「ダウンロード」リンク：パソコン等、download が効く環境用 */
+      var exportImgState = { url: "", file: null };
+      function presentExportImage(cv, filename) {
         var failed = function () { toast("画像の作成に失敗しました。時間をおいてもう一度お試しください"); };
-        function saveUrl(url) {
-          var a = document.createElement("a");
-          a.href = url; a.download = filename;
-          document.body.appendChild(a); a.click();
-          setTimeout(function () { a.remove(); if (/^blob:/.test(url)) { try { URL.revokeObjectURL(url); } catch (e) {} } }, 400);
-          done();
+        function show(url, file) {
+          var ov = $("exportOverlay"), img = $("exportImg"), dl = $("exportDownload");
+          if (!ov || !img || !dl) {
+            /* プレビュー画面が無い場合の保険：従来どおりリンクの自動クリックを試す */
+            var a = document.createElement("a");
+            a.href = url; a.download = filename;
+            document.body.appendChild(a); a.click();
+            setTimeout(function () { a.remove(); }, 400);
+            return;
+          }
+          exportImgState.url = url;
+          exportImgState.file = file;
+          img.src = url;
+          dl.href = url;
+          dl.setAttribute("download", filename);
+          ov.classList.add("show");
+          ov.setAttribute("aria-hidden", "false");
         }
         function fallbackDataUrl() {
-          try { saveUrl(cv.toDataURL("image/png")); }
+          try { show(cv.toDataURL("image/png"), null); }
           catch (e) { failed(); }
         }
         if (cv.toBlob) {
           try {
             cv.toBlob(function (blob) {
               if (!blob) { fallbackDataUrl(); return; }
-              try { saveUrl(URL.createObjectURL(blob)); }
-              catch (e) { fallbackDataUrl(); }
+              var file = null;
+              try { file = new File([blob], filename, { type: "image/png" }); } catch (e) { file = null; }
+              show(URL.createObjectURL(blob), file);
             }, "image/png");
           } catch (e) { fallbackDataUrl(); }
         } else {
           fallbackDataUrl();
+        }
+      }
+      function closeExportImage() {
+        var ov = $("exportOverlay");
+        if (ov) { ov.classList.remove("show"); ov.setAttribute("aria-hidden", "true"); }
+        var img = $("exportImg");
+        if (img) img.removeAttribute("src");
+        var url = exportImgState.url;
+        exportImgState.url = ""; exportImgState.file = null;
+        if (url && /^blob:/.test(url)) {
+          setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) {} }, 600);
         }
       }
 
@@ -10419,7 +10526,7 @@
 
       /* ---------- 4象限マトリックス ---------- */
       var matrixState = null;
-      function defaultMatrixState() { return { top: "", bottom: "", left: "", right: "", placed: {}, zseq: 0 }; }
+      function defaultMatrixState() { return { title: "", top: "", bottom: "", left: "", right: "", placed: {}, zseq: 0 }; }
       function renderMatrix() {
         renderMatrixSysTabs();
         if (!matrixState) matrixState = defaultMatrixState();
@@ -10454,6 +10561,8 @@
           var inp = $(pair[0]);
           if (inp && inp.value !== matrixState[pair[1]]) inp.value = matrixState[pair[1]];
         });
+        var mxTitleEl = $("mxTitle");
+        if (mxTitleEl && mxTitleEl.value !== (matrixState.title || "")) mxTitleEl.value = matrixState.title || "";
       }
       function matrixDrop(order, x, y, srcEl) {
         var b = $("matrixBoard").getBoundingClientRect();
@@ -10480,6 +10589,9 @@
       /* ---------- ティア表：画像書き出し ---------- */
       function exportTierImage() {
         if (!tierState) tierState = defaultTierState();
+        /* お題は保存の瞬間に欄の今の値をそのまま読む（入力途中の変換確定前でも取りこぼさない） */
+        var tierTitleEl = $("tierTitle");
+        if (tierTitleEl) tierState.title = tierTitleEl.value;
         var orders = [];
         tierState.rows.forEach(function (r) { r.items.forEach(function (it) { orders.push(it.o); }); });
         Promise.all(orders.map(loadIconImg)).then(function (imgs) {
@@ -10502,7 +10614,10 @@
             ctx.fillStyle = "#2b3f49";
             ctx.font = "800 42px 'Noto Sans JP', 'Noto Sans CJK JP', sans-serif";
             ctx.textAlign = "left"; ctx.textBaseline = "middle";
-            ctx.fillText(title, PAD, titleH / 2 + 8);
+            /* 長いお題は画布の幅に収まるよう末尾を詰めて必ず全体を写す */
+            var tTxt = title;
+            while (tTxt.length > 1 && ctx.measureText(tTxt).width > W - PAD * 2) tTxt = tTxt.slice(0, -1);
+            ctx.fillText(tTxt, PAD, titleH / 2 + 8);
           }
           var y = titleH;
           tierState.rows.forEach(function (r, ri) {
@@ -10534,24 +10649,42 @@
             ctx.strokeRect(PAD, y, W - PAD * 2, rh);
             y += rh;
           });
-          downloadCanvas(cv, safeFileName(title || "ティア表") + ".png");
+          presentExportImage(cv, safeFileName(title || "ティア表") + ".png");
         }).catch(function () { toast("画像の作成に失敗しました。時間をおいてもう一度お試しください"); });
       }
 
       /* ---------- 4象限：画像書き出し ---------- */
       function exportMatrixImage() {
         if (!matrixState) matrixState = defaultMatrixState();
+        /* お題・軸ラベルは保存の瞬間に欄の今の値をそのまま読む（入力途中の変換確定前でも取りこぼさない） */
+        var mxTitleEl = $("mxTitle");
+        if (mxTitleEl) matrixState.title = mxTitleEl.value;
+        [["mxTop", "top"], ["mxBottom", "bottom"], ["mxLeft", "left"], ["mxRight", "right"]].forEach(function (pair) {
+          var inp = $(pair[0]);
+          if (inp) matrixState[pair[1]] = inp.value;
+        });
         var orders = Object.keys(matrixState.placed).map(function (k) { return parseInt(k, 10); });
         Promise.all(orders.map(loadIconImg)).then(function (imgs) {
           var imgMap = {};
           orders.forEach(function (o, i) { imgMap[o] = imgs[i]; });
-          var M = 92, B = 1080, W = B + M * 2, H = B + M * 2;
+          var title = (matrixState.title || "").trim();
+          var titleH = title ? 96 : 0;
+          var M = 92, B = 1080, W = B + M * 2, H = B + M * 2 + titleH;
           var cv = document.createElement("canvas");
           cv.width = W; cv.height = H;
           var ctx = cv.getContext("2d");
           ctx.fillStyle = "#ffffff";
           ctx.fillRect(0, 0, W, H);
-          var bx = M, by = M;
+          if (title) {
+            ctx.fillStyle = "#2b3f49";
+            ctx.font = "800 44px 'Noto Sans JP', 'Noto Sans CJK JP', sans-serif";
+            ctx.textAlign = "center"; ctx.textBaseline = "middle";
+            /* 長いお題は画布の幅に収まるよう末尾を詰めて必ず全体を写す */
+            var mTxt = title;
+            while (mTxt.length > 1 && ctx.measureText(mTxt).width > W - 48) mTxt = mTxt.slice(0, -1);
+            ctx.fillText(mTxt, W / 2, titleH / 2 + 6);
+          }
+          var bx = M, by = M + titleH;
           ctx.fillStyle = "#f5fafc";
           ctx.fillRect(bx, by, B, B);
           ctx.fillStyle = "rgba(224,93,79,.07)"; ctx.fillRect(bx, by, B / 2, B / 2);
@@ -10599,7 +10732,8 @@
             if (pos.y > 90) { ctx.textBaseline = "bottom"; ctx.fillText(nm, cx, cy - ICON / 2 - 5); }
             else { ctx.textBaseline = "top"; ctx.fillText(nm, cx, cy + ICON / 2 + 5); }
           });
-          downloadCanvas(cv, "4象限マトリックス.png");
+          var mxFile = title ? title.replace(/[\\\/:*?"<>|]/g, " ").trim() : "";
+          presentExportImage(cv, (mxFile || "4象限マトリックス") + ".png");
         }).catch(function () { toast("画像の作成に失敗しました。時間をおいてもう一度お試しください"); });
       }
 
@@ -11803,6 +11937,10 @@
         toast("配置をリセットしました");
       });
       $("matrixSave").addEventListener("click", function () { exportMatrixImage(); });
+      /* 画像保存プレビュー：閉じる／背景タップで閉じる */
+      $("exportClose").addEventListener("click", function () { closeExportImage(); });
+      $("exportOverlay").addEventListener("click", function (e) { if (e.target === this) closeExportImage(); });
+      $("mxTitle").addEventListener("input", function () { if (!matrixState) matrixState = defaultMatrixState(); matrixState.title = this.value; });
       [["mxTop", "top", "mxLabTop"], ["mxBottom", "bottom", "mxLabBottom"], ["mxLeft", "left", "mxLabLeft"], ["mxRight", "right", "mxLabRight"]].forEach(function (cfg) {
         $(cfg[0]).addEventListener("input", function () {
           if (!matrixState) matrixState = defaultMatrixState();
