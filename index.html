@@ -9,7 +9,7 @@
          下の app-version を比べることで行う（version.json は使わない） -->
     <meta http-equiv="Cache-Control" content="no-cache" />
     <!-- 更新チェック用バージョン（JS側の APP_VERSION と必ず同じ値にすること） -->
-    <meta name="app-version" content="2026-12-03-u25" />
+    <meta name="app-version" content="2026-12-03-u26" />
     <!-- ホーム画面に追加したときはアプリとして全画面（standalone）で開く -->
     <!-- theme-color は JS の updateThemeColor が画面上部の見た目に合わせて書き換える（初期値は白基調用） -->
     <meta name="theme-color" id="metaThemeColor" content="#ffffff" />
@@ -2307,11 +2307,13 @@
         flex: 0 0 64px; display: flex; flex-direction: column; align-items: center; justify-content: center;
         gap: 2px; padding: 6px 2px; color: #ffffff;
       }
-      .tier-label input {
+      .tier-label input, .tier-label textarea {
         width: 100%; background: none; border: none; color: inherit; font: inherit;
         font-size: 19px; font-weight: 800; text-align: center; padding: 2px 0;
+        resize: none; overflow: hidden; line-height: 1.15;
+        overflow-wrap: anywhere; word-break: break-all;
       }
-      .tier-label input:focus { outline: 1px dashed rgba(255, 255, 255, .8); outline-offset: -2px; }
+      .tier-label input:focus, .tier-label textarea:focus { outline: 1px dashed rgba(255, 255, 255, .8); outline-offset: -2px; }
       .tier-del {
         border: none; background: rgba(255, 255, 255, .25); color: #ffffff; cursor: pointer;
         width: 22px; height: 22px; border-radius: 50%; font-size: 13px; line-height: 1; padding: 0;
@@ -3034,12 +3036,13 @@
       }
       .import-body .lines-input { margin-top: 12px; }
 
-      /* ---------- 色相環（色相＝まわりの角度／明度＝中心からの距離） ---------- */
+      /* ---------- 色相環（色相＝まわりの角度／濃さ・明度＝中心からの距離） ---------- */
       /* 環はステージ中央に小さく置き、切り替えボタン（イメージカラー／
          髪色／目の色）は環の上に横並びで置く。キャラの丸い絵は各キャラ
          の登録画像の1枚目で、色相の角度で環の外側の広い余白に並ぶ。
-         明度は環の全員に判定があり、明度が高いほど中心から遠く（外側）、
-         低いほど環の外円に近くなる（計算は renderHue 側）。近い色同士は重なったままにするが、
+         中心からの距離は色の濃さ（彩度）と明度で決まり、濃い色ほど
+         環の外円に近く、薄く明るい色ほど外側に来る。黒に近い色は
+         外円にくっつく位置でもよい（計算は renderHue 側）。近い色同士は重なったままにするが、
          同じ場所に集まる子は少しずつずらして扇のように広げ、全員が
          少しは見えるようにする（ずらし方は renderHue 側）。本当に
          無彩色の色（RGBのばらつきがほぼ無い色）だけは色相が定まらない
@@ -5005,8 +5008,22 @@
             取得できない環境では何もしない。公開は index.html だけを
             置く形なので、別ファイル（version.json 等）は使わない。
          ================================================================ */
-      var APP_VERSION = "2026-12-03-u25";
-      /* 今回（u25）の内容：色相環のモノトーン判定を元に戻した
+      var APP_VERSION = "2026-12-03-u26";
+      /* 今回（u26）の内容：
+         (1) 色相環の半径方向の並びを変更（表示だけの修正で、色データは
+         変えない）。半径は明度だけでなく彩度も見るようにし、色の濃い
+         （彩度の高い）子ほど環の外円に近い側へ寄せる。使う半径の範囲も
+         広げ（内側は環の外円にくっつく位置まで、外側はステージ縁近く
+         まで）、黒に近い子は外円にくっついた位置でもよいようにした。
+         (2) セッションの自由追加ログ／独立ログの追加フォームにログURL欄
+         を足し、タイトル＋URL（独立ログは種別も）を1回で追加できる
+         ようにした。保存形式・キーは従来どおり。
+         (3) ティア表の行ラベルを複数行対応にし、長い名前でも文字を
+         小さくして欄の中に収まるようにした。画像保存のラベル描画も
+         同じく折り返し＋縮小で収める。
+         お知らせは出さない（APP_UPDATE_NOTES は u22 の確定文のまま、
+         新しい文は足さない）。版番号だけのマイナーアップデート。 */
+      /* 前回（u25）の内容：色相環のモノトーン判定を元に戻した
          （表示だけの修正で、色データは変えない）。u24 で広げた判定
          （彩度がごく低い色／とても暗くて色のばらつきが小さい色も
          無彩色寄りとする）が広すぎて、色みのある髪色まで右端の
@@ -7989,10 +8006,13 @@
           + (e.body ? '<div class="entry-body">' + esc(e.body) + "</div>" : "")
           + "</div>";
       }
-      /* 自由追加ログの追加フォーム（詳細タブ4とセッションで共通） */
+      /* 自由追加ログの追加フォーム（詳細タブ4とセッションで共通）。
+         タイトルと並べてログURL欄も置き、タイトル＋URLを1回で追加できる
+         （記録ゼロのキャラでもURL付きで追加できる） */
       function freeAddFormHTML(c) {
         return '<div class="free-add">'
           + '<input type="text" data-freetitle placeholder="追加するログのタイトル（例：〇〇卓 前編）" aria-label="追加するログのタイトル">'
+          + '<input type="url" data-freeurl placeholder="ログURL（任意） https://…" aria-label="追加するログのURL">'
           + '<button type="button" class="entry-btn filled" data-freeadd data-order="' + c.order + '">＋ ログを追加</button>'
           + "</div>";
       }
@@ -9911,16 +9931,25 @@
          広げ具合は切り替え後もそのまま保持される */
       var hueZoom = 1.96;
       function hueIconPx() { return Math.round(30 * (1 + (hueZoom - 1) * 0.4)); }
-      /* 半径の広げ直し：環の外円（半径約19%）に近い側ほど大きく広げ、
-         広げた先はステージの縁から内側に余白を残した 44% で止める
-         （スライダー最大でもアイコンが端に張り付かないようにする）。
-         倍率1では元の半径そのまま */
+      /* 半径の広げ直し：使う範囲は環の外円（半径18%）にくっつく位置から
+         ステージ縁近く（46%）まで広く取る。倍率1では元の半径そのまま、
+         倍率が上がるほど内側寄りの子から外へ広げていく */
       function hueSpreadRadius(r) {
         if (hueZoom <= 1) return r;
-        var lo = 19.5, hi = 44;
+        var lo = 18.8, hi = 46;
         var t = (r - lo) / (hi - lo);
         if (t < 0) t = 0; else if (t > 1) t = 1;
         return lo + (hi - lo) * (1 - Math.pow(1 - t, hueZoom));
+      }
+      /* 半径の決め方：色の濃さ（彩度）と明度から「環からどれだけ離すか」を
+         決める。濃い（彩度が高い）色ほど環の外円に近い側へ、薄い色ほど
+         外側へ。黒に近い色（明度がほぼ0）は彩度によらず外円にくっつく
+         位置（半径19.2%＝環の外円18%のすぐ外）でよい。薄くて明るい色が
+         いちばん外（46%）まで広がる */
+      function hueRadiusFor(sat, bri) {
+        var t = bri * (1 - 0.75 * sat);
+        if (t < 0) t = 0; else if (t > 1) t = 1;
+        return hueSpreadRadius(19.2 + t * 26.8);
       }
       /* モノトーンの縦位置も同じ考え方で広げる（範囲は上下とも
          内側に余白を残した 6〜94%） */
@@ -10033,19 +10062,15 @@
           } else unset.push(c);
         });
         placed.sort(function (a, b) { return (a.hue - b.hue) || (a.c.order - b.c.order); });
-        /* 配置：色相＝正円のまわりの角度、明度＝中心からの距離。
-           明度が高い色ほど半径を大きくして外側へ、低い色ほど半径を
-           小さくして内側（環の外円のすぐ近く）へ置く。半径は明度0で
-           21%、明度1で44.5%：環（直径36%＝半径18%）のすぐ外側から
-           ステージの縁近くまでの余白を広く使う（茶・金・黒のように
-           暗めの色が環の近くに固まりすぎないように）。広げ直し
-           （hueSpreadRadius）でさらに外へ広がり、広げた先は縁から
-           内側に余白を残した範囲で止まる。アイコンの大きさは人数や
-           場所によらず全員いつも同じ。保存済みの色から表示のたびに
-           計算するだけなので、登録し直さなくても全員に反映される */
+        /* 配置：色相＝正円のまわりの角度、中心からの距離＝色の濃さと
+           明度（hueRadiusFor）。濃い色は環の外円の近く、薄い・明るい色は
+           外側という並びで、半径は 19.2%（外円にくっつく位置）から
+           46%（ステージ縁近く）まで余白を広く使う。アイコンの大きさは
+           人数や場所によらず全員いつも同じ。保存済みの色から表示の
+           たびに計算するだけなので、登録し直さなくても全員に反映される */
         placed.forEach(function (p) {
           var rad = p.hue * Math.PI / 180;
-          var radius = hueSpreadRadius(21 + p.bri * 23.5);
+          var radius = hueRadiusFor(p.sat, p.bri);
           p.x = 50 + radius * Math.sin(rad);
           p.y = 50 - radius * Math.cos(rad);
         });
@@ -10158,9 +10183,9 @@
             var k = i - (n - 1) / 2;
             p.x += tx * k * step + rx * Math.abs(k) * step * 0.3;
             p.y += ty * k * step + ry * Math.abs(k) * step * 0.3;
-            /* 端に寄せても内側に余白を残し、アイコンが縁に張り付かないようにする */
-            p.x = Math.min(93.5, Math.max(6.5, p.x));
-            p.y = Math.min(93.5, Math.max(6.5, p.y));
+            /* 扇で広げた先もステージの中に収める（以前より少し広く使う） */
+            p.x = Math.min(94.5, Math.max(5.5, p.x));
+            p.y = Math.min(94.5, Math.max(5.5, p.y));
           });
         });
       }
@@ -10525,6 +10550,26 @@
         var t = tierState.tray.indexOf(order);
         if (t !== -1) tierState.tray.splice(t, 1);
       }
+      /* ティア表の行ラベル：文字数に応じて自動で改行（textarea の折り返し）
+         ＋文字サイズを下げ、長い名前でも欄の中に収める。欄の高さは
+         行の高さ（.tier-drop の 104px）から削除ボタンを引いた分が上限 */
+      function fitTierLabel(el) {
+        if (!el) return;
+        var fs = 19;
+        el.style.fontSize = fs + "px";
+        el.style.height = "auto";
+        /* 折り返した高さが上限（約64px）を超える間は文字を小さくしていく */
+        while (fs > 9 && el.scrollHeight > 64) {
+          fs -= 1;
+          el.style.fontSize = fs + "px";
+          el.style.height = "auto";
+        }
+        el.style.height = el.scrollHeight + "px";
+      }
+      function fitTierLabels(root) {
+        var els = (root || document).querySelectorAll(".tier-label textarea");
+        for (var i = 0; i < els.length; i++) fitTierLabel(els[i]);
+      }
       function renderTier() {
         renderTierSysTabs();
         if (!tierState) tierState = defaultTierState();
@@ -10538,7 +10583,7 @@
         tierState.rows.forEach(function (r, ri) {
           html += '<div class="tier-row">'
             + '<div class="tier-label" style="background:' + esc(r.color) + '">'
-            + '<input type="text" value="' + esc(r.label) + '" data-row="' + ri + '" maxlength="6" aria-label="行の名前" />'
+            + '<textarea data-row="' + ri + '" rows="1" maxlength="12" aria-label="行の名前">' + esc(r.label) + "</textarea>"
             + '<button type="button" class="tier-del" data-row="' + ri + '" aria-label="この行を削除">×</button>'
             + "</div>"
             + '<div class="tier-drop" data-tdrop="' + ri + '">'
@@ -10546,6 +10591,7 @@
             + "</div></div>";
         });
         board.innerHTML = html;
+        fitTierLabels(board);
         var tray = $("tierTray");
         /* 未配置トレイはティア用タブで選んだシステムのキャラだけ出す。配置ずみ（行の中）は全システム分そのまま残し、混ぜて置ける */
         var visTray = tierState.tray.filter(function (o) { var c = charByOrder(o); return c && sysOf(c) === tierSystem; });
@@ -10694,9 +10740,31 @@
             ctx.fillStyle = r.color;
             ctx.fillRect(PAD, y, LABEL_W, rh);
             ctx.fillStyle = "#ffffff";
-            ctx.font = "800 46px 'Noto Sans JP', 'Noto Sans CJK JP', sans-serif";
             ctx.textAlign = "center"; ctx.textBaseline = "middle";
-            ctx.fillText(r.label || "", PAD + LABEL_W / 2, y + rh / 2);
+            /* 行ラベルは画面と同じく、長い名前は折り返し＋文字を小さくして
+               ラベル幅（LABEL_W）と行高の中に必ず収める */
+            (function () {
+              var label = String(r.label || "");
+              var maxW = LABEL_W - 14, maxH = rh - 20;
+              var lines = null, usedFs = 18;
+              for (var fs = 46; fs >= 18; fs -= 2) {
+                ctx.font = "800 " + fs + "px 'Noto Sans JP', 'Noto Sans CJK JP', sans-serif";
+                var wrapped = [], cur = "";
+                for (var ci = 0; ci < label.length; ci++) {
+                  var ch = label.charAt(ci);
+                  if (ch === "\n") { wrapped.push(cur); cur = ""; continue; }
+                  if (cur && ctx.measureText(cur + ch).width > maxW) { wrapped.push(cur); cur = ch; }
+                  else cur += ch;
+                }
+                wrapped.push(cur);
+                lines = wrapped; usedFs = fs;
+                if (wrapped.length * fs * 1.15 <= maxH) break;
+              }
+              ctx.font = "800 " + usedFs + "px 'Noto Sans JP', 'Noto Sans CJK JP', sans-serif";
+              var lh = usedFs * 1.15;
+              var ly = y + rh / 2 - ((lines.length - 1) * lh) / 2;
+              lines.forEach(function (ln) { ctx.fillText(ln, PAD + LABEL_W / 2, ly); ly += lh; });
+            })();
             r.items.forEach(function (it) {
               var c = charByOrder(it.o);
               if (!c) return;
@@ -10867,22 +10935,27 @@
             else openLogImport(order, kind, title);
           });
         }
-        /* 自由追加ログ：タイトルを付けて入口を作る */
+        /* 自由追加ログ：タイトル（＋任意でURL）を付けて入口を作る。
+           URLは既存のログURL保存（setLogUrl／kind="free"）にそのまま乗せる */
         btns = root.querySelectorAll("[data-freeadd]");
         for (i = 0; i < btns.length; i++) {
           btns[i].addEventListener("click", function () {
             var wrap = this.closest ? this.closest(".free-add") : null;
             var inp = wrap ? wrap.querySelector("[data-freetitle]") : null;
+            var urlInp = wrap ? wrap.querySelector("[data-freeurl]") : null;
             var title = inp ? inp.value.trim() : "";
             if (!title) { toast("タイトルを入れてください"); if (inp) inp.focus(); return; }
+            var url = urlInp ? urlInp.value.trim() : "";
+            if (url && !/^https?:\/\//i.test(url)) { toast("URLは http:// か https:// で始まる形で入れてください"); if (urlInp) urlInp.focus(); return; }
             var order = parseInt(this.getAttribute("data-order"), 10);
             if (freeLogTitles(order).indexOf(title) !== -1) { toast("同じタイトルのログがもうあります"); return; }
             addFreeLogTitle(order, title);
-            toast("「" + title + "」を追加しました。ログやURLを貼れます");
+            if (url) setLogUrl(order, "free", title, url);
+            toast(url ? "「" + title + "」をURL付きで追加しました" : "「" + title + "」を追加しました。ログやURLを貼れます");
             if (onChange) onChange();
           });
         }
-        btns = root.querySelectorAll("[data-freetitle]");
+        btns = root.querySelectorAll("[data-freetitle], [data-freeurl]");
         for (i = 0; i < btns.length; i++) {
           btns[i].addEventListener("keydown", function (e) {
             if (e.key !== "Enter") return;
@@ -10933,6 +11006,7 @@
         standAll.forEach(function (it) { html += standEntryHTML(it); });
         html += '<div class="stand-add">'
           + '<input type="text" data-standtitle placeholder="卓のタイトル（例：〇〇 第1話）" aria-label="追加するログのタイトル">'
+          + '<input type="url" data-standurl placeholder="ログURL（任意） https://…" aria-label="追加するログのURL">'
           + '<select data-standrole aria-label="種別"><option value="参加">参加</option><option value="KP">KP</option><option value="観戦">観戦</option></select>'
           + '<button type="button" class="entry-btn filled" data-standadd>＋ ログを追加</button>'
           + "</div></div>";
@@ -11013,19 +11087,22 @@
           btns[i].addEventListener("click", function () {
             var wrap = this.closest ? this.closest(".stand-add") : null;
             var inp = wrap ? wrap.querySelector("[data-standtitle]") : null;
+            var urlInp = wrap ? wrap.querySelector("[data-standurl]") : null;
             var sel = wrap ? wrap.querySelector("[data-standrole]") : null;
             var title = inp ? inp.value.trim() : "";
             if (!title) { toast("タイトルを入れてください"); if (inp) inp.focus(); return; }
+            var url = urlInp ? urlInp.value.trim() : "";
+            if (url && !/^https?:\/\//i.test(url)) { toast("URLは http:// か https:// で始まる形で入れてください"); if (urlInp) urlInp.focus(); return; }
             standAll.push({
               id: "s" + Date.now().toString(36) + Math.floor(Math.random() * 1000),
-              title: title, role: sel ? sel.value : "参加", url: ""
+              title: title, role: sel ? sel.value : "参加", url: url
             });
             saveStand();
-            toast("「" + title + "」を追加しました。ログやURLを貼れます");
+            toast(url ? "「" + title + "」をURL付きで追加しました" : "「" + title + "」を追加しました。ログやURLを貼れます");
             renderSession();
           });
         }
-        btns = root.querySelectorAll("[data-standtitle]");
+        btns = root.querySelectorAll("[data-standtitle], [data-standurl]");
         for (i = 0; i < btns.length; i++) {
           btns[i].addEventListener("keydown", function (e) {
             if (e.key !== "Enter") return;
@@ -12016,11 +12093,17 @@
         });
       });
       $("tierBoard").addEventListener("input", function (e) {
-        var inp = e.target && e.target.closest ? e.target.closest(".tier-label input") : null;
+        var inp = e.target && e.target.closest ? e.target.closest(".tier-label textarea, .tier-label input") : null;
         if (inp && tierState) {
           var row = tierState.rows[parseInt(inp.getAttribute("data-row"), 10)];
           if (row) row.label = inp.value;
+          fitTierLabel(inp);
         }
+      });
+      /* ラベル欄での Enter は改行ではなく確定として扱う（複数行は自動の折り返しだけ） */
+      $("tierBoard").addEventListener("keydown", function (e) {
+        var inp = e.target && e.target.closest ? e.target.closest(".tier-label textarea") : null;
+        if (inp && e.key === "Enter") { e.preventDefault(); inp.blur(); }
       });
       $("tierBoard").addEventListener("click", function (e) {
         var del = e.target && e.target.closest ? e.target.closest(".tier-del") : null;
