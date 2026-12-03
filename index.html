@@ -9,7 +9,7 @@
          下の app-version を比べることで行う（version.json は使わない） -->
     <meta http-equiv="Cache-Control" content="no-cache" />
     <!-- 更新チェック用バージョン（JS側の APP_VERSION と必ず同じ値にすること） -->
-    <meta name="app-version" content="2026-12-03-u11" />
+    <meta name="app-version" content="2026-12-03-u9" />
     <!-- ホーム画面に追加したときはアプリとして全画面（standalone）で開く -->
     <!-- theme-color は JS の updateThemeColor が画面上部の見た目に合わせて書き換える（初期値は白基調用） -->
     <meta name="theme-color" id="metaThemeColor" content="#ffffff" />
@@ -3377,8 +3377,6 @@
       .rg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; margin-top: 8px; }
       .rg-field { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-top: 10px; }
       .rg-grid .rg-field { margin-top: 0; }
-      .rg-field-wide { grid-column: 1 / -1; }
-      .rg-bday-form { margin-top: 4px; }
       .rg-field input {
         display: block; width: 100%; box-sizing: border-box; margin-top: 4px;
         font: inherit; font-size: 14px; font-weight: 500; color: var(--ink);
@@ -4576,7 +4574,6 @@
           <label class="rg-field">身長<input id="rgHeight" type="text" autocomplete="off"></label>
           <label class="rg-field">体重<input id="rgWeight" type="text" autocomplete="off"></label>
           <label class="rg-field">出身<input id="rgFrom" type="text" autocomplete="off"></label>
-          <div class="rg-field rg-field-wide">誕生日<div class="bday-form rg-bday-form"><select id="rgBdayMonth" aria-label="誕生月"></select><select id="rgBdayDay" aria-label="誕生日"></select><input id="rgBdayYear" type="number" inputmode="numeric" placeholder="年（任意）" aria-label="誕生年（任意）"></div></div>
           <label class="rg-field">髪の色<input id="rgHair" type="text" autocomplete="off"></label>
           <label class="rg-field">瞳の色<input id="rgEye" type="text" autocomplete="off"></label>
           <label class="rg-field">肌の色<input id="rgSkin" type="text" autocomplete="off"></label>
@@ -4874,18 +4871,16 @@
             取得できない環境では何もしない。公開は index.html だけを
             置く形なので、別ファイル（version.json 等）は使わない。
          ================================================================ */
-      var APP_VERSION = "2026-12-03-u11";
-      /* 今回（u11）は版番号だけを上げる：誕生日は詳細の独立欄をなくし、
-         いあきゃらテキストの「誕生日」行（無ければメモ本文の「誕生日」
-         表記）から読み取って「8月6日」の形に整形し、プロフィールの
-         並びの中に表示する形に変えた。テキストに無い場合は今入って
-         いる誕生日を消さず、既存キャラは読み込み時にメモから探して
-         補い保存する。手入力・編集フォームにも誕生日欄を足し、今の
-         値を見ながら手で直せる。あわせて「学位」行も読み取って
-         プロフィールに表示するようにしたのみで、新しいお知らせ項目は
+      var APP_VERSION = "2026-12-03-u9";
+      /* 今回（u9）は版番号だけを上げる：詳細の誕生日見出しの横に
+         「設定すると予定の部分に毎年反映されます」の小さい注記を追加し、
+         誕生日当日はホームの「次の卓予定」カードで誕生日を大きく・
+         卓予定を小さく併記する形にし、カラー設定のスポイト下の長い
+         説明文を削除し、カラー設定の初期の開閉を「3色そろっていれば
+         閉じ、未設定があれば開く」にしたのみで、新しいお知らせ項目は
          追加しない。
          空にしておくと、updNoticePending が「新しい紹介文が無い」と判定し、
-         ポップアップは出ずに版の記録だけ u11 へ進む（自動更新チェックは
+         ポップアップは出ずに版の記録だけ u9 へ進む（自動更新チェックは
          版番号の差で効くので、アプリ版にも新しい版はそのまま届く） */
       var APP_UPDATE_NOTES = [];
       var APPVER_KEY = "haifu-appver-v1";
@@ -6660,7 +6655,7 @@
       }
 
       /* ---------- detail ---------- */
-      var PROFILE_ORDER = ["職業", "年齢", "性別", "身長", "体重", "出身", "髪の色", "瞳の色", "誕生日", "肌の色", "学位", "タグ"];
+      var PROFILE_ORDER = ["職業", "年齢", "性別", "身長", "体重", "出身", "誕生日", "髪の色", "瞳の色", "肌の色", "タグ"];
       var ABILITY_MAIN = ["STR", "CON", "POW", "DEX", "APP", "SIZ", "INT", "EDU"];
       var SKILL_CATS = ["戦闘技能", "探索技能", "行動技能", "交渉技能", "知識技能"];
 
@@ -7319,24 +7314,16 @@
         var sanMax = c.san_max != null ? c.san_max : null;
         var html = "";
         var prof = c.profile || {};
-        /* 誕生日は独立した欄ではなく、プロフィールの並びの中にまとめて
-           出す。値はテキスト読み取りで入った cust 側の保存値を
-           「8月6日」の形に整形して差し込む（学位も同じプロフィール内。
-           こちらは prof の「学位」をそのまま使う） */
-        var profDisp = {};
-        Object.keys(prof).forEach(function (k) { profDisp[k] = prof[k]; });
-        var bdayC = birthdayOf(c.order);
-        if (bdayC) profDisp["誕生日"] = birthdayLabel(bdayC);
         var keys = [];
-        PROFILE_ORDER.forEach(function (k) { if (profDisp[k]) keys.push(k); });
-        Object.keys(profDisp).forEach(function (k) {
-          if (k !== "名前" && keys.indexOf(k) === -1 && profDisp[k]) keys.push(k);
+        PROFILE_ORDER.forEach(function (k) { if (prof[k]) keys.push(k); });
+        Object.keys(prof).forEach(function (k) {
+          if (k !== "名前" && keys.indexOf(k) === -1 && prof[k]) keys.push(k);
         });
         keys = keys.filter(function (k) { return k !== "職業" && k !== "タグ"; });
         if (keys.length) {
           html += '<section class="block"><h2 class="sec">プロフィール</h2><div class="profile-list">';
           keys.forEach(function (k) {
-            html += '<div class="cell"><div class="k">' + esc(k) + '</div><div class="v">' + esc(profDisp[k]) + "</div></div>";
+            html += '<div class="cell"><div class="k">' + esc(k) + '</div><div class="v">' + esc(prof[k]) + "</div></div>";
           });
           html += "</div></section>";
         }
@@ -7360,6 +7347,7 @@
           + "</div>"
           + '<div class="radar-wrap">' + radarSVG(ab, sysOf(c)) + "</div></section>";
         html += colorSectionHTML(c);
+        html += birthdaySectionHTML(c);
         return html;
       }
 
@@ -8318,6 +8306,7 @@
           });
         }
         bindColorSection(c);
+        bindBirthdaySection(c);
         var linesSave = $("linesSave");
         if (linesSave) {
           linesSave.addEventListener("click", function () {
@@ -9079,64 +9068,11 @@
         } catch (e) {}
       }
 
-      /* ---------- 誕生日（キャラごと・端末保存） ----------
-         誕生日は手入力欄を持たず、いあきゃらテキストの「誕生日」行から
-         読み取って入れるだけ（登録まわりの rgApplyParsedBirthday）。
-         表示はプロフィールの並びの中に「8月6日」の形で出す */
+      /* ---------- 誕生日（キャラごと・端末保存） ---------- */
       function birthdayOf(order) {
         var b = getCust(order).birthday;
         return (b && b.m && b.d) ? b : null;
       }
-      /* 保存値 { m, d, y } を表示用の「8月6日」（年があれば「2000年8月6日」）にする */
-      function birthdayLabel(b) {
-        if (!b || !b.m || !b.d) return "";
-        return (b.y ? b.y + "年" : "") + b.m + "月" + b.d + "日";
-      }
-      /* 文章の中から「誕生日」の表記を探して月日を拾う。
-         「誕生日 8/6」「誕生日 10月11日」のような同じ行の書き方も、
-         「誕生日」の次の行に日付だけ書かれた書き方も拾えるよう、
-         キーワードの直後30文字までを対象に rgParseBirthday で読む。
-         「誕生日」が複数あれば、最初に日付が読めたものを返す */
-      function birthdayFromText(text) {
-        var t = String(text || "").replace(/[０-９]/g, function (ch) { return String.fromCharCode(ch.charCodeAt(0) - 0xFEE0); });
-        var idx = 0;
-        while (idx < t.length) {
-          var i = t.indexOf("誕生日", idx);
-          if (i === -1) break;
-          /* 対象は直後の30文字まで。文の区切り（。）で止め、
-             「未定」「不明」などが入っている箇所は読み取らない
-             （関係ない日付を誕生日と間違えないため） */
-          var seg = t.slice(i + 3, i + 33);
-          var stop = seg.indexOf("。");
-          if (stop !== -1) seg = seg.slice(0, stop);
-          if (!/未定|不明|未設定|分から|わから/.test(seg)) {
-            var b = rgParseBirthday(seg);
-            if (b) return b;
-          }
-          idx = i + 3;
-        }
-        /* 「誕生日」の言葉が無いメモでも、「8月9日生まれ」のように
-           月日＋「日生まれ」と書かれていれば誕生日として拾う
-           （年が付いた「2000年8月9日生まれ」でもよい） */
-        var um = /(\d{4}\s*年\s*)?(\d{1,2})\s*月\s*(\d{1,2})\s*日\s*生まれ/.exec(t);
-        if (um) {
-          var b2 = rgParseBirthday(um[0]);
-          if (b2) return b2;
-        }
-        return null;
-      }
-      /* 既存キャラの補完：誕生日が未設定のキャラは、メモ本文から
-         「誕生日」の表記を探して自動で埋める。補った値は cust に
-         保存するので、次回以降もそのまま残る（ページ更新だけで効く） */
-      (function () {
-        var changed = false;
-        CHARACTERS.forEach(function (c) {
-          if (birthdayOf(c.order)) return;
-          var b = birthdayFromText(c.memo || "");
-          if (b) { getCust(c.order).birthday = b; changed = true; }
-        });
-        if (changed) saveCust();
-      })();
       function birthdaysOn(y, m, d) {
         var out = [];
         var leap = (y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0));
@@ -9148,15 +9084,62 @@
         });
         return out;
       }
+      function birthdaySectionHTML(c) {
+        var b = birthdayOf(c.order);
+        var mOpts = '<option value="">月</option>', dOpts = '<option value="">日</option>';
+        for (var mm = 1; mm <= 12; mm++) mOpts += '<option value="' + mm + '"' + (b && b.m === mm ? " selected" : "") + ">" + mm + "月</option>";
+        for (var dd = 1; dd <= 31; dd++) dOpts += '<option value="' + dd + '"' + (b && b.d === dd ? " selected" : "") + ">" + dd + "日</option>";
+        return '<section class="block"><h2 class="sec">誕生日<span class="sec-note">設定すると予定の部分に毎年反映されます</span></h2>'
+          + '<div class="bday-form">'
+          + '<select id="bdayMonth" aria-label="誕生月">' + mOpts + "</select>"
+          + '<select id="bdayDay" aria-label="誕生日">' + dOpts + "</select>"
+          + '<input type="number" id="bdayYear" inputmode="numeric" placeholder="年（任意）" value="' + (b && b.y ? b.y : "") + '" aria-label="誕生年（任意）">'
+          + "</div>"
+          + '<div class="img-add-row"><button type="button" class="entry-btn filled" id="bdaySave">誕生日を保存</button>'
+          + (b ? '<button type="button" class="entry-btn sub" id="bdayClear">誕生日を消す</button>' : "")
+          + "</div></section>";
+      }
       function refreshPanel1(c) {
         var p = $("detailBody").querySelector('[data-panel="1"]');
         if (p) {
           var snap = scrollSnapshot();
           p.innerHTML = detailPanel1(c);
           bindColorSection(c);
+          bindBirthdaySection(c);
           scrollRestore(snap);
         }
       }
+      function bindBirthdaySection(c) {
+        var save = $("bdaySave");
+        if (!save) return;
+        save.addEventListener("click", function () {
+          var m = parseInt($("bdayMonth").value, 10);
+          var d = parseInt($("bdayDay").value, 10);
+          var yv = $("bdayYear").value.trim();
+          if (!m || !d) { toast("月と日を選んでください"); return; }
+          var dim = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1];
+          if (d > dim) { toast(m + "月は" + dim + "日までです"); return; }
+          var y = null;
+          if (yv) {
+            y = parseInt(yv, 10);
+            if (isNaN(y) || y < 1900 || y > 2100) { toast("年は4桁の数字で入れてください（空でもOKです）"); return; }
+          }
+          getCust(c.order).birthday = { m: m, d: d, y: y };
+          saveCust();
+          toast("誕生日を保存しました");
+          refreshPanel1(c);
+        });
+        var clear = $("bdayClear");
+        if (clear) {
+          clear.addEventListener("click", function () {
+            delete getCust(c.order).birthday;
+            saveCust();
+            toast("誕生日を消しました");
+            refreshPanel1(c);
+          });
+        }
+      }
+
       /* ---------- カレンダー描画 ---------- */
       var planCursor = null;
       var planSel = null;
@@ -11617,26 +11600,6 @@ function rgFldNum(text, labels) {
   var m = /-?\d+/.exec(v);
   return m ? parseInt(m[0], 10) : null;
 }
-/* 誕生日の値テキストを { m, d, y } に読み替える。
-   「2000年1月15日」「1月15日」「2000/01/15」「2000-1-15」「1/15」の
-   形を受ける（数字は全角でもよい）。年は任意で、読み取れなければ null。
-   月日としてありえない値（13月・2月30日など）は読み取れなかった扱いにし、
-   変な誕生日が登録されないようにする。2月29日はうるう年でなくても受ける
-   （表示側が2月28日に寄せて祝う仕様に合わせる） */
-function rgParseBirthday(v) {
-  v = String(v || "").replace(/[０-９]/g, function (ch) { return String.fromCharCode(ch.charCodeAt(0) - 0xFEE0); });
-  var y = null, m = null, d = null, mm;
-  if ((mm = /(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日?/.exec(v))) { y = parseInt(mm[1], 10); m = parseInt(mm[2], 10); d = parseInt(mm[3], 10); }
-  else if ((mm = /(\d{1,2})\s*月\s*(\d{1,2})\s*日?/.exec(v))) { m = parseInt(mm[1], 10); d = parseInt(mm[2], 10); }
-  else if ((mm = /(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/.exec(v))) { y = parseInt(mm[1], 10); m = parseInt(mm[2], 10); d = parseInt(mm[3], 10); }
-  else if ((mm = /(\d{1,2})[-\/.](\d{1,2})(?![-\/.]?\d)/.exec(v))) { m = parseInt(mm[1], 10); d = parseInt(mm[2], 10); }
-  if (m == null || d == null) return null;
-  if (m < 1 || m > 12) return null;
-  var dim = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1];
-  if (d < 1 || d > dim) return null;
-  if (y != null && (y < 1900 || y > 2100)) y = null;
-  return { m: m, d: d, y: y };
-}
 function rgStatVal(text, key) {
   var re = new RegExp("(?:^|[\\s　,、/])" + key + "[\\s　]*[：:]?\\s*(\\d+)", "im");
   var m = re.exec(text);
@@ -11984,7 +11947,6 @@ function parseIachara(text, sysId) {
   /* 職業の「/」後ろはシート版と同じく切り取る（「大学生/ピアニスト」→「大学生」） */
   var jobParts = prof["職業"].split(/\s*[/／]\s*/);
   if (jobParts.length > 1 && jobParts[0]) prof["職業"] = jobParts[0].trim();
-  prof["学位"] = rgProfCut(rgFld(text, ["学位"]));
   prof["年齢"] = rgProfCut(rgFld(text, ["年齢"]));
   prof["性別"] = rgProfCut(rgFld(text, ["性別"])).split(/[\s　]/)[0];
   prof["身長"] = rgProfCut(rgFld(text, ["身長"]));
@@ -11995,12 +11957,6 @@ function parseIachara(text, sysId) {
   prof["肌の色"] = rgProfCut(rgFld(text, ["肌の色", "肌色"]));
   prof["タグ"] = rgFld(text, ["タグ"]);
   prof["名前"] = name + (yomi ? " (" + yomi + ")" : "");
-  /* 誕生日：いあきゃらに項目があれば読み取る。保存先はプロフィール
-     文字列ではなく、詳細の誕生日欄と同じ cust 側（予定への毎年反映・
-     当日の優先表示が効く先）。ここでは読み取った値を parsed に
-     載せるだけにして、実際の保存は rgUpsertParsed が登録の確定時に
-     rgApplyParsedBirthday で行う */
-  var bday = rgParseBirthday(rgFld(text, ["誕生日", "生年月日"]));
   var parsedAb = rgParseAbilities(text, sysId);
   var ab = parsedAb.abilities;
   var db = parsedAb.db;
@@ -12054,10 +12010,6 @@ function parseIachara(text, sysId) {
     name: name, yomi: yomi, system: sysId
   };
   if (bs) parsed.backstory = bs;
-  /* 基本情報に誕生日行が無い場合は、メモ本文からも探す
-     （「誕生日 8/6」のようなメモ書きを拾う。無ければ何もしない） */
-  if (!bday && memo) bday = birthdayFromText(memo);
-  if (bday) parsed.birthday = bday;
   return parsed;
 }
 
@@ -12102,17 +12054,6 @@ var m = 0;
 CHARACTERS.forEach(function (x) { var s = (typeof x.seq === "number") ? x.seq : x.order; if (s > m) m = s; });
 return m + 1;
 }
-/* テキストから読み取った誕生日を、詳細の誕生日欄の保存先（cust）へ
-   入れる。テキストに誕生日が無いときは何もしないので、手で設定した
-   誕生日が再登録で消えることはない。読み取れたときはテキスト側を
-   正として上書きする */
-function rgApplyParsedBirthday(c) {
-if (!c || !c.birthday || !c.birthday.m || !c.birthday.d) return;
-try {
-getCust(c.order).birthday = { m: c.birthday.m, d: c.birthday.d, y: c.birthday.y || null };
-saveCust();
-} catch (e) {}
-}
 /* 同じシステム・同じ名前があれば上書き（番号と、読み取れなかった画像は引き継ぐ） */
 function rgUpsertParsed(c) {
 for (var i = 0; i < CHARACTERS.length; i++) {
@@ -12122,14 +12063,12 @@ c.order = x.order;
 if (typeof x.seq === "number") c.seq = x.seq;
 if (!c.icons.length && x.icons) { c.icons = x.icons; if (x.iconSrcs) c.iconSrcs = x.iconSrcs; }
 CHARACTERS[i] = c;
-rgApplyParsedBirthday(c);
 return true;
 }
 }
 c.order = nextOrder();
 c.seq = rgNextSeq();
 CHARACTERS.push(c);
-rgApplyParsedBirthday(c);
 return false;
 }
 
@@ -12192,11 +12131,6 @@ $("rgGender").value = prof["性別"] || "";
 $("rgHeight").value = prof["身長"] || "";
 $("rgWeight").value = prof["体重"] || "";
 $("rgFrom").value = prof["出身"] || "";
-rgFillBdayOptions();
-var fb = (c.order && typeof birthdayOf === "function") ? birthdayOf(c.order) : null;
-$("rgBdayMonth").value = fb ? String(fb.m) : "";
-$("rgBdayDay").value = fb ? String(fb.d) : "";
-$("rgBdayYear").value = fb && fb.y ? String(fb.y) : "";
 $("rgHair").value = prof["髪の色"] || "";
 $("rgEye").value = prof["瞳の色"] || "";
 $("rgSkin").value = prof["肌の色"] || "";
@@ -12223,38 +12157,6 @@ $("rgBooks").value = kn["魔導書、呪文、アーティファクト"] || "";
 $("rgMemo").value = c.memo || "";
 $("rgSaveBtn").textContent = rgEditingOrder? "更新する": "登録する";
 }
-/* フォームの誕生日セレクト（月・日）の選択肢を用意する（初回だけ） */
-function rgFillBdayOptions() {
-var ms = $("rgBdayMonth"), ds = $("rgBdayDay");
-if (!ms || !ds) return;
-if (ms.options.length) return;
-var mh = '<option value="">月</option>', dh = '<option value="">日</option>';
-for (var mm = 1; mm <= 12; mm++) mh += '<option value="' + mm + '">' + mm + "月</option>";
-for (var dd = 1; dd <= 31; dd++) dh += '<option value="' + dd + '">' + dd + "日</option>";
-ms.innerHTML = mh;
-ds.innerHTML = dh;
-}
-/* フォームの誕生日欄を保存先（cust）へ反映する。月日が両方空なら
-   誕生日なし（消す）、両方入っていればその値で保存する。
-   片方だけの状態は保存ボタンの側で止めるので、ここには来ない */
-function rgApplyFormBirthday(order) {
-if (!order) return;
-var m = parseInt($("rgBdayMonth").value, 10);
-var d = parseInt($("rgBdayDay").value, 10);
-var cu = getCust(order);
-if (!m || !d) {
-/* 消してよいのは、そのキャラを編集中だった場合だけ。新規登録の
-   フォームから同名キャラに上書きされた場合に、空欄のまま今の
-   誕生日まで消してしまわないための guard */
-if (rgEditingOrder === order && cu.birthday) { delete cu.birthday; saveCust(); }
-return;
-}
-var yv = $("rgBdayYear").value.trim();
-var y = yv ? parseInt(yv, 10) : null;
-if (y != null && (isNaN(y) || y < 1900 || y > 2100)) y = null;
-cu.birthday = { m: m, d: d, y: y };
-saveCust();
-}
 function rgNum(id) {
 var v = $(id).value;
 if (v === "" || v == null) return null;
@@ -12279,14 +12181,6 @@ prof["出身"] = $("rgFrom").value.trim();
 prof["髪の色"] = $("rgHair").value.trim();
 prof["瞳の色"] = $("rgEye").value.trim();
 prof["肌の色"] = $("rgSkin").value.trim();
-/* 学位はフォームに欄が無いので、編集中のキャラにあればそのまま引き継ぐ
-   （テキスト読み取りで入った学位が、手入力フォームの保存で消えないように） */
-prof["学位"] = "";
-if (rgEditingOrder) {
-for (var di = 0; di < CHARACTERS.length; di++) {
-if (CHARACTERS[di].order === rgEditingOrder && CHARACTERS[di].profile && CHARACTERS[di].profile["学位"]) prof["学位"] = CHARACTERS[di].profile["学位"];
-}
-}
 prof["名前"] = name + (yomi? " (" + yomi + ")": "");
 var ab = {};
 RG_ABILITIES.forEach(function (k) { var v = rgNum("rgAb" + k); if (v!= null) ab[k] = v;});
@@ -12839,14 +12733,6 @@ $("rgStandFileName").textContent = f.name + "（選択中）";
 });
 });
 $("rgSaveBtn").addEventListener("click", function () {
-var fbm = parseInt($("rgBdayMonth").value, 10), fbd = parseInt($("rgBdayDay").value, 10);
-if ((fbm && !fbd) || (!fbm && fbd)) { toast("誕生日は月と日の両方を選んでください"); return;}
-if (fbm && fbd) {
-var fdim = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][fbm - 1];
-if (fbd > fdim) { toast(fbm + "月は" + fdim + "日までです"); return;}
-var fby = $("rgBdayYear").value.trim();
-if (fby) { var fyn = parseInt(fby, 10); if (isNaN(fyn) || fyn < 1900 || fyn > 2100) { toast("誕生年は4桁の数字で入れてください（空でもOKです）"); return; } }
-}
 var c = rgReadForm();
 if (!c.name) { toast("名前を入れてください"); $("rgName").focus(); return;}
 var wasEmpty = CHARACTERS.length === 0;
@@ -12861,7 +12747,6 @@ if (!updated) CHARACTERS.push(c);
 updated = rgUpsertParsed(c);
 }
 saveChars();
-rgApplyFormBirthday(c.order);
 rgAfterDataChange();
 /* 詳細画面から「編集」で入った場合は、裏で開いたままの詳細も描き直す。
    これをしないと、フォームを閉じて詳細に戻ったときに保存前の内容が
