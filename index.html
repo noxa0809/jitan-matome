@@ -9,7 +9,7 @@
          下の app-version を比べることで行う（version.json は使わない） -->
     <meta http-equiv="Cache-Control" content="no-cache" />
     <!-- 更新チェック用バージョン（JS側の APP_VERSION と必ず同じ値にすること） -->
-    <meta name="app-version" content="2026-12-03-u7" />
+    <meta name="app-version" content="2026-12-03-u9" />
     <!-- ホーム画面に追加したときはアプリとして全画面（standalone）で開く -->
     <!-- theme-color は JS の updateThemeColor が画面上部の見た目に合わせて書き換える（初期値は白基調用） -->
     <meta name="theme-color" id="metaThemeColor" content="#ffffff" />
@@ -4871,14 +4871,16 @@
             取得できない環境では何もしない。公開は index.html だけを
             置く形なので、別ファイル（version.json 等）は使わない。
          ================================================================ */
-      var APP_VERSION = "2026-12-03-u7";
-      /* 今回（u7）は版番号だけを上げる：詳細画面の「カラー設定」を
-         お金・資産と同じく大きな見出しタップで開閉できるようにし、
-         あそぶの色相環でスロットを切り替えてもアイコン画像が読み込み
-         直しにならないよう要素を使い回す形にしたのみで、新しい
-         お知らせ項目は追加しない。
+      var APP_VERSION = "2026-12-03-u9";
+      /* 今回（u9）は版番号だけを上げる：詳細の誕生日見出しの横に
+         「設定すると予定の部分に毎年反映されます」の小さい注記を追加し、
+         誕生日当日はホームの「次の卓予定」カードで誕生日を大きく・
+         卓予定を小さく併記する形にし、カラー設定のスポイト下の長い
+         説明文を削除し、カラー設定の初期の開閉を「3色そろっていれば
+         閉じ、未設定があれば開く」にしたのみで、新しいお知らせ項目は
+         追加しない。
          空にしておくと、updNoticePending が「新しい紹介文が無い」と判定し、
-         ポップアップは出ずに版の記録だけ u7 へ進む（自動更新チェックは
+         ポップアップは出ずに版の記録だけ u9 へ進む（自動更新チェックは
          版番号の差で効くので、アプリ版にも新しい版はそのまま届く） */
       var APP_UPDATE_NOTES = [];
       var APPVER_KEY = "haifu-appver-v1";
@@ -6666,7 +6668,9 @@
       var memoFoldState = {};
       /* メモ小見出しの開閉状態（最初は全部閉じている： "order:msub番号" → true のものだけ開く） */
       var memoOpenState = {};
-      /* 最初は閉じているセクション（お金・資産／カラー設定）の開閉状態（ "order:セクション名" → true のものだけ開く） */
+      /* お金・資産／カラー設定の開閉状態（ "order:セクション名" → true のものだけ開く）。
+         お金・資産は最初は閉じている。カラー設定の初期値は openDetail が
+         詳細を開くたびに色の設定状況（3色そろえば閉じ、未設定があれば開く）で入れる */
       var secOpenState = {};
 
       /* 能力値レーダーチャート（STR〜EDU の8軸）
@@ -6739,8 +6743,9 @@
             + "</div>";
         });
         slotHtml += "</div>";
-        /* カラー設定もお金・資産と同じ仕組み：大きな見出しタップで開閉でき、
-           最初は閉じた状態がデフォルト（開閉状態は secOpenState で管理する） */
+        /* カラー設定もお金・資産と同じ仕組み：大きな見出しタップで開閉できる。
+           初期の開閉は openDetail が詳細を開くたびに色の設定状況で
+           secOpenState へ入れる（3色そろっていれば閉じ、未設定があれば開く） */
         var colOpen = !!secOpenState[c.order + ":color"];
         var html = '<section class="block fold-sec" id="colorSection"><h2 class="sec"><button type="button" class="fold-sec-head" data-foldsec="color" aria-expanded="' + (colOpen ? "true" : "false") + '"><span>カラー設定</span>'
           + '<svg class="sc-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></h2>'
@@ -6761,7 +6766,6 @@
           + '<div class="cp-drop-dot" id="cpDropDot" hidden></div>'
           + '<div class="cp-loupe" id="cpLoupe" hidden><canvas class="cp-loupe-cv" id="cpLoupeCv" width="74" height="74"></canvas><span class="cp-loupe-hex" id="cpLoupeHex"></span></div></div>'
           + '<p class="cp-drop-note" id="cpDropNote" hidden><b>この画像からはスポイトで色を取れません。</b>画像が置いてある外部サイト側の制限で、色の読み取りが止められています。上のカラーピッカーかカラーコード入力で色を選んでください。画像から取りたいときは、その画像を端末に保存して、詳細画面の「画像を追加」からファイルとして追加すると、追加した画像からはスポイトで取れるようになります。</p>'
-          + '<p class="mini-note">上のサムネイルで、アイコン・立ち絵・追加した画像の中から色を取りたい画像を選べます。画像の上を指でなぞると、指の少し上にルーペが出て、通った場所の色がいま選んでいるスロット（イメカラ／髪色／目の色）にそのまま入ります。指を離すと決まります。ピッカー・スポイト・候補のどれでも、色を決めると自動で次の色（イメカラ→髪色→目の色）の設定に切り替わります（鍵のかかった色は飛ばします）。</p>'
           + '<div class="cp-cand-title">色の候補（選んだ画像の上半分から自動抽出）</div>'
           + '<div class="cp-cands" id="cpCands"><span class="mini-note">読み込み中…</span></div>'
           + '<p class="mini-note">ホーム画面の背景は、画面右上の歯車ボタン（全体設定）から変えられます。</p>'
@@ -7900,6 +7904,17 @@
              スロット（髪色・目の色）を引きずらない */
           picker.slot = "image";
         }
+        if (order !== detailOrder || currentView !== "detail") {
+          /* カラー設定の初期の開閉は、詳細を開くたびに色の設定状況で決める：
+             3色（イメカラ・髪色・目の色）が全部そろっていれば閉じ、
+             1色でも未設定なら開いておく。開いたあとの手動の開閉は
+             secOpenState の記録どおりに効き、詳細を開き直すまで保たれる
+             （詳細を開いたままの再描画では、ここを通らないので引き継がれる） */
+          var ccust = getCust(order);
+          var colorsDone = COLOR_SLOTS.every(function (s) { return !!ccust.colors[s.id]; });
+          if (colorsDone) delete secOpenState[order + ":color"];
+          else secOpenState[order + ":color"] = true;
+        }
         detailOrder = order;
         var imgs = allImages(c);
         var homeArtIdx = homeArtIndexOf(c, imgs);
@@ -8992,8 +9007,29 @@
         return { dateKey: keys[0], entry: es[0], count: es.length };
       }
       function nextPlanCardHTML() {
-        var head = '<span class="np-label">次の卓予定</span>';
+        /* 誕生日当日は、卓予定より誕生日を優先して大きく出し、
+           卓予定は下に小さく併記する（タップでカレンダーを開く動作は同じ） */
+        var now = new Date();
+        var tbd = birthdaysOn(now.getFullYear(), now.getMonth() + 1, now.getDate());
         var np = nextPlan();
+        if (tbd.length) {
+          var x0 = tbd[0];
+          var bmain = x0.c.name + " の誕生日"
+            + (x0.b.y ? "（" + (now.getFullYear() - x0.b.y) + "歳）" : "")
+            + (tbd.length > 1 ? " ほか " + (tbd.length - 1) + " 人" : "");
+          var bsub = "タップしてカレンダーを開く";
+          if (np) {
+            var bp = parseDateKey(np.dateKey);
+            var brel = relDayLabel(np.dateKey);
+            var bwhen = (brel ? brel + " " : "") + bp.m + "月" + bp.d + "日（" + WD_JA[bp.wd] + "）";
+            bsub = "次の卓予定：" + bwhen + " " + np.entry.label + " " + (np.entry.title || "（タイトルなし）")
+              + (np.count > 1 ? " ／ ほか " + (np.count - 1) + " 件" : "");
+          }
+          return '<span class="np-label">今日は誕生日</span>'
+            + '<span class="np-main">' + esc(bmain) + "</span>"
+            + '<span class="np-sub">' + esc(bsub) + "</span>";
+        }
+        var head = '<span class="np-label">次の卓予定</span>';
         if (!np) {
           return head + '<span class="np-main">まだ予定が入っていません</span><span class="np-sub">タップしてカレンダーを開く</span>';
         }
@@ -9053,7 +9089,7 @@
         var mOpts = '<option value="">月</option>', dOpts = '<option value="">日</option>';
         for (var mm = 1; mm <= 12; mm++) mOpts += '<option value="' + mm + '"' + (b && b.m === mm ? " selected" : "") + ">" + mm + "月</option>";
         for (var dd = 1; dd <= 31; dd++) dOpts += '<option value="' + dd + '"' + (b && b.d === dd ? " selected" : "") + ">" + dd + "日</option>";
-        return '<section class="block"><h2 class="sec">誕生日</h2>'
+        return '<section class="block"><h2 class="sec">誕生日<span class="sec-note">設定すると予定の部分に毎年反映されます</span></h2>'
           + '<div class="bday-form">'
           + '<select id="bdayMonth" aria-label="誕生月">' + mOpts + "</select>"
           + '<select id="bdayDay" aria-label="誕生日">' + dOpts + "</select>"
