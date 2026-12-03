@@ -2,14 +2,14 @@
 <html lang="ja">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta name="color-scheme" content="light" />
     <!-- ホーム画面に追加したアプリ版で古いページが残り続けないよう、HTMLは強くキャッシュしない。
          新しい版が出ていないかの確認は、JS がページ自身のHTMLを取り直して
          下の app-version を比べることで行う（version.json は使わない） -->
     <meta http-equiv="Cache-Control" content="no-cache" />
     <!-- 更新チェック用バージョン（JS側の APP_VERSION と必ず同じ値にすること） -->
-    <meta name="app-version" content="2026-12-03-u13" />
+    <meta name="app-version" content="2026-12-03-u17" />
     <!-- ホーム画面に追加したときはアプリとして全画面（standalone）で開く -->
     <!-- theme-color は JS の updateThemeColor が画面上部の見た目に合わせて書き換える（初期値は白基調用） -->
     <meta name="theme-color" id="metaThemeColor" content="#ffffff" />
@@ -2042,6 +2042,17 @@
       body.tabbed footer { padding-bottom: 24px; }
       .session-wrap { padding-bottom: 24px; }
 
+      /* 入力欄の文字はサイト全体で一律16pxにする：16px未満の入力欄は
+         iOS でフォーカスした瞬間に自動ズームがかかり、画面全体が
+         押し上がって真っ白になる現象の一因になる。キーボードを出さない
+         部品（チェック・ラジオ・スライダー・ファイル・隠し）は対象外。
+         JS側の対策（入力中はフレーム寸法を凍結し、ウィンドウの
+         スクロールを 0 に保つ。focusin/focusout は document 全体で
+         受けるので全画面・全ポップアップの入力欄に効く）と合わせて、
+         検索・登録・編集・セリフ設定・ログURLなど全部の入力に効かせる */
+      input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]),
+      textarea, select { font-size: 16px !important; }
+
       /* 縦画面ホーム：ステージを画面（ビュー）の高さいっぱいにし、
          立ち絵エリアだけが伸縮して名前・ボタンまで1画面に収まるようにする。
          バナー／ミッション／メニューはステージの下に続き、ホーム内を
@@ -2757,8 +2768,11 @@
       .plan-entry { display: flex; align-items: center; gap: 8px; padding: 7px 2px; border-bottom: 1px dotted var(--line); font-size: 14px; }
       .plan-entry .pe-time { font-weight: 800; color: var(--accent); white-space: nowrap; }
       .plan-entry .pe-title { flex: 1 1 auto; min-width: 0; word-break: break-word; }
-      /* 月ごとの予定一覧：行間を詰めてコンパクトにズラッと並べる */
+      /* 月ごとの予定一覧：行間を詰めてコンパクトにズラッと並べる。
+         リスト部分は高さ固定で、中だけスクロールする（見出しは残す） */
       .plan-month { margin-top: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px 8px; }
+      /* 4段までは中身に合わせて伸び、5段目からは4段分の高さで固定して中スクロール */
+      .pm-list { max-height: 148px; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
       .plan-month h3 { margin: 0 0 4px; font-size: 15px; font-weight: 800; display: flex; align-items: baseline; gap: 8px; }
       .plan-month .pm-count {
         font-size: 11px; font-weight: 700; color: var(--muted); line-height: 1.6;
@@ -2789,26 +2803,26 @@
       .plan-addrow { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
       .plan-addrow input {
         flex: 1 1 170px; min-height: 40px; padding: 8px 10px;
-        border: 1px solid var(--line); border-radius: 9px; font-size: 14px;
+        border: 1px solid var(--line); border-radius: 9px; font-size: 16px;
         background: #ffffff; color: var(--ink); font-family: inherit;
       }
       .plan-addrow input:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
       /* 時間プリセットのボタン：写真のように3列で、名前を大きく青い太字、
          その下に時間を小さくグレーで出す */
-      .preset-chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+      .preset-chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-top: 8px; }
       .preset-chip {
-        min-height: 56px; padding: 8px 4px 7px; border-radius: 10px; cursor: pointer;
+        min-height: 46px; padding: 5px 4px 4px; border-radius: 9px; cursor: pointer;
         border: 1px solid var(--line); background: var(--bg); color: var(--ink);
         font: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
         -webkit-tap-highlight-color: transparent; touch-action: manipulation;
       }
       .preset-chip:active { background: var(--surface2); border-color: var(--accent); }
       .preset-chip .pc-name {
-        font-size: 16.5px; font-weight: 800; line-height: 1.3; color: var(--accent);
+        font-size: 15px; font-weight: 800; line-height: 1.3; color: var(--accent);
         max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
       }
-      .preset-chip .pc-time { font-size: 11px; font-weight: 600; line-height: 1.4; color: var(--muted); white-space: nowrap; }
-      @media (max-width: 380px) { .preset-chip .pc-name { font-size: 15px; } .preset-chip .pc-time { font-size: 10.5px; } }
+      .preset-chip .pc-time { font-size: 10.5px; font-weight: 600; line-height: 1.4; color: var(--muted); white-space: nowrap; }
+      @media (max-width: 380px) { .preset-chip .pc-name { font-size: 14px; } .preset-chip .pc-time { font-size: 10px; } }
       .preset-box { margin-top: 22px; }
       .preset-row { display: flex; align-items: center; gap: 8px; padding: 7px 2px; border-bottom: 1px dotted var(--line); }
       .preset-row .pr-label { flex: 1 1 auto; min-width: 0; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
@@ -2818,11 +2832,43 @@
       .preset-form { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
       .preset-form input {
         width: 84px; min-height: 40px; padding: 8px 6px; text-align: center;
-        border: 1px solid var(--line); border-radius: 9px; font-size: 15px;
+        border: 1px solid var(--line); border-radius: 9px; font-size: 16px;
         background: #ffffff; color: var(--ink); font-family: inherit;
       }
       .preset-form input:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
       .preset-form .tilde { color: var(--muted); font-weight: 800; }
+
+      /* ---------- 予定のタグ色（追加時に候補から選ぶ） ----------
+         候補は設定のサブカラーと同じ ACCENT_CANDS。丸ボタンで並べ、
+         選んだ色はカレンダーのチップと予定行のドット・時間に付く */
+      .plan-tagrow { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-top: 10px; }
+      .plan-tagrow .pt-label { font-size: 12.5px; font-weight: 700; color: var(--muted); margin-right: 2px; }
+      .pt-sw {
+        width: 27px; height: 27px; border-radius: 50%; padding: 0; cursor: pointer;
+        background: none; border: none; font: inherit;
+        -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+      }
+      .pt-sw i { width: 23px; height: 23px; border-radius: 50%; display: block; margin: 0 auto; border: 2px solid var(--line); }
+      .pt-sw.sel i { border-color: var(--ink); box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink); }
+      /* 予定行の色ドット（タグ色を付けた予定だけに出る） */
+      .pe-dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; }
+
+      /* ---------- 予定の時間の直接入力＆プリセットまわり ----------
+         直接入力はタイトル欄の下・プリセット一覧の上に置く。
+         入力欄は16px（キーボード対策でプリセット欄と揃える） */
+      .plan-time-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+      .plan-time-row input {
+        width: 84px; min-height: 40px; padding: 8px 6px; text-align: center;
+        border: 1px solid var(--line); border-radius: 9px; font-size: 16px;
+        background: #ffffff; color: var(--ink); font-family: inherit;
+      }
+      .plan-time-row input:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+      .plan-time-row .tilde { color: var(--muted); font-weight: 800; }
+      /* 追加パネル内のチップ見出しは開閉なしのただのラベル（チップは常時表示）。
+         開閉できるのは下のプリセット管理リストの方で、そちらはお金・資産と
+         同じ fold-sec-head を h2.sec の中に入れて使う */
+      .plan-preset-sec { margin-top: 4px; }
+      .plan-preset-label { font-size: 14px; font-weight: 800; padding: 8px 0 2px; }
 
       /* ---------- ホーム：次の卓予定カード（旧セッションボタンの置き換え） ---------- */
       .next-plan {
@@ -4896,20 +4942,25 @@
             取得できない環境では何もしない。公開は index.html だけを
             置く形なので、別ファイル（version.json 等）は使わない。
          ================================================================ */
-      var APP_VERSION = "2026-12-03-u13";
-      /* 今回（u13）は版番号だけを上げる：プロフィールの表の組み立てを
-         直した。標準項目（年齢・性別・身長・体重・出身・髪の色・
-         瞳の色・肌の色・誕生日・学位）は値が無い項目も含めて必ず全部
-         並べ、無い値は「―」で出すようにし、学位は入力が無くても
-         見出しと枠を残す。あわせてセル数が列数で割り切れないときは
-         最後のセルを残りの列いっぱいに広げ、大きな空白ブロックが
-         出ないようにした。あわせて詳細の画像下ボタン列では、
-         「表示位置を調整」の下にあった説明文を削除し、ボタン列を
-         詰めて「表示位置を調整」が1段目の「ホームに表示する」の
-         右隣に並ぶようにした。表示側だけの変更で、新しいお知らせ
-         項目は追加しない。
+      var APP_VERSION = "2026-12-03-u17";
+      /* 今回（u17）は版番号だけを上げる：予定追加パネルの時間プリセット
+         のチップに付けていた開閉を取りやめ、チップは常時表示に戻した
+         （見出しはただのラベル）。代わりに、その下にあるプリセットの
+         管理リスト（名前・時間・編集／削除が並ぶ「時間プリセット」の
+         一覧）の方を見出しタップで開閉できるようにした（お金・資産と
+         同じ fold-sec-head の組み方。開閉は再描画せず見た目だけ切り
+         替えるので入力中の内容は消えず、編集を始めるときは自動で
+         開く）。あわせて、追加パネルのプリセットのチップを少し小さく
+         した（高さ・文字とも一回り縮小）。さらに「○月の予定」の一覧は
+         見出しを残してリスト部分だけ高さ固定にし、中だけスクロール
+         できるようにした（4段までは中身に合わせて伸び、5段目からは
+         4段分の高さ＝最大148pxで固定）。あわせて、キーボードを開いたとき
+         入力中の欄がキーボードの下に埋まって見えない問題を直した
+         （枠とウィンドウの固定はそのままに、入力中の欄が見えている
+         範囲の内側に収まるよう、欄を含む内側のスクロール枠だけを
+         寄せる）。新しいお知らせ項目は追加しない。
          空にしておくと、updNoticePending が「新しい紹介文が無い」と判定し、
-         ポップアップは出ずに版の記録だけ u13 へ進む（自動更新チェックは
+         ポップアップは出ずに版の記録だけ u17 へ進む（自動更新チェックは
          版番号の差で効くので、アプリ版にも新しい版はそのまま届く） */
       var APP_UPDATE_NOTES = [];
       var APPVER_KEY = "haifu-appver-v1";
@@ -8998,6 +9049,51 @@
         return null;
       }
 
+      /* ---------- カレンダーの色 ----------
+         誕生日：そのキャラのイメージカラーで出す。未設定のキャラは
+         UIのサブカラー（今選ばれている候補の、基調に合わせた色）に
+         合わせる。予定：追加時に選んだタグ色（サブカラー候補のIDで
+         保存し、基調に合わせて出し分ける。旧データで色が無い予定は
+         従来どおり CSS の --accent で出す） */
+      function uiAccentHex() {
+        var t = getUiTheme();
+        var cand = accentCand(t.accent);
+        return t.base === "dark" ? cand.dark : cand.light;
+      }
+      function bdayColorOf(c) {
+        var col = c ? getColor(c.order, "image") : null;
+        return (col && hexToRgb(col)) ? col : uiAccentHex();
+      }
+      /* 色つきチップの上に乗せる文字色（明るい色には濃い文字） */
+      function chipInk(hex) {
+        var rgb = hexToRgb(hex);
+        var lum = rgb ? (0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b) : 0;
+        return lum > 165 ? "#26313A" : "#FFFFFF";
+      }
+      /* 誕生日タイトルを地の上で読める濃さに寄せた色 */
+      function bdayTextColorOf(c) {
+        var col = bdayColorOf(c);
+        var rgb = hexToRgb(col);
+        if (!rgb) return col;
+        var lum = 0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b;
+        if (getUiTheme().base === "dark") return lum < 80 ? mixHex(col, "#FFFFFF", 0.4) : col;
+        return lum > 175 ? mixHex(col, "#000000", 0.38) : col;
+      }
+      function planColorHex(e) {
+        if (!e || !e.color) return null;
+        var cand = null;
+        for (var i = 0; i < ACCENT_CANDS.length; i++) if (ACCENT_CANDS[i].id === e.color) cand = ACCENT_CANDS[i];
+        if (!cand) return null;
+        var t = getUiTheme();
+        return t.base === "dark" ? cand.dark : cand.light;
+      }
+      /* 予定追加フォームで選んでいるタグ色（候補ID）。null の間は
+         今のUIサブカラーが選択中として扱う */
+      var planTagSel = null;
+      /* プリセット管理リスト（名前・時間・編集／削除が並ぶ方）の開閉。
+         追加パネル内のチップは開閉せず常時表示。最初は開いている */
+      var presetMgrOpen = true;
+
       var WD_JA = ["日", "月", "火", "水", "木", "金", "土"];
       function planDateKey(y, m, d) { return y + "-" + ("0" + m).slice(-2) + "-" + ("0" + d).slice(-2); }
       function todayKey() { var t = new Date(); return planDateKey(t.getFullYear(), t.getMonth() + 1, t.getDate()); }
@@ -9229,9 +9325,15 @@
           var bd = birthdaysOn(cy, cm + 1, cd);
           html += '<button type="button" class="cal-cell' + (other ? " other" : "") + (key === tk ? " today" : "") + (key === planSel ? " sel" : "") + '" data-caldate="' + key + '">'
             + '<span class="cal-dnum">' + cd + "</span>";
-          es.slice(0, 2).forEach(function (e) { html += '<span class="cal-chip">' + esc(e.title || e.label) + "</span>"; });
+          es.slice(0, 2).forEach(function (e) {
+            var chipHex = planColorHex(e);
+            html += '<span class="cal-chip"' + (chipHex ? ' style="background:' + chipHex + ";color:" + chipInk(chipHex) + '"' : "") + ">" + esc(e.title || e.label) + "</span>";
+          });
           if (es.length > 2) html += '<span class="cal-more">+' + (es.length - 2) + "</span>";
-          bd.slice(0, es.length ? 1 : 2).forEach(function (x) { html += '<span class="cal-bday">' + esc(x.c.name) + "</span>"; });
+          bd.slice(0, es.length ? 1 : 2).forEach(function (x) {
+            var bdHex = bdayColorOf(x.c);
+            html += '<span class="cal-bday" style="background:' + bdHex + ";color:" + chipInk(bdHex) + '">' + esc(x.c.name) + "</span>";
+          });
           html += "</button>";
         }
         html += "</div>";
@@ -9244,23 +9346,42 @@
         selBd.forEach(function (x) {
           dayHtml += '<div class="plan-entry bday">'
             + (x.c.icons && x.c.icons[0] ? '<img class="pe-icon" src="' + esc(x.c.icons[0]) + '" alt="">' : "")
-            + '<span class="pe-title">' + esc(x.c.name) + " の誕生日" + (x.b.y ? "（" + (sp.y - x.b.y) + "歳）" : "") + "</span></div>";
+            + '<span class="pe-title" style="color:' + bdayTextColorOf(x.c) + '">' + esc(x.c.name) + " の誕生日" + (x.b.y ? "（" + (sp.y - x.b.y) + "歳）" : "") + "</span></div>";
         });
         if (selEntries.length) {
           selEntries.forEach(function (e) {
-            dayHtml += '<div class="plan-entry"><span class="pe-time">' + esc(e.label) + '</span><span class="pe-title">' + esc(e.title || "（タイトルなし）") + "</span>"
+            var rowHex = planColorHex(e);
+            dayHtml += '<div class="plan-entry">'
+              + (rowHex ? '<span class="pe-dot" style="background:' + rowHex + '"></span>' : "")
+              + '<span class="pe-time"' + (rowHex ? ' style="color:' + rowHex + '"' : "") + ">" + esc(e.label) + '</span><span class="pe-title">' + esc(e.title || "（タイトルなし）") + "</span>"
               + '<button type="button" class="plan-del" data-plandel="' + esc(e.id) + '" aria-label="この予定を削除">×</button></div>';
           });
         } else if (!selBd.length) {
           dayHtml += '<p class="mini-note">この日の予定はまだありません。</p>';
         }
         dayHtml += '<div class="plan-addrow"><input type="text" id="planTitleInput" placeholder="タイトル（シナリオ名など・任意）" aria-label="予定のタイトル"></div>';
+        /* 時間の直接入力（タイトル欄の下・プリセット一覧の上）。
+           プリセットに無い時間でも、その場で入れて登録できる */
+        dayHtml += '<div class="plan-time-row">'
+          + '<input type="text" id="planTimeStart" inputmode="numeric" maxlength="5" placeholder="21:00" aria-label="開始時間">'
+          + '<span class="tilde">〜</span>'
+          + '<input type="text" id="planTimeEnd" inputmode="numeric" maxlength="5" placeholder="24:00" aria-label="終了時間">'
+          + '<button type="button" class="entry-btn filled" id="planTimeAdd">追加</button></div>';
+        /* タグの色：候補は設定のサブカラーと同じ9色。未選択の間は
+           今のUIサブカラーを選択中として表示する */
+        var tagCur = planTagSel || getUiTheme().accent;
+        dayHtml += '<div class="plan-tagrow"><span class="pt-label">タグの色</span>'
+          + ACCENT_CANDS.map(function (cd) {
+            var on = tagCur === cd.id;
+            return '<button type="button" class="pt-sw' + (on ? " sel" : "") + '" data-plancolor="' + cd.id + '" aria-pressed="' + (on ? "true" : "false") + '" aria-label="タグの色を' + cd.label + 'にする"><i style="background:' + cd.rep + '"></i></button>';
+          }).join("") + "</div>";
         if (presetsAll.length) {
-          dayHtml += '<div class="preset-chips">';
+          /* チップは開閉せず常時表示（開閉は下のプリセット管理リストの方だけ） */
+          dayHtml += '<div class="plan-preset-sec"><div class="plan-preset-label">時間プリセット</div><div class="preset-chips">';
           presetsAll.forEach(function (p) {
             dayHtml += '<button type="button" class="preset-chip" data-presetadd="' + p.id + '">' + presetChipHTML(p) + "</button>";
           });
-          dayHtml += "</div>";
+          dayHtml += "</div></div>";
         } else {
           dayHtml += '<p class="mini-note">時間プリセットがありません。</p>';
         }
@@ -9285,6 +9406,7 @@
         var monthPlanCount = monthItems.filter(function (it) { return !!it.entry; }).length;
         html += '<div class="plan-month"><h3>' + (m + 1) + '月の予定<span class="pm-count">' + monthPlanCount + "件</span></h3>";
         if (monthItems.length) {
+          html += '<div class="pm-list">';
           monthItems.forEach(function (it) {
             var ip = parseDateKey(it.key);
             var dateLabel = ip.d + "日（" + WD_JA[ip.wd] + "）";
@@ -9292,22 +9414,28 @@
               html += '<div class="pm-row bday' + (it.key === planSel ? " sel" : "") + '" data-pmdate="' + it.key + '">'
                 + '<span class="pm-date' + (it.key === tk ? " today" : "") + '">' + dateLabel + "</span>"
                 + (it.bday.c.icons && it.bday.c.icons[0] ? '<img class="pe-icon" src="' + esc(it.bday.c.icons[0]) + '" alt="">' : "")
-                + '<span class="pe-title">' + esc(it.bday.c.name) + " の誕生日</span></div>";
+                + '<span class="pe-title" style="color:' + bdayTextColorOf(it.bday.c) + '">' + esc(it.bday.c.name) + " の誕生日</span></div>";
             } else {
+              var pmHex = planColorHex(it.entry);
               html += '<div class="pm-row' + (it.key === planSel ? " sel" : "") + '" data-pmdate="' + it.key + '">'
                 + '<span class="pm-date' + (it.key === tk ? " today" : "") + '">' + dateLabel + "</span>"
-                + '<span class="pe-time">' + esc(it.entry.label) + "</span>"
+                + (pmHex ? '<span class="pe-dot" style="background:' + pmHex + '"></span>' : "")
+                + '<span class="pe-time"' + (pmHex ? ' style="color:' + pmHex + '"' : "") + ">" + esc(it.entry.label) + "</span>"
                 + '<span class="pe-title">' + esc(it.entry.title || "（タイトルなし）") + "</span>"
                 + '<button type="button" class="pm-del" data-pmdel="' + esc(it.entry.id) + '" data-pmkey="' + it.key + '" aria-label="この予定を削除">×</button></div>';
             }
           });
+          html += "</div>";
         } else {
           html += '<p class="mini-note">この月の予定はまだありません。</p>';
         }
         html += "</div>";
         html += dayHtml;
-        /* プリセット管理 */
-        html += '<div class="preset-box"><h2 class="sec">時間プリセット</h2>';
+        /* プリセット管理：見出しタップで開閉できる（お金・資産と同じ
+           fold-sec-head の組み方）。閉じても追加・編集の状態は保たれる */
+        html += '<div class="preset-box"><h2 class="sec"><button type="button" class="fold-sec-head" id="presetMgrFoldHead" aria-expanded="' + (presetMgrOpen ? "true" : "false") + '"><span>時間プリセット</span>'
+          + '<svg class="sc-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></h2>'
+          + '<div class="fold-body" id="presetMgrFoldBody"' + (presetMgrOpen ? "" : ' style="display:none"') + '>';
         if (presetsAll.length) {
           presetsAll.forEach(function (p) {
             var pnm = presetName(p);
@@ -9330,7 +9458,8 @@
           + '<input type="text" id="presetEnd" inputmode="numeric" maxlength="5" placeholder="24:00" value="' + (ed ? esc(ed.end) : "") + '" aria-label="終了時間">'
           + '<button type="button" class="entry-btn filled" id="presetSave">' + (ed ? "保存する" : "プリセットを追加") + "</button>"
           + (ed ? '<button type="button" class="entry-btn sub" id="presetCancel">キャンセル</button>' : "")
-          + "</div></div>";
+          + "</div>";
+        html += "</div></div>";
         $("planBody").innerHTML = html;
 
         var shift = function (delta) {
@@ -9355,6 +9484,56 @@
             renderPlan();
           });
         }
+        /* タグの色スウォッチ：選んだ候補IDを覚えるだけ（再描画すると
+           タイトル入力が消えてしまうので、見た目の切り替えだけ行う） */
+        var pCols = $("planBody").querySelectorAll("[data-plancolor]");
+        for (var pci = 0; pci < pCols.length; pci++) {
+          pCols[pci].addEventListener("click", function () {
+            planTagSel = this.getAttribute("data-plancolor");
+            var sib = $("planBody").querySelectorAll("[data-plancolor]");
+            for (var sj = 0; sj < sib.length; sj++) {
+              var on = sib[sj] === this;
+              sib[sj].classList.toggle("sel", on);
+              sib[sj].setAttribute("aria-pressed", on ? "true" : "false");
+            }
+          });
+        }
+        /* プリセット管理リストの開閉（再描画せず見た目だけ切り替えるので、
+           入力中のタイトルや時間が消えない） */
+        var pmHead = $("presetMgrFoldHead");
+        if (pmHead) {
+          pmHead.addEventListener("click", function () {
+            presetMgrOpen = !presetMgrOpen;
+            this.setAttribute("aria-expanded", presetMgrOpen ? "true" : "false");
+            var fb = $("presetMgrFoldBody");
+            if (fb) fb.style.display = presetMgrOpen ? "" : "none";
+          });
+        }
+        /* 時間の直接入力で予定を追加（プリセットと同じ形で保存する） */
+        bindTimeAuto($("planTimeStart"));
+        bindTimeAuto($("planTimeEnd"));
+        var ptAdd = $("planTimeAdd");
+        if (ptAdd) {
+          ptAdd.addEventListener("click", function () {
+            var sEl = $("planTimeStart"), eEl = $("planTimeEnd");
+            var s = normTime(sEl ? sEl.value : "", false);
+            var e2 = normTime(eEl ? eEl.value : "", true);
+            if (!s || !e2) { toast("時間は数字で入れてください（例：2100 → 21:00、終わりは 24:00 も使えます）"); return; }
+            if (hmToMin(s) >= hmToMin(e2)) { toast("終わりの時間は、始まりより後にしてください"); return; }
+            var titleInp = $("planTitleInput");
+            var title = titleInp ? titleInp.value.trim() : "";
+            if (!plansAll[planSel]) plansAll[planSel] = [];
+            plansAll[planSel].push({
+              id: "e" + Date.now().toString(36) + Math.floor(Math.random() * 1000),
+              label: s + "~" + e2, title: title,
+              color: planTagSel || getUiTheme().accent
+            });
+            savePlans();
+            renderPlan();
+            refreshNextPlan();
+            toast("予定を追加しました");
+          });
+        }
         var pAdds = $("planBody").querySelectorAll("[data-presetadd]");
         for (var pa = 0; pa < pAdds.length; pa++) {
           pAdds[pa].addEventListener("click", function () {
@@ -9365,7 +9544,8 @@
             if (!plansAll[planSel]) plansAll[planSel] = [];
             plansAll[planSel].push({
               id: "e" + Date.now().toString(36) + Math.floor(Math.random() * 1000),
-              label: presetLabel(p), title: title
+              label: presetLabel(p), title: title,
+              color: planTagSel || getUiTheme().accent
             });
             savePlans();
             renderPlan();
@@ -9413,6 +9593,7 @@
         for (var pe = 0; pe < pEdits.length; pe++) {
           pEdits[pe].addEventListener("click", function () {
             presetEditingId = this.getAttribute("data-presetedit");
+            presetMgrOpen = true; /* 編集フォームが見えるよう管理リストを開いておく */
             renderPlan();
             var inp = $("presetName") || $("presetStart");
             if (inp) inp.focus();
@@ -11233,6 +11414,121 @@
         $("pickBar").classList.toggle("show", on);
       }
 
+      /* ---------- ソフトウェアキーボード対策 ----------
+         入力欄にフォーカスしてキーボードが出ると、環境によっては
+         ・visualViewport が縮み、applyLandMode が #rotFrame を
+           縮んだ高さに書き換えてレイアウトが崩れる
+         ・入力欄を見せようとしてページ全体（ウィンドウ）が
+           キーボード分だけ上へスクロールし、中身が画面の外へ
+           出てキーボードの上が真っ白になる
+         の両方が起きる。そこで入力中は：
+         ・applyLandMode に寸法を触らせない（直前の安定した実寸を保つ）
+         ・ウィンドウのスクロールを 0 に戻し続ける
+         ・ただし枠が固定されると、キーボードに隠れる位置の入力欄は
+           そのまま埋まって見えなくなる。そこで入力中の欄は、見えて
+           いる範囲（visualViewport）の内側に収まるよう、欄を含む
+           内側のスクロール枠（各ビュー等）だけを寄せる（kbReveal）
+         キーボードが閉じたら通常の寸法合わせに戻す */
+      var kbOpen = false;
+      var kbPinTimer = null;
+      function kbIsEditable(el) {
+        if (!el || el === document.body || el === document.documentElement) return false;
+        var tag = el.tagName;
+        if (tag === "TEXTAREA" || tag === "SELECT") return true;
+        if (tag === "INPUT") {
+          var t = (el.getAttribute("type") || "text").toLowerCase();
+          return ["text", "number", "tel", "url", "email", "search", "password", "date", "time", "month", "week", "datetime-local"].indexOf(t) !== -1;
+        }
+        return !!el.isContentEditable;
+      }
+      function kbPinScroll() {
+        try {
+          if (window.scrollX || window.scrollY) window.scrollTo(0, 0);
+          if (document.documentElement && document.documentElement.scrollTop) document.documentElement.scrollTop = 0;
+          if (document.body && document.body.scrollTop) document.body.scrollTop = 0;
+        } catch (e) {}
+      }
+      /* 入力中の欄を、キーボードのすぐ上（見えている範囲＝visualViewport の
+         内側）に収める。枠とウィンドウは固定したままなので、欄を含む
+         内側のスクロール枠（各ビューやポップアップ）だけを寄せる。
+         枠を内側から順にたどり、欄が収まるまで少しずつずらす */
+      function kbScrollBoxes(el) {
+        var boxes = [];
+        var n = el ? el.parentElement : null;
+        while (n && n !== document.body && n !== document.documentElement) {
+          var oy = "";
+          try { oy = window.getComputedStyle(n).overflowY; } catch (e) {}
+          if ((oy === "auto" || oy === "scroll") && n.scrollHeight > n.clientHeight + 1) boxes.push(n);
+          n = n.parentElement;
+        }
+        return boxes;
+      }
+      function kbReveal(el) {
+        if (!el || !el.isConnected || !kbIsEditable(el)) return;
+        var vv = window.visualViewport;
+        var visTop = vv ? vv.offsetTop : 0;
+        var visBot = vv ? vv.offsetTop + vv.height : window.innerHeight;
+        var M = 10; /* キーボードとの間の余白 */
+        var r = el.getBoundingClientRect();
+        if (r.top >= visTop + M && r.bottom <= visBot - M) return;
+        var boxes = kbScrollBoxes(el);
+        for (var i = 0; i < boxes.length; i++) {
+          r = el.getBoundingClientRect();
+          var delta = 0;
+          if (r.bottom > visBot - M) delta = r.bottom - (visBot - M);
+          else if (r.top < visTop + M) delta = r.top - (visTop + M);
+          if (!delta) break;
+          boxes[i].scrollTop += delta;
+        }
+        /* 下端を合わせた結果、上端がはみ出していたら上端優先で戻す */
+        for (var j = boxes.length - 1; j >= 0; j--) {
+          r = el.getBoundingClientRect();
+          if (r.top >= visTop + M) break;
+          boxes[j].scrollTop -= (visTop + M - r.top);
+        }
+      }
+      /* キーボードはアニメーションしながら出てくるので、見えている範囲が
+         落ち着くまで数回に分けて寄せ直す */
+      var kbRevealTimers = [];
+      function kbRevealSoon(el) {
+        for (var i = 0; i < kbRevealTimers.length; i++) clearTimeout(kbRevealTimers[i]);
+        kbRevealTimers = [];
+        [60, 220, 420, 700].forEach(function (ms) {
+          kbRevealTimers.push(setTimeout(function () { if (kbOpen) kbReveal(el); }, ms));
+        });
+      }
+      document.addEventListener("focusin", function (e) {
+        if (!kbIsEditable(e.target)) return;
+        kbOpen = true;
+        document.body.classList.add("kb-open");
+        kbPinScroll();
+        kbRevealSoon(e.target);
+        /* キーボードのアニメーション中も押し上げを打ち消し続ける */
+        if (kbPinTimer) clearInterval(kbPinTimer);
+        kbPinTimer = setInterval(kbPinScroll, 100);
+      });
+      document.addEventListener("focusout", function () {
+        /* 別の入力欄へ直接移った場合は閉じた扱いにしない */
+        setTimeout(function () {
+          if (kbIsEditable(document.activeElement)) return;
+          kbOpen = false;
+          document.body.classList.remove("kb-open");
+          if (kbPinTimer) { clearInterval(kbPinTimer); kbPinTimer = null; }
+          for (var i = 0; i < kbRevealTimers.length; i++) clearTimeout(kbRevealTimers[i]);
+          kbRevealTimers = [];
+          kbPinScroll();
+          applyLandMode();
+        }, 80);
+      });
+      try {
+        if (window.visualViewport && window.visualViewport.addEventListener) {
+          window.visualViewport.addEventListener("scroll", function () { if (kbOpen) kbPinScroll(); });
+          /* キーボードの開閉で見えている範囲が変わったら、入力中の欄を寄せ直す */
+          window.visualViewport.addEventListener("resize", function () { if (kbOpen) kbReveal(document.activeElement); });
+        }
+      } catch (e) {}
+      window.addEventListener("scroll", function () { if (kbOpen) kbPinScroll(); }, { passive: true });
+
       /* ---------- 横画面レイアウトの手動切替 ---------- */
       /* アプリ側フレームが横向きのビューポートを渡さない環境では orientation 検出が
          永遠に一致しないため、手動ON時はクラスで同じレイアウトを強制し、
@@ -11241,6 +11537,10 @@
       var landManual = false;
       landManual = storeGet(LAND_KEY) === "1";
       function applyLandMode() {
+        /* キーボード表示中は寸法を触らない：visualViewport はキーボード分だけ
+           縮んでおり、その実寸でフレームを書き換えると全体が崩れる。
+           閉じたあと focusout 側から呼び直されて正しい寸法に戻る */
+        if (kbOpen || kbIsEditable(document.activeElement)) return;
         /* 寸法は「実際に見えている領域」（visualViewport）を基準にする。
            アプリ内WebViewでは innerHeight がアプリのバーの裏まで含む全高を
            返すことがあり、その値で回転フレームを作ると、フレームの遠端側に
