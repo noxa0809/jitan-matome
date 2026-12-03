@@ -4,6 +4,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light" />
+    <!-- ホーム画面に追加したアプリ版で古いページが残り続けないよう、HTMLは強くキャッシュしない。
+         新しい版が出ていないかの確認は、JS がページ自身のHTMLを取り直して
+         下の app-version を比べることで行う（version.json は使わない） -->
+    <meta http-equiv="Cache-Control" content="no-cache" />
+    <!-- 更新チェック用バージョン（JS側の APP_VERSION と必ず同じ値にすること） -->
+    <meta name="app-version" content="2026-12-03-u1" />
     <!-- ホーム画面に追加したときはアプリとして全画面（standalone）で開く -->
     <!-- theme-color は JS の updateThemeColor が画面上部の見た目に合わせて書き換える（初期値は白基調用） -->
     <meta name="theme-color" id="metaThemeColor" content="#ffffff" />
@@ -517,12 +523,8 @@
       @keyframes bubblePop { 0% { transform: scale(.9) translateY(3px); opacity: .35; } 60% { transform: scale(1.03); } 100% { transform: scale(1) translateY(0); opacity: 1; } }
       @media (prefers-reduced-motion: reduce) { .home-bubble.pop { animation: none; } }
       .home-art { cursor: pointer; -webkit-tap-highlight-color: transparent; }
-      .art-hint {
-        position: absolute; left: 10px; bottom: 10px; z-index: 3; pointer-events: none;
-        font-size: 11px; font-weight: 700; letter-spacing: .06em; color: var(--accent);
-        background: rgba(255, 255, 255, .85); border: 1px solid var(--line); border-radius: 999px; padding: 3px 11px;
-        box-shadow: 0 2px 8px rgba(70, 100, 115, .18);
-      }
+      /* 「タップでセリフ」の案内ピル（.art-hint）は置かない
+         （セリフ送りのタップ操作自体は残す） */
       .home-art {
         position: relative; height: min(48vh, 430px); min-height: 270px;
         display: flex; align-items: flex-start; justify-content: center; overflow: hidden;
@@ -1606,7 +1608,6 @@
         .home-body .menu-tile .t-name { font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .home-body .menu-tile .t-sub { display: none; }
         .home-bubble { left: 10px; bottom: 10px; width: min(320px, calc(42% - 20px)); font-size: 12px; padding: 8px 11px; }
-        .home-art .art-hint { top: 8px; bottom: auto; left: 8px; }
       }
       /* 手動強制（body.force-land／回転フレーム）にも同じ一本化を適用 */
       body.force-land .home-flex { grid-template-rows: auto auto minmax(0, 1fr) auto auto; }
@@ -1637,7 +1638,6 @@
       body.force-land .home-body .menu-tile .t-name { font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       body.force-land .home-body .menu-tile .t-sub { display: none; }
       body.force-land .home-bubble { left: 10px; bottom: 10px; width: min(320px, calc(42% - 20px)); font-size: 12px; padding: 8px 11px; }
-      body.force-land .home-art .art-hint { top: 8px; bottom: auto; left: 8px; }
 
       /* ================================================================
          横画面ホーム：統合レイアウト（最終・一元管理）
@@ -1688,9 +1688,6 @@
       body.land-ui .home-art img {
         width: 100%; height: auto; max-width: none; max-height: none; object-fit: contain; display: block;
         filter: drop-shadow(-14px 18px 24px rgba(70, 100, 115, .32));
-      }
-      body.land-ui .home-art .art-hint {
-        position: absolute; top: 1.6cqh; bottom: auto; left: 8px; z-index: 3;
       }
       /* 吹き出し：立ち絵ゾーン下部に半透明で重ねる（タップは絵に通す）。
          高さに上限を付けて、長いセリフでも帯のように膨らまないようにする */
@@ -2095,8 +2092,6 @@
       body:not(.land-ui) .home-nameplate .hn-job {
         text-shadow: 0 1px 6px rgba(255, 255, 255, .9), 0 0 2px rgba(255, 255, 255, .95);
       }
-      /* ヒントピルは名前プレートと重ならないようエリア右下へ移す */
-      body:not(.land-ui) .home-art .art-hint { left: auto; right: 10px; bottom: 10px; }
       /* 絵の表示方式：エリアと同寸の箱に object-fit:cover＋上端基準で敷く。
          以前の「高さ◯◯%＋contain」は、エリアが縦長になると contain の
          レターボックス（上下の余白）が生じて実効倍率とマスク位置が
@@ -3242,7 +3237,6 @@
       body.ui-dark .home-nameplate .chip { background: rgba(51, 55, 61, .88); }
       body.ui-dark .home-subbtns button { background: rgba(51, 55, 61, .88); }
       body.ui-dark .home-subbtns button:active { background: #3B4046; }
-      body.ui-dark .art-hint { background: rgba(51, 55, 61, .92); }
       body.ui-dark .home-body { background: var(--bg); }
       body.ui-dark .gacha-banner {
         background:
@@ -3455,6 +3449,32 @@
       .tut-list li { margin: 3px 0; }
       .tut-list li::marker { color: var(--accent); }
       .tut-close {
+        display: block; width: 100%; margin-top: 16px;
+        font: inherit; font-weight: 800; font-size: 14.5px; color: #ffffff;
+        background: var(--accent); border: none; border-radius: 999px;
+        padding: 12px 20px; cursor: pointer;
+      }
+
+      /* ---------- 更新のお知らせ（新しい版になったとき、最初に開いたときに1回だけ） ---------- */
+      .upd-overlay {
+        position: fixed; inset: 0; z-index: 160; display: none;
+        align-items: center; justify-content: center;
+        background: rgba(43, 63, 73, .45); padding: 20px 16px;
+      }
+      .upd-overlay.show { display: flex; }
+      .upd-card {
+        background: var(--bg); border-radius: 16px; box-shadow: var(--shadow);
+        width: 100%; max-width: 440px; max-height: 82vh; overflow-y: auto;
+        padding: 20px 20px 16px;
+      }
+      .upd-title {
+        font-size: 17px; font-weight: 800; margin: 0 0 10px;
+        padding-bottom: 7px; border-bottom: 2px solid var(--accent);
+      }
+      .upd-list { margin: 0; padding-left: 1.2em; font-size: 13.5px; line-height: 1.8; color: var(--ink); }
+      .upd-list li { margin: 3px 0; }
+      .upd-list li::marker { color: var(--accent); }
+      .upd-close {
         display: block; width: 100%; margin-top: 16px;
         font: inherit; font-weight: 800; font-size: 14.5px; color: #ffffff;
         background: var(--accent); border: none; border-radius: 999px;
@@ -3853,22 +3873,6 @@
         user-select: none;
       }
 
-      /* ---------- コマ出力（ココフォリア／チャパレ） ---------- */
-      .koma-group-label { font-size: 13px; font-weight: 800; color: var(--accent); letter-spacing: .05em; margin: 14px 0 4px; }
-      .koma-radio { display: flex; align-items: center; gap: 9px; padding: 7px 2px; font-size: 14.5px; cursor: pointer; min-height: 38px; }
-      .koma-radio input { width: 20px; height: 20px; accent-color: var(--accent); flex: 0 0 auto; margin: 0; }
-      .koma-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
-      .koma-actions .entry-btn { flex: 1 1 150px; justify-content: center; min-height: 44px; font-size: 14px; }
-      .koma-actions .koma-main { background: var(--accent); color: #ffffff; border-color: var(--accent); }
-      .koma-actions .koma-subbtn { background: #4caf7d; color: #ffffff; border-color: #4caf7d; }
-      .koma-output {
-        width: 100%; margin-top: 12px; padding: 10px 12px; min-height: 120px;
-        border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink);
-        font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 11.5px; line-height: 1.55;
-        word-break: break-all;
-      }
-      .koma-output:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
-
       /* ================================================================
          縦画面ホーム：吹き出しを廃止し、名前の横に透けたセリフを出す（最終指定）
          ----------------------------------------------------------------
@@ -3886,8 +3890,6 @@
            さらに絵の箱を 124%→146% に拡大し、上端揃えのまま
            上半身寄りの構図にする（下側は従来どおり予定カードの
            後ろで切り取られるので、足元は出ない）
-         ・「タップでセリフ」のヒントピルはセリフ表示と重ならない
-           ようエリア右上へ移す
          横画面（body.land-ui／force-land）には触らない
          ================================================================ */
       body:not(.land-ui):not(.force-land) .home-bubble {
@@ -3923,10 +3925,6 @@
       /* 立ち絵を大きく＋上半身寄りに（箱の拡大。上端揃えは維持） */
       body:not(.land-ui):not(.force-land) .home-art img {
         width: 146%; height: calc(146% + 200px);
-      }
-      /* ヒントピルはセリフ表示と重ならない右上へ */
-      body:not(.land-ui):not(.force-land) .home-art .art-hint {
-        top: 8px; bottom: auto; left: auto; right: 10px;
       }
     </style>
   </head>
@@ -4673,33 +4671,6 @@
       </div>
     </div>
 
-    <!-- ======== コマ出力（ココフォリア駒／チャットパレット） ======== -->
-    <div class="settings-overlay" id="komaOverlay" role="dialog" aria-label="キャラ出力" aria-hidden="true">
-      <div class="settings-card">
-        <div class="settings-head">
-          <span class="settings-title">キャラ出力</span>
-          <button type="button" class="settings-x" id="komaClose" aria-label="閉じる">×</button>
-        </div>
-        <p class="mini-note" id="komaCharName"></p>
-        <div class="koma-group-label">チャットパレット設定</div>
-        <div class="koma-group-label" style="margin-top:4px;color:var(--ink)">技能</div>
-        <label class="koma-radio"><input type="radio" name="komaSkill" value="changed" checked>変更された技能を出力</label>
-        <label class="koma-radio"><input type="radio" name="komaSkill" value="all">すべての技能を出力</label>
-        <div class="koma-group-label" style="color:var(--ink)">ダイス</div>
-        <label class="koma-radio"><input type="radio" name="komaDice" value="CCB">CCB</label>
-        <label class="koma-radio"><input type="radio" name="komaDice" value="CC">CC</label>
-        <div class="koma-actions">
-          <button type="button" class="entry-btn koma-main" id="komaCopyBtn">ココフォリア駒出力</button>
-          <button type="button" class="entry-btn koma-subbtn" id="komaPaletteBtn">チャパレ出力</button>
-        </div>
-        <p class="mini-note">「ココフォリア駒出力」は、ココフォリアの部屋で貼り付けるとキャラ駒が作れるデータをコピーします。「チャパレ出力」はチャットパレットのテキストだけをコピーします。コピーできなかったときは、下の欄のテキストを長押し／選択して手でコピーしてください。</p>
-        <textarea class="koma-output" id="komaOutput" rows="7" placeholder="ここに出力されたテキストが表示されます" aria-label="出力されたテキスト"></textarea>
-        <div class="img-add-row">
-          <button type="button" class="entry-btn sub" id="komaCopyOutputBtn">表示中のテキストをコピー</button>
-        </div>
-      </div>
-    </div>
-
     <div class="toast" id="toast" role="status"></div>
 
     <!-- ======== 画面ごとの初回チュートリアル（画面ごとに1回だけ） ======== -->
@@ -4708,6 +4679,15 @@
         <p class="tut-title" id="tutTitle"></p>
         <ul class="tut-list" id="tutList"></ul>
         <button type="button" class="tut-close" id="tutClose">とじる</button>
+      </div>
+    </div>
+
+    <!-- ======== 更新のお知らせ（新しい版になったとき、最初に開いたときに1回だけ出す） ======== -->
+    <div class="upd-overlay" id="updOverlay" role="dialog" aria-label="更新のお知らせ" aria-hidden="true">
+      <div class="upd-card">
+        <p class="upd-title">更新のお知らせ</p>
+        <ul class="upd-list" id="updList"></ul>
+        <button type="button" class="upd-close" id="updClose">わかった</button>
       </div>
     </div>
 
@@ -4859,6 +4839,171 @@
       var STAND_KEY = "haifu-standlogs-v1";
       var PLAN_KEY = "haifu-plans-v1";
       var PRESET_KEY = "haifu-presets-v1";
+
+      /* ================================================================
+         バージョン管理：更新のお知らせ＆アプリ版の自動更新チェック
+         ----------------------------------------------------------------
+         【次の版を出すときの手順】この APP_VERSION と、<head> の
+         <meta name="app-version"> の値を、必ず同じ新しい値にそろえて
+         書き換え、APP_UPDATE_NOTES を今回の新しい更新内容に差し替えること。
+         片方だけ書き換えると、読み直しが繰り返されたり、お知らせが
+         出なくなったりする。なお紹介文は「見た文」として文ごとに記録
+         されるので、APP_UPDATE_NOTES に前回の文が残っていても、
+         見たことのある文は自動で除外され、二度と出ない。
+
+         仕組みは2つ：
+         1) 更新のお知らせ：開いたときに、端末内に記録した「前回見た版」と
+            APP_VERSION が違い、まだ見ていない紹介文があれば、それだけを
+            ポップアップで1回だけ出す。
+            記録がまだ無い場合は、キャラ登録や設定など既存データがある
+            人（＝前から使っていた人）にだけ出し、何も無い完全な初回は
+            出さずに今の版を記録だけする。
+         2) アプリ版の自動チェック：ホーム画面に追加したアプリ版では、
+            古いページが端末に残って更新が届かないことがある。そこで
+            開いたとき（と、アプリに戻ってきたとき）に、キャッシュを
+            使わず自分自身のHTMLを取り直して <meta name="app-version">
+            の版を比べる。新しい版が出ていれば自動で読み直す。
+            読み直しがループしないよう、同じ版への試行は30分あける。
+            取得できない環境では何もしない。公開は index.html だけを
+            置く形なので、別ファイル（version.json 等）は使わない。
+         ================================================================ */
+      var APP_VERSION = "2026-12-03-u1";
+      var APP_UPDATE_NOTES = [
+        "技能の内訳（初期値・職業P・興味P・成長分）が表で見られるようになりました",
+        "所持品と武器の表示を見やすくしました",
+        "魔導書・呪文・アーティファクトと遭遇した存在がカード表示になりました",
+        "ホームでセリフが立ち絵に重なって出るようになりました",
+        "色相環でアイコンの間隔を広げられるようになりました",
+        "立ち絵の位置をドラッグで調整できるようになりました（ホームの立ち絵は設定マークの「見た目」から変えられます）",
+        "登録のときにファイル（.txt）を選べるようになりました",
+        "アプリ版でも自動で最新版に追いつくようになりました"
+      ];
+      var APPVER_KEY = "haifu-appver-v1";
+      var UPD_TRY_KEY = "haifu-upd-try-v1";
+
+      function updHasExistingData() {
+        try { if (typeof CHARACTERS !== "undefined" && CHARACTERS && CHARACTERS.length) return true; } catch (e) {}
+        var keys = [CUST_KEY, SETTINGS_KEY, "haifu-tut-v1", "haifu-notice-v1", "haifu-pw-v1"];
+        for (var i = 0; i < keys.length; i++) {
+          try { if (storeGet(keys[i])) return true; } catch (e) {}
+        }
+        return false;
+      }
+      /* 「見た版」と「もう見た紹介文」を端末内に記録する。
+         紹介文は文そのもので記録するので、次の版で APP_UPDATE_NOTES に
+         前回の文が残っていても、見たことのある文は二度と出ない
+         （ポップアップに出るのは、まだ見ていない新しい文だけ） */
+      function updSeenRecord() {
+        var raw = null;
+        try { raw = storeGet(APPVER_KEY); } catch (e) {}
+        if (!raw) return null;
+        try {
+          var o = JSON.parse(raw);
+          if (o && typeof o === "object") {
+            return { v: String(o.v || ""), notes: Array.isArray(o.notes) ? o.notes : [] };
+          }
+        } catch (e) {}
+        /* 旧形式（版番号だけの文字列）で記録されていた場合の読み替え：
+           その版が今の版と同じなら、その版の紹介文は全部見たものとして扱う */
+        return { v: String(raw), notes: (String(raw) === APP_VERSION) ? APP_UPDATE_NOTES.slice() : [] };
+      }
+      function updSaveSeen(notesToAdd) {
+        var rec = updSeenRecord() || { v: "", notes: [] };
+        var notes = rec.notes.slice();
+        (notesToAdd || []).forEach(function (s) { if (notes.indexOf(s) === -1) notes.push(s); });
+        try { storeSet(APPVER_KEY, JSON.stringify({ v: APP_VERSION, notes: notes })); } catch (e) {}
+      }
+      /* まだ見ていない紹介文だけを返す */
+      function updUnseenNotes() {
+        var rec = updSeenRecord();
+        var seen = rec ? rec.notes : [];
+        return APP_UPDATE_NOTES.filter(function (s) { return seen.indexOf(s) === -1; });
+      }
+      /* お知らせを出す必要があるかどうか。出す必要が無い場合は、
+         完全な初回なら今の版と紹介文を「見た」として記録だけして終わる */
+      function updNoticePending() {
+        var rec = updSeenRecord();
+        if (rec && rec.v === APP_VERSION) return false;
+        if (!rec && !updHasExistingData()) {
+          updSaveSeen(APP_UPDATE_NOTES);
+          return false;
+        }
+        if (!updUnseenNotes().length) {
+          /* 版は上がったが新しい紹介文が無い（前回の文しか無い）ときは
+             出さずに、見た版の記録だけ今の版へ進める */
+          updSaveSeen([]);
+          return false;
+        }
+        return true;
+      }
+      var updShown = false;
+      var updShownNotes = [];
+      function maybeShowUpdateNotice() {
+        if (updShown) return;
+        if (!updNoticePending()) return;
+        var ov = $("updOverlay");
+        var list = $("updList");
+        if (!ov || !list) { updSaveSeen(APP_UPDATE_NOTES); return; }
+        updShown = true;
+        updShownNotes = updUnseenNotes();
+        list.innerHTML = updShownNotes.map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("");
+        ov.classList.add("show");
+        ov.setAttribute("aria-hidden", "false");
+      }
+      function closeUpdateNotice() {
+        var ov = $("updOverlay");
+        if (ov) { ov.classList.remove("show"); ov.setAttribute("aria-hidden", "true"); }
+        /* 閉じた時点で、表示した紹介文を「見た」として記録する。
+           閉じずに離れた場合は記録されないので、次に開いたときに
+           もう一度だけ出る */
+        updSaveSeen(updShownNotes.length ? updShownNotes : APP_UPDATE_NOTES);
+      }
+      /* パスワードロック中や、チュートリアル等のポップアップが出ている
+         間は重ねず、それらが終わるまで少しずつ待ってから出す */
+      function scheduleUpdateNotice() {
+        if (!updNoticePending()) return;
+        var tries = 0;
+        var iv = setInterval(function () {
+          tries++;
+          if (updShown || tries > 30) { clearInterval(iv); return; }
+          if (document.body.classList.contains("pw-locked")) return;
+          var busy = null;
+          try { busy = document.querySelector(".tut-overlay.show, .settings-overlay.show, .gacha-overlay.show"); } catch (e) {}
+          if (busy) return;
+          clearInterval(iv);
+          maybeShowUpdateNotice();
+        }, 700);
+      }
+
+      var updLastCheck = 0;
+      function checkForUpdate() {
+        if (!window.fetch) return;
+        var now = Date.now();
+        if (now - updLastCheck < 5 * 60 * 1000) return;
+        updLastCheck = now;
+        /* 自分自身のページを取り直す（相対指定なので今開いているページが対象になる） */
+        fetch("?updcheck=" + now, { cache: "no-store", credentials: "same-origin" }).then(function (res) {
+          if (!res || !res.ok) return "";
+          return res.text();
+        }).then(function (html) {
+          if (!html) return;
+          var m = String(html).match(/name="app-version"\s+content="([^"]+)"/);
+          if (!m) return;
+          var latest = m[1];
+          if (!latest || latest === APP_VERSION) return;
+          var tried = null;
+          try { tried = JSON.parse(storeGet(UPD_TRY_KEY) || "null"); } catch (e) {}
+          if (tried && tried.v === latest && (Date.now() - (tried.t || 0)) < 30 * 60 * 1000) return;
+          try { storeSet(UPD_TRY_KEY, JSON.stringify({ v: latest, t: Date.now() })); } catch (e) {}
+          window.location.reload();
+        }).catch(function () {});
+      }
+      /* アプリに戻ってきたときにも新しい版がないか確認する */
+      try {
+        document.addEventListener("visibilitychange", function () {
+          if (!document.hidden) checkForUpdate();
+        });
+      } catch (e) {}
       var custAll = loadJSON(CUST_KEY);
       var imgsAll = loadJSON(IMGS_KEY);
       var bgimgAll = loadJSON(BGIMG_KEY);
@@ -5892,33 +6037,6 @@
         ov.setAttribute("aria-hidden", "true");
       }
       function bindSettingsUI() {
-        /* コマ出力ポップアップ */
-        var komaCloseBtn = $("komaClose");
-        if (komaCloseBtn) komaCloseBtn.addEventListener("click", closeKoma);
-        var komaOv = $("komaOverlay");
-        if (komaOv) komaOv.addEventListener("click", function (e) { if (e.target === this) closeKoma(); });
-        var komaCopyBtn = $("komaCopyBtn");
-        if (komaCopyBtn) komaCopyBtn.addEventListener("click", function () {
-          var c = komaCurrent();
-          if (!c) { toast("キャラが見つかりませんでした"); return; }
-          var mode = komaRadio("komaSkill", "changed");
-          var dice = komaRadio("komaDice", sysOf(c) === "coc7" ? "CC" : "CCB");
-          komaCopyText(komaBuildJson(c, mode, dice), "ココフォリア駒データをコピーしました");
-        });
-        var komaPalBtn = $("komaPaletteBtn");
-        if (komaPalBtn) komaPalBtn.addEventListener("click", function () {
-          var c = komaCurrent();
-          if (!c) { toast("キャラが見つかりませんでした"); return; }
-          var mode = komaRadio("komaSkill", "changed");
-          var dice = komaRadio("komaDice", sysOf(c) === "coc7" ? "CC" : "CCB");
-          komaCopyText(komaBuildPalette(c, mode, dice), "チャットパレットをコピーしました");
-        });
-        var komaCopyOutBtn = $("komaCopyOutputBtn");
-        if (komaCopyOutBtn) komaCopyOutBtn.addEventListener("click", function () {
-          var ta = $("komaOutput");
-          if (!ta || !ta.value) { toast("まず「ココフォリア駒出力」か「チャパレ出力」を押してください"); return; }
-          komaCopyText(ta.value, "表示中のテキストをコピーしました");
-        });
         $("settingsFab").addEventListener("click", openSettings);
         $("settingsClose").addEventListener("click", closeSettings);
         $("settingsOverlay").addEventListener("click", function (e) { if (e.target === this) closeSettings(); });
@@ -7238,11 +7356,11 @@
           var bdCell = function (v) { return v != null ? String(v) : ""; };
           var skillRow = function (s) {
             /* 内訳が保存されていない技能は、初期値だけ標準の初期値表
-               （コマ出力の判定で使っているもの）から補って表示する。
+               から補って表示する。
                職業P／興味P／成長分／その他は元の内訳が残っていない
                場合は空欄のままにする（勝手に作らない） */
             var base = s.base;
-            if (base == null && typeof komaSkillBase === "function") base = komaSkillBase(c, s.name);
+            if (base == null && typeof skillBaseOf === "function") base = skillBaseOf(c, s.name);
             return "<tr" + (s.total >= 80 ? ' class="high"' : "") + ">"
               + '<td class="st-name">' + esc(s.name) + "</td>"
               + '<td class="st-total">' + s.total + "</td>"
@@ -7722,14 +7840,11 @@
         return html;
       }
 
-      /* ---------- コマ出力（ココフォリア駒／チャットパレット） ----------
-         いあきゃらの「キャラ出力」と同じ考え方：詳細のデータから
-         ココフォリアに貼れる駒データ（JSON）と、チャットパレットの
-         テキストを作る。「変更された技能」の判定は、読み取りで
-         初期値の実データが保存されていればそれと比べ、無ければ
-         CoC の標準値の表で判定する */
-      var komaOrder = null;
-      var KOMA_BASE_COMMON = {
+      /* ---------- 技能の標準初期値表 ----------
+         技能の内訳表で、初期値が保存されていない技能の初期値を
+         補って表示するための標準値の表。能力値から決まる技能
+         （回避・母国語）は、そのキャラの能力値から計算する */
+      var SKILL_BASE_COMMON = {
         "言いくるめ": 5, "医学": 5, "運転": 20, "応急手当": 30, "オカルト": 5, "化学": 1,
         "会計": 5, "経理": 5, "考古学": 1, "クトゥルフ神話": 0, "芸術": 5, "製作": 5,
         "法律": 5, "歴史": 20, "博物学": 10, "物理学": 1, "生物学": 1, "数学": 10,
@@ -7743,163 +7858,30 @@
         "航海": 10, "操縦": 1, "騎乗": 5, "鑑定": 5, "手さばき": 10, "サバイバル": 10, "科学": 1, "動物使い": 5, "爆破": 1, "催眠": 1,
         "図書館": 25, "図書館利用": 25, "水泳": 25, "ジャンプ": 25, "登攀": 40, "隠れる": 10, "忍び歩き": 10, "隠密": 20
       };
-      var KOMA_BASE7 = { "図書館": 20, "図書館利用": 20, "水泳": 20, "ジャンプ": 20, "登攀": 20 };
-      function komaNum(v) { var n = parseInt(v, 10); return isNaN(n) ? null : n; }
-      function komaBaseName(name) {
+      var SKILL_BASE7 = { "図書館": 20, "図書館利用": 20, "水泳": 20, "ジャンプ": 20, "登攀": 20 };
+      function skillBaseNum(v) { var n = parseInt(v, 10); return isNaN(n) ? null : n; }
+      function skillBaseName(name) {
         return String(name || "").replace(/[\s　]+/g, "").replace(/[（(].*$/, "").trim();
       }
-      function komaSkillBase(c, name) {
+      function skillBaseOf(c, name) {
         var ab = c.abilities || {};
-        var bn = komaBaseName(name);
+        var bn = skillBaseName(name);
         var sys = sysOf(c);
         if (bn === "回避") {
-          var dex = komaNum(ab["DEX"]);
+          var dex = skillBaseNum(ab["DEX"]);
           if (dex == null) return null;
           return sys === "coc7" ? Math.floor(dex / 2) : dex * 2;
         }
         if (bn === "母国語") {
-          var edu = komaNum(ab["EDU"]);
+          var edu = skillBaseNum(ab["EDU"]);
           if (edu == null) return null;
           return sys === "coc7" ? edu : edu * 5;
         }
-        if (sys === "coc7" && KOMA_BASE7[bn] != null) return KOMA_BASE7[bn];
-        if (KOMA_BASE_COMMON[bn] != null) return KOMA_BASE_COMMON[bn];
-        if (KOMA_BASE_COMMON[String(name || "").trim()] != null) return KOMA_BASE_COMMON[String(name || "").trim()];
+        if (sys === "coc7" && SKILL_BASE7[bn] != null) return SKILL_BASE7[bn];
+        if (SKILL_BASE_COMMON[bn] != null) return SKILL_BASE_COMMON[bn];
+        if (SKILL_BASE_COMMON[String(name || "").trim()] != null) return SKILL_BASE_COMMON[String(name || "").trim()];
         return null;
       }
-      function komaIsChanged(c, s) {
-        var total = komaNum(s.total);
-        if (total == null) return false;
-        /* 読み取りで初期値の実データが保存されているキャラは、
-           標準値の表ではなくその初期値と比べて判定する */
-        var realBase = komaNum(s.base);
-        if (realBase != null) return total !== realBase;
-        var base = komaSkillBase(c, s.name);
-        if (base == null) return total > 0;
-        return total !== base;
-      }
-      function komaSkillsFor(c, mode) {
-        var list = (c.skills || []).filter(function (s) { return s && s.name && komaNum(s.total) != null; });
-        if (mode === "all") return list;
-        return list.filter(function (s) { return komaIsChanged(c, s); });
-      }
-      function komaRadio(name, fallback) {
-        var rs = document.querySelectorAll('input[name="' + name + '"]');
-        for (var i = 0; i < rs.length; i++) if (rs[i].checked) return rs[i].value;
-        return fallback;
-      }
-      function komaSetRadio(name, val) {
-        var rs = document.querySelectorAll('input[name="' + name + '"]');
-        for (var i = 0; i < rs.length; i++) rs[i].checked = rs[i].value === val;
-      }
-      function komaBuildPalette(c, mode, dice) {
-        var ab = c.abilities || {};
-        var lines = [];
-        ABILITY_MAIN.forEach(function (k) {
-          if (komaNum(ab[k]) != null) lines.push(dice + "<={" + k + "} 【" + k + "】");
-        });
-        if (komaNum(ab["アイデア"]) != null) lines.push(dice + "<={アイデア} 【アイデア】");
-        if (komaNum(ab["幸運"]) != null) lines.push(dice + "<={幸運} 【幸運】");
-        if (komaNum(ab["知識"]) != null) lines.push(dice + "<={知識} 【知識】");
-        if (sanOf(c) != null) lines.push(dice + "<={SAN} 【正気度ロール】");
-        var seen = {};
-        komaSkillsFor(c, mode).forEach(function (s) {
-          var label = String(s.name).trim();
-          if (!label || seen[label]) return;
-          seen[label] = true;
-          lines.push(dice + "<={" + label + "} 【" + label + "】");
-        });
-        return lines.join("\n");
-      }
-      function komaIconUrl(c) {
-        var imgs = allImages(c);
-        for (var i = 0; i < imgs.length; i++) {
-          if (/^https?:\/\//i.test(String(imgs[i] || ""))) return String(imgs[i]);
-        }
-        return "";
-      }
-      function komaBuildJson(c, mode, dice) {
-        var ab = c.abilities || {};
-        var hp = komaNum(ab["HP"]), mp = komaNum(ab["MP"]), san = sanOf(c);
-        var sanMax = c.san_max != null ? komaNum(c.san_max) : null;
-        var status = [];
-        if (hp != null) status.push({ label: "HP", value: hp, max: hp });
-        if (mp != null) status.push({ label: "MP", value: mp, max: mp });
-        if (san != null) status.push({ label: "SAN", value: san, max: sanMax != null ? sanMax : 99 });
-        var params = [];
-        var seenP = {};
-        var addParam = function (label, val) {
-          label = String(label || "").trim();
-          var v = komaNum(val);
-          if (!label || v == null || seenP[label]) return;
-          seenP[label] = true;
-          params.push({ label: label, value: String(v) });
-        };
-        ABILITY_MAIN.forEach(function (k) { addParam(k, ab[k]); });
-        addParam("アイデア", ab["アイデア"]);
-        addParam("幸運", ab["幸運"]);
-        addParam("知識", ab["知識"]);
-        if (hp != null) addParam("HP", hp);
-        if (mp != null) addParam("MP", mp);
-        if (san != null) addParam("SAN", san);
-        (c.skills || []).forEach(function (s) { if (s && s.name) addParam(s.name, s.total); });
-        var prof = c.profile || {};
-        var memoLines = [];
-        ["職業", "年齢", "性別", "出身"].forEach(function (k) { if (prof[k]) memoLines.push(k + "：" + prof[k]); });
-        if (c.db) memoLines.push("DB：" + c.db);
-        var col = null;
-        try { col = getColor(c.order, "image"); } catch (e) {}
-        var dex = komaNum(ab["DEX"]);
-        var data = {
-          name: c.name,
-          memo: memoLines.join("\n"),
-          initiative: dex != null ? dex : 0,
-          externalUrl: "",
-          iconUrl: komaIconUrl(c),
-          status: status,
-          params: params,
-          width: 1, height: 1, active: true, secret: false, invisible: false, hideStatus: false,
-          color: col || "#888888",
-          commands: komaBuildPalette(c, mode, dice)
-        };
-        return JSON.stringify({ kind: "character", data: data });
-      }
-      function komaCopyText(text, okMsg) {
-        var ta = $("komaOutput");
-        if (ta) ta.value = text;
-        var done = function (ok) {
-          toast(ok ? okMsg : "コピーできませんでした。下の欄から手でコピーしてください");
-          if (ta) { try { ta.focus(); ta.select(); } catch (e) {} }
-        };
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(text).then(function () { done(true); }, function () {
-            var ok = false;
-            try { ta.focus(); ta.select(); ok = document.execCommand("copy"); } catch (e) {}
-            done(ok);
-          });
-        } else {
-          var ok2 = false;
-          try { ta.focus(); ta.select(); ok2 = document.execCommand("copy"); } catch (e) {}
-          done(ok2);
-        }
-      }
-      function openKoma(c) {
-        if (!c) return;
-        komaOrder = c.order;
-        var nm = $("komaCharName");
-        if (nm) nm.textContent = c.name + "（" + (sysOf(c) === "coc7" ? "7版" : "6版") + "）を出力します";
-        komaSetRadio("komaSkill", "changed");
-        komaSetRadio("komaDice", sysOf(c) === "coc7" ? "CC" : "CCB");
-        var ta = $("komaOutput");
-        if (ta) ta.value = "";
-        var ov = $("komaOverlay");
-        if (ov) { ov.classList.add("show"); ov.setAttribute("aria-hidden", "false"); }
-      }
-      function closeKoma() {
-        var ov = $("komaOverlay");
-        if (ov) { ov.classList.remove("show"); ov.setAttribute("aria-hidden", "true"); }
-      }
-      function komaCurrent() { return komaOrder != null ? charByOrder(komaOrder) : null; }
 
       function openDetail(order, push) {
         var c = null;
@@ -7944,7 +7926,6 @@
           + (imgs.length ? '<button type="button" class="entry-btn" id="homeArtBtn">ホームに表示する</button>' : "")
           + (imgs.length ? '<button type="button" class="entry-btn sub" id="imgPosBtn">表示位置を調整</button>' : "")
           + '<button type="button" class="entry-btn sub" id="imgDelBtn" style="display:none">追加した画像を削除</button>'
-          + '<button type="button" class="entry-btn" id="detailKomaBtn">コマ出力</button>'
           /* この列の右端：キャラ編集の入口はこの「編集」ボタン1つだけ。
              このキャラを手入力フォームに読み込んで編集画面へ直接飛ぶ */
           + '<button type="button" class="entry-btn sub" id="detailEditBtn" style="margin-left:auto">編集</button>'
@@ -8113,10 +8094,6 @@
         }
         /* 「編集」：このキャラを手入力フォームに読み込んで編集画面を開き、
            フォームの先頭までスクロールする（保存ボタンは「更新する」になる） */
-        var detailKomaBtn = $("detailKomaBtn");
-        if (detailKomaBtn) {
-          detailKomaBtn.addEventListener("click", function () { openKoma(c); });
-        }
         var detailEditBtn = $("detailEditBtn");
         if (detailEditBtn) {
           detailEditBtn.addEventListener("click", function () {
@@ -12444,7 +12421,7 @@ box.innerHTML = '<div class="rg-zip-box"><div class="rg-zip-sum">ZIPを開けま
 
 /* ---------- データの書き出し・読み込み ---------- */
 function rgStoreKeys() {
-return [CHARS_KEY, CUST_KEY, IMGS_KEY, BGIMG_KEY, LOGS_KEY, MARKS_KEY, SETTINGS_KEY, STAND_KEY, PLAN_KEY, PRESET_KEY, BGHIST_KEY, HOME_KEY, LAND_KEY, NOTICE_KEY, TUT_KEY];
+return [CHARS_KEY, CUST_KEY, IMGS_KEY, BGIMG_KEY, LOGS_KEY, MARKS_KEY, SETTINGS_KEY, STAND_KEY, PLAN_KEY, PRESET_KEY, BGHIST_KEY, HOME_KEY, LAND_KEY, NOTICE_KEY, TUT_KEY, APPVER_KEY];
 }
 /* 手動でアップロードした画像（ファイルで追加した画像）かどうか。
    ファイルから追加した画像は data: の形で保存されるので、それで判定する */
@@ -12760,6 +12737,9 @@ rgPwRefreshState();
       initStep(applyLandMode);
       initStep(bindLogUI);
       initStep(bindSettingsUI);
+      initStep(function () { var b = $("updClose"); if (b) b.addEventListener("click", closeUpdateNotice); });
+      initStep(scheduleUpdateNotice);
+      initStep(checkForUpdate);
       initStep(function () { showView("home"); });
       /* ホーム描画だけ失敗していた場合の最終フォールバック：
          一覧側（静的HTML＋renderList生成）に逃がし、真っ白にはしない */
