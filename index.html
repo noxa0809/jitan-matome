@@ -9,7 +9,7 @@
          下の app-version を比べることで行う（version.json は使わない） -->
     <meta http-equiv="Cache-Control" content="no-cache" />
     <!-- 更新チェック用バージョン（JS側の APP_VERSION と必ず同じ値にすること） -->
-    <meta name="app-version" content="2026-12-03-u2" />
+    <meta name="app-version" content="2026-12-03-u3" />
     <!-- ホーム画面に追加したときはアプリとして全画面（standalone）で開く -->
     <!-- theme-color は JS の updateThemeColor が画面上部の見た目に合わせて書き換える（初期値は白基調用） -->
     <meta name="theme-color" id="metaThemeColor" content="#ffffff" />
@@ -4871,11 +4871,11 @@
             取得できない環境では何もしない。公開は index.html だけを
             置く形なので、別ファイル（version.json 等）は使わない。
          ================================================================ */
-      var APP_VERSION = "2026-12-03-u2";
-      /* 今回（u2）は版番号だけを上げる：登録まわりの並び替え・文言整理・
-         「登録しました」表示の修正のみで、新しいお知らせ項目は追加しない。
+      var APP_VERSION = "2026-12-03-u3";
+      /* 今回（u3）は版番号だけを上げる：カラー設定の説明文とロック帯の
+         削除のみで、新しいお知らせ項目は追加しない。
          空にしておくと、updNoticePending が「新しい紹介文が無い」と判定し、
-         ポップアップは出ずに版の記録だけ u2 へ進む（自動更新チェックは
+         ポップアップは出ずに版の記録だけ u3 へ進む（自動更新チェックは
          版番号の差で効くので、アプリ版にも新しい版はそのまま届く） */
       var APP_UPDATE_NOTES = [];
       var APPVER_KEY = "haifu-appver-v1";
@@ -6732,9 +6732,7 @@
             + "</div>";
         });
         html += "</div>"
-          + '<p class="mini-note">色を決めたら鍵マークを押すと鍵がかかり、その色はピッカー・スポイト・候補では変わらなくなります。変えたいときは、もう一度鍵マークを押して鍵を外してください。鍵が閉じているマークが「かかっている」、開いているマークが「かかっていない」状態です。</p>'
           + '<div class="cp-wrap" id="cpWrap">'
-          + '<div class="cp-lock-notice" id="cpLockNotice" role="status"></div>'
           + '<div class="cp-ring" id="cpRing"><div class="cp-diamond" id="cpDiamond"><div class="cp-dot" id="cpDot"></div></div><div class="cp-handle" id="cpHandle"></div></div>'
           + '<div class="cp-hexrow"><span class="cp-swatch" id="cpSwatch"></span>'
           + '<input class="cp-hex" id="cpHex" type="text" maxlength="7" spellcheck="false" autocomplete="off" autocapitalize="none" aria-label="カラーコード">'
@@ -6798,16 +6796,6 @@
           var sec = $("colorSection");
           if (sec) sec.classList.toggle("cp-section-locked", locked);
           if (ring) { ring.setAttribute("aria-disabled", locked ? "true" : "false"); }
-          var notice = $("cpLockNotice");
-          if (notice) {
-            if (locked) {
-              notice.innerHTML = LOCK_SVG + "<b>" + esc(slotLabel(picker.slot)) + "</b>　ピッカー・スポイト・候補では変わりません。";
-              notice.classList.add("show");
-            } else {
-              notice.textContent = "";
-              notice.classList.remove("show");
-            }
-          }
           var hexIn = $("cpHex");
           if (hexIn) hexIn.disabled = locked;
           var clearBtn = $("cpClear");
