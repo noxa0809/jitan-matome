@@ -9,7 +9,7 @@
          下の app-version を比べることで行う（version.json は使わない） -->
     <meta http-equiv="Cache-Control" content="no-cache" />
     <!-- 更新チェック用バージョン（JS側の APP_VERSION と必ず同じ値にすること） -->
-    <meta name="app-version" content="2026-12-04-u30" />
+    <meta name="app-version" content="2026-12-04-u31" />
     <!-- ホーム画面に追加したときはアプリとして全画面（standalone）で開く -->
     <!-- theme-color は JS の updateThemeColor が画面上部の見た目に合わせて書き換える（初期値は白基調用） -->
     <meta name="theme-color" id="metaThemeColor" content="#ffffff" />
@@ -2003,6 +2003,7 @@
         font-family: inherit; font-size: 16px; font-weight: 800; letter-spacing: .08em;
       }
       .pw-btn:active { transform: scale(.98); }
+      .pw-btn.pw-cancel { background: var(--surface2); color: var(--ink); }
       .pw-error { color: var(--danger); font-size: 13px; font-weight: 700; margin: 2px 0 0; display: none; }
       .pw-error.show { display: block; }
       /* 解除時は hidden 属性だけに頼らず、クラス＋インラインでも確実に消す
@@ -4059,21 +4060,22 @@
         <div class="pw-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="9.5" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.2" r="1.4" fill="currentColor" stroke="none"/></svg>
         </div>
-        <p class="pw-title mincho">探索者一覧</p>
-        <p class="pw-sub">パスワードを入力してください</p>
+        <p class="pw-title mincho">エモクロア</p>
+        <p class="pw-sub">エモクロアを開くにはパスワードを入力してください</p>
         <form class="pw-form" id="pwForm" novalidate onsubmit="return false;">
           <div class="pw-input-row">
             <input id="pwInput" type="password" placeholder="パスワード" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="パスワード" />
             <button class="pw-toggle" id="pwToggle" type="button" aria-label="パスワードを表示">表示</button>
           </div>
           <button class="pw-btn" id="pwOpenBtn" type="submit">ひらく</button>
+          <button class="pw-btn pw-cancel" id="pwCancelBtn" type="button">キャンセル</button>
           <p class="pw-error" id="pwError">パスワードが違います</p>
           <p class="pw-note">半角英数字で入力してください</p>
         </form>
       </div>
     </div>
     <script>
-      // パスワードロック：平文は持たず、ソルト付きSHA-256のハッシュ値とだけ照合する。
+      // エモクロア専用パスワードロック：平文は持たず、ソルト付きSHA-256のハッシュ値とだけ照合する。
       // 【file://／ファイルビューア環境への対応】
       // 単体HTMLをビューア内蔵ブラウザで開くと、以下の環境差で従来方式が黙って失敗しうる：
       //   - crypto.subtle はセキュアコンテキストでしか使えない（file://やビューアでは undefined）
@@ -4085,47 +4087,40 @@
       // localStorage → sessionStorage → メモリの順に試し、保存できなくても
       // その場の解除は必ず成立させる。失敗時は理由を画面に出し、黙って失敗しない。
       (function () {
-        /* 配布用：パスワードは使う人が設定の中で決める。未設定ならロックしない。
-           ハッシュは端末内（localStorage の haifu-pw-v1）にだけ保存する */
-        var PW_HASH = "";
-        var PW_FNV = "";
-        /* 初期パスワード「test」の照合用ハッシュ（公開テスト用に、最初から
-           ロックが有効になるよう同梱する）。使う人が設定の中で自分の
-           パスワードを決めたら、端末内のそちらが優先される。設定で
-           パスワードを外した場合は haifu-pw-off-v1 の印が残り、
-           初期パスワードには戻らない */
-        var PW_DEFAULT_HASH = "0a811b1584f720a0442dc591b5bc100a5298e8232d0056189484fe91971ddf01";
-        var PW_DEFAULT_FNV = "126238dc";
-        var pwOff = false;
-        try {
-          var rawPw = window.localStorage ? window.localStorage.getItem("haifu-pw-v1") : null;
-          if (rawPw) {
-            var pwObj = JSON.parse(rawPw);
-            if (pwObj) { PW_HASH = pwObj.h || ""; PW_FNV = pwObj.f || ""; }
-          }
-          if (window.localStorage && window.localStorage.getItem("haifu-pw-off-v1") === "1") pwOff = true;
-        } catch (e) {}
-        if (!PW_HASH && !PW_FNV && !pwOff) { PW_HASH = PW_DEFAULT_HASH; PW_FNV = PW_DEFAULT_FNV; }
+        /* エモクロア専用ロック（u31〜）：サイト全体はロックしない。
+           鍵がかかるのはエモクロアを開くときだけ（システム切り替えで
+           エモクロアを選んだとき／登録の版選択でエモクロアを選んだとき）。
+           パスワードは固定で「test」。平文は持たず、ソルト付きSHA-256の
+           ハッシュ値とだけ照合する。一度開けたら、その回（セッション）の
+           間は開いたままにする：解除状態は sessionStorage とメモリにだけ
+           持ち、ブラウザを閉じて開き直したら再びパスワードが必要になる */
+        var PW_HASH = "0a811b1584f720a0442dc591b5bc100a5298e8232d0056189484fe91971ddf01";
+        var PW_FNV = "126238dc";
         var PW_SALT = "tan-suo-zhe-lock::";
-        var UNLOCK_KEY = "haifuUnlockedV1";
+        var UNLOCK_KEY = "haifu-emo-unlocked-v1";
         var lockEl = document.getElementById("pwLock");
         var input = document.getElementById("pwInput");
         var errEl = document.getElementById("pwError");
         var formEl = document.getElementById("pwForm");
         var openBtn = document.getElementById("pwOpenBtn");
         var toggleBtn = document.getElementById("pwToggle");
+        var cancelBtn = document.getElementById("pwCancelBtn");
         var unlockedMem = false;
+        var pendingCb = null;
         if (!lockEl || !input) return;
+        /* u30 までの全体ロックの解除状態が端末に残っていたら消しておく
+           （全体ロック自体が無くなったため。エモクロアの解除状態とは
+           別キーなので、混ざることはない） */
+        try { if (window.localStorage) localStorage.removeItem("haifuUnlockedV1"); } catch (e) {}
+        try { if (window.sessionStorage) sessionStorage.removeItem("haifuUnlockedV1"); } catch (e) {}
 
-        /* ---------- 保存（効くものを使う。全部ダメでもメモリで解除は成立） ---------- */
+        /* ---------- 解除状態の保存（その回＝セッションの中だけ） ---------- */
         function storeGet() {
-          try { if (window.localStorage && localStorage.getItem(UNLOCK_KEY) === "1") return true; } catch (e) {}
           try { if (window.sessionStorage && sessionStorage.getItem(UNLOCK_KEY) === "1") return true; } catch (e) {}
           return unlockedMem;
         }
         function storeSet() {
           unlockedMem = true;
-          try { if (window.localStorage) localStorage.setItem(UNLOCK_KEY, "1"); } catch (e) {}
           try { if (window.sessionStorage) sessionStorage.setItem(UNLOCK_KEY, "1"); } catch (e) {}
         }
 
@@ -4193,10 +4188,26 @@
           try { lockEl.style.display = "none"; } catch (e) {}
           try { document.body.classList.remove("pw-locked"); } catch (e) {}
         }
+        function showLock() {
+          try { lockEl.hidden = false; } catch (e) {}
+          try { lockEl.classList.remove("pw-open"); } catch (e) {}
+          try { lockEl.style.display = ""; } catch (e) {}
+          try { document.body.classList.add("pw-locked"); } catch (e) {}
+          if (errEl) errEl.classList.remove("show");
+          try { input.value = ""; } catch (e) {}
+          setTimeout(function () { try { input.focus(); } catch (e) {} }, 60);
+        }
         function unlock() {
           storeSet();
           hideLock();
           try { window.dispatchEvent(new Event("resize")); } catch (e) {}
+          var cb = pendingCb;
+          pendingCb = null;
+          if (cb) { try { cb(); } catch (e) {} }
+        }
+        function cancelLock() {
+          pendingCb = null;
+          hideLock();
         }
         function fail(msg) {
           if (errEl) {
@@ -4276,18 +4287,23 @@
           return { h: h, f: f };
         };
 
-        /* ---------- 初期状態 ---------- */
-        if (!PW_HASH && !PW_FNV) {
-          /* パスワード未設定：ロック画面は出さない */
-          unlockedMem = true;
-          hideLock();
-        } else if (storeGet()) {
-          unlockedMem = true;
-          hideLock();
-        } else {
-          try { document.body.classList.add("pw-locked"); } catch (e) {}
-          setTimeout(function () { try { input.focus(); } catch (e) {} }, 60);
-        }
+        /* ---------- 本体用：エモクロアの鍵API ----------
+           __emoUnlocked()：その回すでに開いているか
+           __emoRequire(cb)：開いていれば即 cb()、閉じていればパスワード
+           画面を出し、開けられたら cb() を呼ぶ。キャンセルされたら
+           cb() は呼ばれない（呼び出し側は切り替えを取りやめる） */
+        window.__emoUnlocked = function () { return storeGet(); };
+        window.__emoRequire = function (cb) {
+          if (storeGet()) { if (cb) { try { cb(); } catch (e) {} } return true; }
+          pendingCb = cb || null;
+          showLock();
+          return false;
+        };
+        if (cancelBtn) cancelBtn.addEventListener("click", function (ev) { try { ev.preventDefault(); } catch (e) {} cancelLock(); });
+
+        /* ---------- 初期状態：サイトを開いた時点ではロック画面は出さない ---------- */
+        if (storeGet()) unlockedMem = true;
+        hideLock();
       })();
     </script>
     <div id="rotFrame">
@@ -4581,13 +4597,8 @@
         </div>
         <div class="settings-pane" id="setPaneOther" style="display:none">
         <div class="settings-sec">パスワード</div>
-        <p class="mini-note" id="rgPwState">現在：未設定（ロックなし）</p>
-        <label class="rg-field">新しいパスワード<input id="rgPwNew" type="password" autocomplete="new-password"></label>
-        <div class="img-add-row">
-          <button type="button" class="entry-btn sub" id="rgPwSetBtn">パスワードを設定する</button>
-          <button type="button" class="entry-btn sub danger" id="rgPwDelBtn">パスワードを外す</button>
-        </div>
-        <p class="mini-note">設定すると、次に開いたときからパスワード入力が必要になります。パスワードそのものは保存されず、照合用のハッシュだけをこの端末に保存します。</p>
+        <p class="mini-note" id="rgPwState">エモクロアの機能だけにパスワードがかかっています。</p>
+        <p class="mini-note">サイト全体には鍵はかかっていません。エモクロアを開くとき（システム切り替えや登録でエモクロアを選ぶとき）にだけパスワード入力が必要です。一度開けたら、その回はそのまま使えます。</p>
         </div>
         <div class="settings-pane" id="setPaneNotes" style="display:none">
         <div class="settings-sec">使う前に</div>
@@ -4781,6 +4792,12 @@
         <div id="rgEmoSkBlock" style="display:none">
         <div class="set-hist-label">技能（エモクロア）</div>
         <label class="rg-field">技能（［調査系技能］のように系の見出しを書いて、その下に「技能名 レベル 判定値」を1行に1つ）<textarea id="rgEmoSkills" class="lines-input rg-textarea" rows="6"></textarea></label>
+        </div>
+        <div id="rgEmoExtraBlock" style="display:none">
+        <div class="set-hist-label">自由項目・残響・システム別所持品（エモクロア）</div>
+        <label class="rg-field">自由項目<textarea id="rgEmoFree" class="lines-input rg-textarea" rows="3"></textarea></label>
+        <label class="rg-field">残響<textarea id="rgEmoEcho" class="lines-input rg-textarea" rows="3"></textarea></label>
+        <label class="rg-field">システム別所持品<textarea id="rgEmoSysItems" class="lines-input rg-textarea" rows="3"></textarea></label>
         </div>
         <label class="rg-field">武器（1行に1つ）<textarea id="rgWeapons" class="lines-input rg-textarea" rows="2"></textarea></label>
         <label class="rg-field">所持品<textarea id="rgItems" class="lines-input rg-textarea" rows="3"></textarea></label>
@@ -5035,6 +5052,14 @@
          あればここで消しておく */
       try { if (window.localStorage) localStorage.removeItem("haifu-mgpw-v1"); } catch (e) {}
       try { if (window.sessionStorage) sessionStorage.removeItem("haifu-mg-unlocked"); } catch (e) {}
+      /* u31 で全体ロックを廃止したため、全体ロック用の保存（使う人が
+         設定したパスワードのハッシュ・外した印・解除状態）が端末に
+         残っていたら消しておく（エモクロアの鍵は固定パスワード式に
+         なったので、これらはもう使わない） */
+      try { if (window.localStorage) localStorage.removeItem("haifu-pw-v1"); } catch (e) {}
+      try { if (window.localStorage) localStorage.removeItem("haifu-pw-off-v1"); } catch (e) {}
+      try { if (window.localStorage) localStorage.removeItem("haifuUnlockedV1"); } catch (e) {}
+      try { if (window.sessionStorage) sessionStorage.removeItem("haifuUnlockedV1"); } catch (e) {}
 
       /* ================================================================
          バージョン管理：更新のお知らせ＆アプリ版の自動更新チェック
@@ -5063,8 +5088,31 @@
             取得できない環境では何もしない。公開は index.html だけを
             置く形なので、別ファイル（version.json 等）は使わない。
          ================================================================ */
-      var APP_VERSION = "2026-12-04-u30";
-      /* 今回（u30）の内容：配布用にもエモクロアを本実装した。
+      var APP_VERSION = "2026-12-04-u31";
+      /* 今回（u31）の内容：
+         (1) パスワードの範囲を直した。u30 ではサイト全体に鍵がかかって
+         いたが、全体ロックは外し、鍵はエモクロアのところだけにした：
+         システム切り替えでエモクロアを選ぶとき（登録の版選択で
+         エモクロアを選ぶとき・自動判別でエモクロアになった登録も含む）
+         にだけ、固定パスワード「test」を要求する。一度開けたら、その回
+         （セッション）の間はエモクロアをそのまま使える。CoC6版・7版は
+         鍵なしで使える。設定でパスワードを変える仕組みは廃止した。
+         (2) キャラッシュ（エモクロア）取り込みを個人用と同じ直しに
+         そろえた：基本情報の自由ラベルと複数行の値を全部取り込む／
+         メモ内の【見出し】で内容が切れない／経験の記録の追加項目も
+         ラベルごと保持／チャットパレット（編集保存分）を取り込んで
+         詳細に表示／画像の4枚打ち切りを撤廃。あわせてメモ表示を統一し
+         （無題ブロックは区切りで別ブロックに分け、ネタバレ用メモ・
+         システム別メモも本体メモと同じ見出し分割表示）、編集フォームに
+         自由項目・残響・システム別所持品の確認欄を追加した。
+         ネタバレ用メモ・システム別メモは、共通メモと同じ小見出し付きの
+         形で表示する。あわせて、基本情報で「なまえ（かな）」のような
+         括弧つきラベルが項目として認識されず、名前の値に次の行の
+         ラベル文字まで入ってしまう不具合を直した（名前とよみは
+         それぞれ別々に読み取る）。
+         お知らせは出さない（APP_UPDATE_NOTES は u22 の確定文のまま、
+         新しい文は足さない）。版番号だけのマイナーアップデート。 */
+      /* 前回（u30）の内容：配布用にもエモクロアを本実装した。
          キャラッシュのテキスト出力（「キャラッシュテキスト v2」形式）を
          読み取り、基本情報・能力値8種（身体・器用・精神・五感・知力・
          魅力・社会・運勢）＋HP・MP・共鳴感情（表・裏・ルーツ）・技能
@@ -6790,7 +6838,28 @@
           }
         });
       }
+      /* ---------- エモクロアの鍵（u31〜） ----------
+         鍵がかかるのはエモクロアを開くときだけ。開いていなければ
+         パスワード画面（先頭スクリプトの __emoRequire）を出し、
+         開けられたら続きの処理を行う。キャンセルされたら切り替えは
+         取りやめる（タブの見た目は今のシステムのまま）。
+         鍵の仕組み自体が読み込めなかった環境では、止めずに通す */
+      function emoUnlocked() {
+        try { return !!(window.__emoUnlocked && window.__emoUnlocked()); } catch (e) { return false; }
+      }
+      function emoRequire(cb) {
+        try {
+          if (window.__emoRequire) return window.__emoRequire(cb);
+        } catch (e) {}
+        if (cb) cb();
+        return true;
+      }
       function setSystem(id) {
+        if (id === "emoclore" && state.system !== "emoclore" && !emoUnlocked()) {
+          emoRequire(function () { setSystem(id); });
+          renderSysTabs();
+          return;
+        }
         if (state.system === id) { renderSysTabs(); return; }
         state.system = id;
         /* 職業フィルタはシステムごとに違うので切り替え時にリセットする */
@@ -6844,6 +6913,11 @@
       function renderTierSysTabs() { paintSysTabs("tierSysTabs", tierSystem); }
       function renderMatrixSysTabs() { paintSysTabs("matrixSysTabs", matrixSystem); }
       function setRankSystem(id) {
+        if (id === "emoclore" && rankSystem !== "emoclore" && !emoUnlocked()) {
+          emoRequire(function () { setRankSystem(id); });
+          renderRankSysTabs();
+          return;
+        }
         if (rankSystem === id) { renderRankSysTabs(); return; }
         rankSystem = id;
         /* ランキングの項目（技能リスト）はシステムごとに違うので作り直させる */
@@ -6856,12 +6930,22 @@
         if (!(typeof playMode !== "undefined" && playMode === "hue")) renderRank();
       }
       function setTierSystem(id) {
+        if (id === "emoclore" && tierSystem !== "emoclore" && !emoUnlocked()) {
+          emoRequire(function () { setTierSystem(id); });
+          renderTierSysTabs();
+          return;
+        }
         if (tierSystem === id) { renderTierSysTabs(); return; }
         tierSystem = id;
         /* トレイの絞り込みだけが変わる。配置ずみ（行の中）は触らない */
         renderTier();
       }
       function setMatrixSystem(id) {
+        if (id === "emoclore" && matrixSystem !== "emoclore" && !emoUnlocked()) {
+          emoRequire(function () { setMatrixSystem(id); });
+          renderMatrixSysTabs();
+          return;
+        }
         if (matrixSystem === id) { renderMatrixSysTabs(); return; }
         matrixSystem = id;
         /* トレイの絞り込みだけが変わる。盤上に配置ずみのものは触らない */
@@ -7959,6 +8043,11 @@
         var itemView = itemsListHTML(c.items || "")
           || '<p class="mini-note">所持品の記録はまだありません。「編集」から追加できます。</p>';
         html += wiSection("items", "所持品", itemView);
+        if (sysOf(c) === "emoclore" && c.emoSysItems && c.emoSysItems.trim()) {
+          var emoSysItemView = itemsListHTML(c.emoSysItems)
+            || '<div class="text-block">' + esc(c.emoSysItems.trim()) + "</div>";
+          html += wiSection("emoSysItems", "システム別の所持品", emoSysItemView);
+        }
         if (c.money && c.money.trim()) {
           /* お金・資産は最初は閉じた状態がデフォルト（見出しタップで開閉できる） */
           var mOpen = !!secOpenState[c.order + ":money"];
@@ -7976,6 +8065,13 @@
         var secs = [];
         var cur = { title: "", lines: [] };
         String(text == null ? "" : text).replace(/\r\n?/g, "\n").split("\n").forEach(function (line) {
+          /* 「---」だけの区切り行もブロックの境目にする（見出しの無い
+             ブロック同士がくっついて見えないように） */
+          if (/^-{3,}\s*$/.test(line.trim())) {
+            secs.push(cur);
+            cur = { title: "", lines: [] };
+            return;
+          }
           var m = /^\s*[\[［【]([^\]］】]+)[\]］】]\s*(.*)$/.exec(line);
           if (m) {
             secs.push(cur);
@@ -7996,6 +8092,24 @@
           return '<section class="block fold-sec"><h2 class="sec"><button type="button" class="fold-sec-head" data-foldsec="' + key + '" aria-expanded="' + (folded ? "false" : "true") + '"><span>' + esc(title) + "</span>"
             + '<svg class="sc-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></h2>'
             + '<div class="fold-body"' + (folded ? ' style="display:none"' : "") + ">" + inner + "</div></section>";
+        };
+        /* エモクロアのネタバレ用メモ・システム別メモ用：本体のメモと
+           同じ形（小見出しごとの開閉できる塊）で出す。見出しは
+           キャラッシュで付けた【見出し】が [見出し] になって入っている
+           ので、本体メモと同じ splitBracketSections で分ける。
+           見出しの無いブロックには「メモ」という小見出しを付ける */
+        var memoSubBlocksHTML = function (text, keyPrefix) {
+          var segs = splitBracketSections(String(text || "").trim());
+          var parts = "";
+          segs.forEach(function (sg, si) {
+            var stitle = sg.title || "メモ";
+            var mkey = keyPrefix + si;
+            var mfolded = !memoOpenState[c.order + ":" + mkey];
+            parts += '<div class="memo-sub fold-sec"><button type="button" class="memo-sub-head" data-foldsec="' + mkey + '" aria-expanded="' + (mfolded ? "false" : "true") + '"><span>' + esc(stitle) + "</span>"
+              + '<svg class="sc-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>'
+              + '<div class="fold-body memo-sub-body"' + (mfolded ? ' style="display:none"' : "") + ">" + esc(sg.body) + "</div></div>";
+          });
+          return '<div class="text-block memo-block">' + parts + "</div>";
         };
         if (c.memo && c.memo.trim()) {
           /* ［ ］の小見出しごとに開閉できる塊に分け、中スクロールも小見出しごと
@@ -8018,8 +8132,46 @@
           var mAllFolded = msegs.length > 0 && msegs.every(function (sg2, si2) { return !memoOpenState[c.order + ":msub" + si2]; });
           html += '<section class="block"><h2 class="sec">メモ・設定<button type="button" class="fold-all-btn" id="memoFoldAll">' + (mAllFolded ? "すべてひらく" : "すべてとじる") + "</button></h2>" + memoInner + "</section>";
         }
+        if (sysOf(c) === "emoclore") {
+          /* エモクロア：ネタバレ用メモ／システム別メモ／残響／自由項目は
+             折りたたみで分け、経験の記録は項目ごとに見出しを付けて出す。
+             ネタバレ用メモとシステム別メモは、本体のメモと同じ
+             小見出し付きの形で出す（【見出し】が生のまま出ないように） */
+          if (c.emoSpoiler && c.emoSpoiler.trim()) {
+            html += foldSec("emoSpoiler", "ネタバレ用メモ", memoSubBlocksHTML(c.emoSpoiler, "msubS"));
+          }
+          if (c.emoSysMemo && c.emoSysMemo.trim()) {
+            html += foldSec("emoSysMemo", "システム別メモ", memoSubBlocksHTML(c.emoSysMemo, "msubY"));
+          }
+          if (c.emoEcho && c.emoEcho.trim()) {
+            html += foldSec("emoEcho", "残響", '<div class="text-block">' + esc(c.emoEcho.trim()) + "</div>");
+          }
+          if (c.emoFree && c.emoFree.trim()) {
+            html += foldSec("emoFree", "自由項目", '<div class="text-block">' + esc(c.emoFree.trim()) + "</div>");
+          }
+          if (c.emoPalette && c.emoPalette.trim()) {
+            html += foldSec("emoPalette", "チャットパレット", '<div class="text-block">' + esc(c.emoPalette.trim()) + "</div>");
+          }
+          var exp = c.emoExp || {};
+          var expHtml = "";
+          EMO_EXP_LABELS.forEach(function (label) {
+            var v = exp[label];
+            if (v && String(v).trim()) {
+              expHtml += '<h3 class="cat">' + esc(label) + '</h3><div class="text-block">' + esc(String(v).trim()) + "</div>";
+            }
+          });
+          /* 決まった項目以外のラベル（自分で追加した項目）も落とさず出す */
+          Object.keys(exp).forEach(function (label) {
+            if (EMO_EXP_LABELS.indexOf(label) !== -1) return;
+            var v = exp[label];
+            if (v && String(v).trim()) {
+              expHtml += '<h3 class="cat">' + esc(label) + '</h3><div class="text-block">' + esc(String(v).trim()) + "</div>";
+            }
+          });
+          if (expHtml) html += '<section class="block"><h2 class="sec">経験の記録</h2>' + expHtml + "</section>";
+        }
         var kn = (c.knowledge || {})["魔導書、呪文、アーティファクト"] || "";
-        if (kn.trim()) {
+        if (kn.trim() && sysOf(c) !== "emoclore") {
           /* 魔導書・呪文・アーティファクトは、通過したシナリオと同じように1件ずつカードで区切る（ログボタンは付けない） */
           html += '<section class="block"><h2 class="sec">魔導書・呪文・アーティファクト</h2>';
           parseEntries(kn, true).forEach(function (e) { html += plainEntryHTML(e); });
@@ -8486,12 +8638,17 @@
         var detailEditBtn = $("detailEditBtn");
         if (detailEditBtn) {
           detailEditBtn.addEventListener("click", function () {
-            rgFillForm(c);
-            openReg();
-            setTimeout(function () {
-              var head = $("rgFormHead");
-              if (head && head.scrollIntoView) { try { head.scrollIntoView({ block: "start" }); } catch (e) {} }
-            }, 60);
+            var openEdit = function () {
+              rgFillForm(c);
+              openReg();
+              setTimeout(function () {
+                var head = $("rgFormHead");
+                if (head && head.scrollIntoView) { try { head.scrollIntoView({ block: "start" }); } catch (e) {} }
+              }, 60);
+            };
+            /* エモクロアのキャラの編集は、フォームの版がエモクロアになるので鍵が要る */
+            if (sysOf(c) === "emoclore" && !emoUnlocked()) { emoRequire(openEdit); return; }
+            openEdit();
           });
         }
         for (var i = 0; i < thumbs.length; i++) {
@@ -12349,6 +12506,10 @@ var RG_CATS = [
 var RG_ABILITIES = ["STR", "CON", "POW", "DEX", "APP", "SIZ", "INT", "EDU", "HP", "MP", "SAN"];
 var rgPasteSys = "auto";
 var rgFormSys = "coc6";
+/* フォームに欄が無いエモクロア項目（チャットパレット・ネタバレ用メモ・
+   システム別メモ・経験の記録・イメージカラー）の退避。編集保存で
+   落とさないよう、フォームを開くときに保持して保存時に戻す */
+var rgFormEmoExtra = null;
 var rgEditingOrder = 0;
 var rgIconData = "";
 var rgStandData = "";
@@ -12784,159 +12945,220 @@ if (changed) saveChars();
    {cat: 系, name, level: レベル, total: 判定値}、共鳴感情は resonance） */
 /* キャラッシュの見出しは固定の語だけ。メモの中の【タイトル】行を
    見出しと間違えないよう、既知の見出しでだけ区切る */
-var EMO_HEADS = ["共通情報", "基本情報", "タグ", "自由項目", "画像（参照用）", "共通メモ", "ネタバレ用メモ", "共通の所持品", "共通の経験の記録", "セッション記録", "エモクロア", "能力値", "共鳴感情", "技能", "残響", "武器", "システム別の所持品", "システム別メモ", "チャットパレット（編集保存分）"];
-function emoSection(text, head) {
+var CHARASH_HEADS = ["共通情報", "基本情報", "タグ", "自由項目", "画像（参照用）", "共通メモ", "ネタバレ用メモ", "共通の所持品", "共通の経験の記録", "セッション記録", "エモクロア", "能力値", "共鳴感情", "技能", "残響", "武器", "システム別の所持品", "システム別メモ", "チャットパレット（編集保存分）"];
+var EMO_EXP_LABELS = ["書物・文献", "術・呪文", "アーティファクト", "負傷・傷痕など", "心の傷", "遭遇した存在"];
+var EMO_PROF_FIELDS = ["外見的特徴", "性格", "経歴", "関係ある人々", "好きなもの・嫌いなもの", "一人称", "口調", "セリフ", "趣味"];
+function charashSectionFull(text, head) {
   var lines = String(text || "").split(/\r?\n/);
   var out = [], on = false;
   for (var i = 0; i < lines.length; i++) {
     var t = lines[i].trim();
-    var m = /^【(.+?)】$/.exec(t);
-    if (m && EMO_HEADS.indexOf(m[1]) !== -1) {
-      if (on) break;
-      if (m[1] === head) on = true;
-      continue;
-    }
-    if (on) out.push(lines[i]);
+    if (!on) { if (t.indexOf("【" + head + "】") === 0) on = true; continue; }
+    var m = /^【(.+?)】/.exec(t);
+    if (m && CHARASH_HEADS.indexOf(m[1]) !== -1) break;
+    out.push(lines[i]);
   }
   return out.join("\n").trim();
 }
-/* メモ類の「--- id／【タイトル】／本文／---」の塊を、表示用の
-   テキスト（タイトルがあれば [タイトル] を付ける）に直す */
-function emoMemoBlocks(sec) {
-  var blocks = [], cur = null;
+/* 「ラベル: 値」が並ぶ節を、決まった項目以外も含めて全部読む。
+   値が複数行に続く場合は、次のラベル行が来るまでつなげる。
+   ラベルらしくない行（文の途中の「：」やURLなど）は、
+   直前の項目の値の続きとして扱う */
+function charashAllLabels(sec) {
+  var out = {}, cur = null;
   String(sec || "").split(/\r?\n/).forEach(function (line) {
     var t = line.trim();
-    if (/^---/.test(t)) {
-      if (cur) blocks.push(cur);
-      cur = { title: "", body: [] };
+    var m = /^([^\s：:、。「」『』【】\[\]［］｜|/／]{1,30})[：:][ \t]*(.*)$/.exec(t);
+    if (m && !/^\d+$/.test(m[1]) && m[2].indexOf("//") !== 0) {
+      cur = m[1];
+      out[cur] = m[2];
       return;
     }
-    if (!cur) cur = { title: "", body: [] };
-    var m = /^【(.*)】$/.exec(t);
-    if (m && !cur.title && !cur.body.join("").trim()) { cur.title = m[1]; return; }
-    cur.body.push(line);
+    if (cur) out[cur] = (out[cur] ? out[cur] + "\n" : "") + line;
   });
-  if (cur) blocks.push(cur);
-  return blocks.map(function (b) {
-    var body = b.body.join("\n").trim();
-    if (!body) return "";
-    return (b.title ? "[" + b.title + "]\n" : "") + body;
-  }).filter(function (s) { return s; }).join("\n\n");
+  Object.keys(out).forEach(function (k) { out[k] = out[k].trim(); });
+  return out;
 }
+/* キャラッシュのメモ欄（--- 区切り＋【見出し】）を、サイトのメモ形式
+   （[見出し] 区切り）へ寄せて1つの文字列にする。見出しの無い
+   ブロック同士は、表示側で別ブロックに分かれるよう「---」の
+   区切り行を挟んでつなぎ、区切りが消えないようにする */
+function charashMemoBlocks(sec) {
+  var chunks = String(sec || "").split(/^---.*$/m);
+  var blocks = [];
+  chunks.forEach(function (ch) {
+    var t = ch.trim();
+    if (!t) return;
+    var m = /^【([^】]*)】[ \t]*\r?\n?/.exec(t);
+    if (m) {
+      var rest = t.slice(m[0].length).trim();
+      if (!rest) return;
+      if (m[1].trim()) blocks.push({ titled: true, text: "[" + m[1].trim() + "]\n" + rest });
+      else blocks.push({ titled: false, text: rest });
+    } else blocks.push({ titled: false, text: t });
+  });
+  var out = "";
+  blocks.forEach(function (b, i) {
+    if (i) out += b.titled ? "\n\n" : "\n\n---\n\n";
+    out += b.text;
+  });
+  return out;
+}
+/* ---------- キャラッシュテキスト（エモクロア）読み取り ---------- */
 function parseCharashText(text) {
   text = String(text || "").replace(/^﻿/, "");
-  var nameRaw = rgFld(text, ["キャラクター名", "名前", "名称"]);
-  var slashAt = nameRaw.search(/[/／]/);
-  if (slashAt !== -1) nameRaw = nameRaw.slice(0, slashAt).trim();
-  var yomi = rgFld(text, ["なまえ（かな）", "ふりがな", "フリガナ", "よみ", "読み"]);
-  var nySplit = rgSplitNameYomi(nameRaw, yomi);
-  var name = nySplit.name; yomi = nySplit.yomi;
+  var basic = charashSectionFull(text, "基本情報");
   var prof = {};
-  prof["職業"] = rgProfCut(rgFld(text, ["職業"]));
-  prof["年齢"] = rgProfCut(rgFld(text, ["年齢"]));
-  prof["性別"] = rgProfCut(rgFld(text, ["性別"])).split(/[\s　]/)[0];
-  prof["出身"] = rgProfCut(rgFld(text, ["出身地", "出身"]));
-  prof["身長"] = rgProfCut(rgFld(text, ["身長"]));
-  prof["体重"] = rgProfCut(rgFld(text, ["体重"]));
-  prof["髪の色"] = rgProfCut(rgFld(text, ["髪の色", "髪色"]));
-  prof["瞳の色"] = rgProfCut(rgFld(text, ["瞳の色", "目の色"]));
-  prof["肌の色"] = rgProfCut(rgFld(text, ["肌の色", "肌色"]));
-  /* キャラッシュ固有のプロフィール項目は、値があるものだけ後ろに足す
-     （詳細のプロフィール欄は標準外の項目も値があれば並ぶ） */
-  ["外見的特徴", "性格", "経歴", "関係ある人々", "好きなもの・嫌いなもの", "MBTI", "血液型", "一人称", "二人称", "口調", "セリフ", "趣味", "イメージソング", "名前の由来", "イメージカラー"].forEach(function (lb) {
-    var v = rgProfCut(rgFld(text, [lb]));
-    if (v) prof[lb] = v;
-  });
-  var tagSec = emoSection(text, "タグ");
-  var tags = tagSec.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(function (s) { return s; });
-  prof["タグ"] = tags.join(" ");
-  prof["名前"] = name + (yomi ? " (" + yomi + ")" : "");
-  /* 能力値8種＋HP・MP（「HP: 13 @自動」の @自動 は無視して数字だけ取る） */
-  var ab = {};
-  var abSec = emoSection(text, "能力値");
-  EMO_ABILITIES.concat(["HP", "MP"]).forEach(function (k) {
-    var m = new RegExp("(?:^|\\n)[\\s　]*" + k + "[\\s　]*[：:]\\s*(-?\\d+)").exec(abSec || text);
-    if (m) ab[k] = parseInt(m[1], 10);
-  });
-  /* 共鳴感情（表・裏・ルーツ） */
-  var resSec = emoSection(text, "共鳴感情");
-  var resonance = {
-    "表": rgFld(resSec, ["表"]),
-    "裏": rgFld(resSec, ["裏"]),
-    "ルーツ": rgFld(resSec, ["ルーツ"])
+  /* 基本情報は決まった項目以外も含めて全部読み、値が複数行に
+     わたる項目も丸ごと取る。決まった項目は今までどおりの
+     キーへ入れ、残りのラベルはそのままプロフィールに残す */
+  var basicAll = charashAllLabels(basic);
+  var fld = function (labels) {
+    for (var i = 0; i < labels.length; i++) {
+      var bv = basicAll[labels[i]];
+      if (bv) return bv.indexOf("\n") === -1 ? rgProfCut(bv) : bv;
+    }
+    return rgProfCut(rgFld(basic, labels));
   };
-  /* 技能：［○○系技能］の見出しごとに、表の行（技能名／レベル／
-     参照能力／判定値）を読む。判定値が空の技能は total を null にする */
+  var name = fld(["名前"]);
+  var yomi = fld(["なまえ（かな）", "なまえ", "よみ"]);
+/* 名前とよみは1行ずつ別々に取る。複数行の値や、次の項目の
+   ラベルが紛れ込んだ場合は、名前／よみとしては先頭の値だけを使う */
+name = String(name || "").split(/\r?\n/)[0].replace(/[\s　]*なまえ（かな）[：:][\s\S]*$/, "").trim();
+yomi = String(yomi || "").split(/\r?\n/)[0].trim();
+var nySplit = rgSplitNameYomi(name, yomi);
+name = nySplit.name; yomi = nySplit.yomi;
+  prof["職業"] = fld(["職業"]);
+  prof["年齢"] = fld(["年齢（参照用）", "年齢"]);
+  /* 年齢（参照用）は「年齢:」の行より後ろにあることがあるため、
+     素の「年齢」行を優先して取り直す */
+  var ageRaw = fld(["年齢"]);
+  if (ageRaw) prof["年齢"] = ageRaw;
+  prof["性別"] = fld(["性別"]).split(/[\s　]/)[0];
+  prof["出身"] = fld(["出身地", "出身"]);
+  prof["身長"] = fld(["身長"]);
+  prof["体重"] = fld(["体重"]);
+  prof["MBTI"] = fld(["MBTI"]);
+  prof["血液型"] = fld(["血液型"]);
+  prof["髪の色"] = fld(["髪の色", "髪色"]);
+  prof["瞳の色"] = fld(["瞳の色", "目の色"]);
+  prof["肌の色"] = fld(["肌の色", "肌色"]);
+  EMO_PROF_FIELDS.forEach(function (k) { prof[k] = fld([k]); });
+  prof["二人称"] = fld(["二人称"]);
+  prof["イメージソング"] = fld(["イメージソング"]);
+  prof["名前の由来"] = fld(["名前の由来"]);
+  var imgColorM = /#[0-9a-fA-F]{6}/.exec(basicAll["イメージカラー"] || rgFld(basic, ["イメージカラー"]) || "");
+  var imageColor = imgColorM ? imgColorM[0].toUpperCase() : "";
+  var bday = rgParseBirthday(basicAll["誕生日"] || basicAll["生年月日"] || rgFld(basic, ["誕生日", "生年月日"]));
+  if (bday) prof["誕生日"] = (bday.y ? bday.y + "年" : "") + bday.m + "月" + bday.d + "日";
+  /* タグ：【タグ】の各行が1タグ */
+  var tagLines = charashSectionFull(text, "タグ").split(/\r?\n/).map(function (s) { return s.trim(); })
+    .filter(function (s) { return s && s.charAt(0) !== "|" && s.charAt(0) !== "-"; });
+  prof["タグ"] = tagLines.join("・");
+  prof["名前"] = name + (yomi ? " (" + yomi + ")" : "");
+  /* 決まった項目に無いラベル（自分で追加した項目など）も、
+     ラベル名そのままでプロフィールに残す（詳細のプロフィール欄に
+     そのまま出る）。キャラッシュ側の設定値や、別のキーへ
+     入れ直した項目は除く */
+  var basicSkip = { "名前": 1, "なまえ（かな）": 1, "なまえ": 1, "よみ": 1, "職業": 1, "年齢": 1, "年齢（参照用）": 1, "年齢の自動算出": 1, "性別": 1, "出身": 1, "出身地": 1, "身長": 1, "体重": 1, "MBTI": 1, "血液型": 1, "髪の色": 1, "髪色": 1, "瞳の色": 1, "目の色": 1, "肌の色": 1, "肌色": 1, "二人称": 1, "イメージソング": 1, "名前の由来": 1, "イメージカラー": 1, "誕生日": 1, "生年月日": 1 };
+  EMO_PROF_FIELDS.forEach(function (k) { basicSkip[k] = 1; });
+  Object.keys(basicAll).forEach(function (k) {
+    if (basicSkip[k]) return;
+    var v = basicAll[k];
+    if (v && !prof[k]) prof[k] = v;
+  });
+  /* 画像：【画像（参照用）】の表のURLを並び順に（1枚目=アイコン）。
+     枚数の打ち切りはしない */
+  var imgSec = charashSectionFull(text, "画像（参照用）");
+  var icons = imgSec.match(/https?:\/\/[^\s"'）)\]|]+/g) || [];
+  /* 能力値：【能力値】から8種＋HP・MP（「13 @自動」の数字だけ取る） */
+  var abSec = charashSectionFull(text, "能力値");
+  var ab = {};
+  EMO_ABILITIES.forEach(function (k) {
+    var v = rgFldNum(abSec, [k]);
+    if (v != null) ab[k] = v;
+  });
+  var hp = rgFldNum(abSec, ["HP"]); if (hp != null) ab["HP"] = hp;
+  var mp = rgFldNum(abSec, ["MP"]); if (mp != null) ab["MP"] = mp;
+  /* 共鳴感情 */
+  var resSec = charashSectionFull(text, "共鳴感情");
+  var resonance = {
+    "表": rgFld(resSec, ["表"]).trim(),
+    "裏": rgFld(resSec, ["裏"]).trim(),
+    "ルーツ": rgFld(resSec, ["ルーツ"]).trim()
+  };
+  /* 技能：［○○系技能］ごとの表。行は | 技能名 | レベル | 参照能力 | 判定値 | */
   var skills = [];
-  var skSec = emoSection(text, "技能");
-  var curCat = "技能";
-  skSec.split(/\r?\n/).forEach(function (raw) {
+  var curCat = null;
+  charashSectionFull(text, "技能").split(/\r?\n/).forEach(function (raw) {
     var line = raw.trim();
     if (!line) return;
-    var cm = /^[［\[]\s*(.+?)\s*[］\]]$/.exec(line);
-    if (cm) { curCat = cm[1]; return; }
-    if (line.charAt(0) !== "|") return;
-    var cells = line.split("|").map(function (x) { return x.trim(); });
-    if (cells.length && cells[0] === "") cells.shift();
-    if (cells.length && cells[cells.length - 1] === "") cells.pop();
-    if (!cells.length || cells[0] === "技能名") return;
-    if (/^[-:：\s]+$/.test(cells.join(""))) return;
-    var lv = parseInt(cells[1], 10); if (isNaN(lv)) lv = null;
-    var tot = cells.length > 3 ? parseInt(cells[3], 10) : NaN; if (isNaN(tot)) tot = null;
-    var sk = { cat: curCat, name: cells[0], total: tot };
-    if (lv != null) sk.level = lv;
+    var cm = /[［\[](.+?)[］\]]/.exec(line);
+    if (cm && /技能/.test(cm[1]) && line.indexOf("|") === -1) { curCat = cm[1].trim(); return; }
+    if (!curCat || line.charAt(0) !== "|") return;
+    var cells = line.split("|").map(function (s) { return s.trim(); }).filter(function (s, i, a) {
+      return !(i === 0 && s === "") && !(i === a.length - 1 && s === "");
+    });
+    if (!cells.length) return;
+    var sname = cells[0];
+    if (!sname || sname === "技能名" || /^-+$/.test(sname) || /^:?-{2,}:?$/.test(sname)) return;
+    var nums = cells.slice(1).map(function (s) {
+      var mm = /-?\d+/.exec(s);
+      return mm ? parseInt(mm[0], 10) : null;
+    });
+    var level = nums.length ? nums[0] : null;
+    /* 判定値は表の最後の列。最後のマスが空（共鳴など）のときは
+       判定値なし（―表示）にする */
+    var total = nums.length ? nums[nums.length - 1] : null;
+    var sk = { cat: curCat, name: sname, total: total };
+    if (level != null) sk.level = level;
     skills.push(sk);
   });
-  /* 画像：【画像（参照用）】の表のURL。無ければ全文のURLから拾う */
-  var imgSec = emoSection(text, "画像（参照用）");
-  var icons = imgSec.match(/https?:\/\/[^\s"'）)\]]+/g) || [];
-  if (!icons.length) {
-    var allUrls = [];
-    text.split(/\r?\n/).forEach(function (line) {
-      var us = line.match(/https?:\/\/[^\s"'）)\]]+/g) || [];
-      us.forEach(function (u) { allUrls.push(u); });
-    });
-    icons = allUrls.slice(0, 2);
-  }
-  icons = icons.slice(0, 4);
+  /* メモ類 */
+  var memo = charashMemoBlocks(charashSectionFull(text, "共通メモ"));
+  var emoSpoiler = charashMemoBlocks(charashSectionFull(text, "ネタバレ用メモ"));
+  var emoSysMemo = charashMemoBlocks(charashSectionFull(text, "システム別メモ"));
+  /* 経験の記録も、決まった項目以外（自分で追加した項目）を
+     落とさずラベルごと全部残す */
+  var emoExp = charashAllLabels(charashSectionFull(text, "共通の経験の記録"));
+  EMO_EXP_LABELS.forEach(function (k) { if (emoExp[k] == null) emoExp[k] = ""; });
+  /* 武器・所持品・セッション記録・残響・自由項目 */
   var weapons = [];
-  emoSection(text, "武器").split("\n").forEach(function (l) {
-    var t2 = l.trim();
-    if (t2 && t2.charAt(0) !== "|") weapons.push(t2);
+  charashSectionFull(text, "武器").split(/\r?\n/).forEach(function (l) {
+    var t = l.trim();
+    if (!t || /成功率|技能名/.test(t) || /^\|[\s:|-]+\|$/.test(t)) return;
+    if (t.charAt(0) === "|") {
+      var cs = t.split("|").map(function (s) { return s.trim(); }).filter(function (s) { return s; });
+      if (cs.length) weapons.push(cs.join(" "));
+      return;
+    }
+    weapons.push(t);
   });
-  var items = cleanItemsText([emoSection(text, "共通の所持品"), emoSection(text, "システム別の所持品")].filter(function (s) { return s; }).join("\n"));
-  /* 経験の記録：遭遇した存在と、書物・術・呪文・アーティファクト */
-  var expSec = emoSection(text, "共通の経験の記録");
-  var enc = rgFld(expSec, ["遭遇した存在"]);
-  var bookParts = [];
-  ["書物・文献", "術・呪文", "アーティファクト"].forEach(function (lb) {
-    var v = rgFld(expSec, [lb]);
-    if (v) bookParts.push(lb + "：" + v);
-  });
-  var scen = emoSection(text, "セッション記録");
-  /* メモ類：共通メモ＋残響＋システム別メモ＋ネタバレ用メモをつなぐ */
-  var memoParts = [];
-  var memoCommon = emoMemoBlocks(emoSection(text, "共通メモ"));
-  if (memoCommon) memoParts.push(memoCommon);
-  var zankyo = emoSection(text, "残響");
-  if (zankyo) memoParts.push("［残響］\n" + zankyo);
-  var memoSys = emoMemoBlocks(emoSection(text, "システム別メモ"));
-  if (memoSys) memoParts.push(memoSys);
-  var memoSpoiler = emoMemoBlocks(emoSection(text, "ネタバレ用メモ"));
-  if (memoSpoiler) memoParts.push("［ネタバレ用メモ］\n" + memoSpoiler);
+  var items = cleanItemsText(charashSectionFull(text, "共通の所持品"));
+  var emoSysItems = charashSectionFull(text, "システム別の所持品").trim();
+  var scen = charashSectionFull(text, "セッション記録").trim();
+  var emoEcho = charashSectionFull(text, "残響").trim();
+  var emoFree = charashSectionFull(text, "自由項目").trim();
+  /* チャットパレット（編集保存分）：前後にある --- の区切り行を
+     除いて、書かれているコマンドを丸ごと残す */
+  var emoPalette = charashSectionFull(text, "チャットパレット（編集保存分）")
+    .split(/\r?\n/).filter(function (l) { return !/^-{3,}\s*$/.test(l.trim()); }).join("\n").trim();
   var parsed = {
-    profile: prof, icons: icons, abilities: ab,
-    skills: skills, weapons: weapons,
-    items: items, money: "",
+    profile: prof, icons: icons, abilities: ab, skills: skills,
+    weapons: weapons, items: items, money: "",
     knowledge: {
-      "魔導書、呪文、アーティファクト": bookParts.join("\n"),
-      "遭遇した超自然の存在": enc,
+      "魔導書、呪文、アーティファクト": [emoExp["書物・文献"], emoExp["術・呪文"], emoExp["アーティファクト"]].filter(function (s) { return s && s.trim(); }).join("\n"),
+      "遭遇した超自然の存在": emoExp["遭遇した存在"] || "",
       "通過したシナリオ名": scen
     },
-    memo: memoParts.join("\n\n"), san_now: null, san_max: null, db: "",
-    name: name, yomi: yomi, system: "emoclore", resonance: resonance
+    memo: memo, san_now: null, san_max: null, db: "",
+    name: name, yomi: yomi, system: "emoclore",
+    resonance: resonance, emoExp: emoExp,
+    emoSpoiler: emoSpoiler, emoSysMemo: emoSysMemo,
+    emoSysItems: emoSysItems, emoEcho: emoEcho, emoFree: emoFree,
+    emoPalette: emoPalette
   };
-  var bday = rgParseBirthday(rgFld(text, ["誕生日", "生年月日"]));
+  if (imageColor) parsed.imageColor = imageColor;
   if (bday) parsed.birthday = bday;
   return parsed;
 }
@@ -13124,11 +13346,12 @@ for (var i = 0; i < btns.length; i++) btns[i].classList.toggle("active", btns[i]
    切り替える（プロフィールや画像などの共通欄はそのまま） */
 function rgApplyFormSys() {
 var emo = rgFormSys === "emoclore";
-var ca = $("rgCocAbBlock"), ea = $("rgEmoAbBlock"), cs = $("rgCocSkBlock"), es = $("rgEmoSkBlock");
+var ca = $("rgCocAbBlock"), ea = $("rgEmoAbBlock"), cs = $("rgCocSkBlock"), es = $("rgEmoSkBlock"), ex = $("rgEmoExtraBlock");
 if (ca) ca.style.display = emo? "none": "";
 if (ea) ea.style.display = emo? "": "none";
 if (cs) cs.style.display = emo? "none": "";
 if (es) es.style.display = emo? "": "none";
+if (ex) ex.style.display = emo? "": "none";
 }
 /* エモクロアの技能を、フォームのテキスト（系の見出し＋「技能名
    レベル 判定値」）との間で変換する */
@@ -13243,6 +13466,16 @@ if ($("rgResOmote")) $("rgResOmote").value = resF["表"] || "";
 if ($("rgResUra")) $("rgResUra").value = resF["裏"] || "";
 if ($("rgResRoots")) $("rgResRoots").value = resF["ルーツ"] || "";
 if ($("rgEmoSkills")) $("rgEmoSkills").value = emoSkillsToText(c.skills);
+if ($("rgEmoFree")) $("rgEmoFree").value = c.emoFree || "";
+if ($("rgEmoEcho")) $("rgEmoEcho").value = c.emoEcho || "";
+if ($("rgEmoSysItems")) $("rgEmoSysItems").value = c.emoSysItems || "";
+rgFormEmoExtra = {
+emoPalette: c.emoPalette || "",
+emoSpoiler: c.emoSpoiler || "",
+emoSysMemo: c.emoSysMemo || "",
+emoExp: c.emoExp || null,
+imageColor: c.imageColor || ""
+};
 RG_CATS.forEach(function (pair) { $(pair[1]).value = rgSkillsToText(c.skills, pair[0]);});
 $("rgWeapons").value = (c.weapons || []).join("\n");
 $("rgItems").value = rgCleanItemsText(c.items || "");
@@ -13367,6 +13600,14 @@ knowledge: {
 },
 memo: $("rgMemo").value, san_now: null, san_max: null,
 db: rgFormSys === "emoclore"? "": $("rgDb").value.trim(), name: name, yomi: yomi, system: rgFormSys, resonance: resonance,
+emoFree: rgFormSys === "emoclore"? $("rgEmoFree").value: undefined,
+emoEcho: rgFormSys === "emoclore"? $("rgEmoEcho").value: undefined,
+emoSysItems: rgFormSys === "emoclore"? $("rgEmoSysItems").value: undefined,
+emoSpoiler: rgFormSys === "emoclore"? (rgFormEmoExtra? rgFormEmoExtra.emoSpoiler: ""): undefined,
+emoSysMemo: rgFormSys === "emoclore"? (rgFormEmoExtra? rgFormEmoExtra.emoSysMemo: ""): undefined,
+emoPalette: rgFormSys === "emoclore"? (rgFormEmoExtra? rgFormEmoExtra.emoPalette: ""): undefined,
+emoExp: rgFormSys === "emoclore"? (rgFormEmoExtra? rgFormEmoExtra.emoExp: null): undefined,
+imageColor: rgFormSys === "emoclore"? (rgFormEmoExtra? rgFormEmoExtra.imageColor: ""): undefined,
 order: rgEditingOrder || 0
 };
 }
@@ -13561,10 +13802,15 @@ for (var k2 = 0; k2 < edits.length; k2++) {
 edits[k2].addEventListener("click", function () {
 var c = charByOrder(parseInt(this.getAttribute("data-rgedit"), 10));
 if (!c) return;
+var openEdit = function () {
 rgFillForm(c);
 try { closeSettings(); } catch (e) {}
 openReg();
 setTimeout(function () { var head = $("rgFormHead"); if (head && head.scrollIntoView) { try { head.scrollIntoView({ block: "start" }); } catch (e) {} } }, 60);
+};
+/* エモクロアのキャラの編集は、フォームの版がエモクロアになるので鍵が要る */
+if (sysOf(c) === "emoclore" && !emoUnlocked()) { emoRequire(openEdit); return; }
+openEdit();
 });
 }
 var dels = box.querySelectorAll("[data-rgdel]");
@@ -13591,6 +13837,14 @@ rgInitReorderDrag(box);
 function rgRegisterFromText(text) {
 if (!text || !text.trim()) return false;
 var sys = rgPasteSys === "auto"? rgDetectSystem(text): rgPasteSys;
+/* エモクロアとして登録する場合は鍵が要る（自動判別でエモクロアに
+   なった場合も含む）。閉じていればパスワード画面を出し、開けられたら
+   登録を続ける。呼び出し側には「処理を受け付けた」として true を返す */
+if (sys === "emoclore" && !emoUnlocked()) {
+var heldText = text;
+emoRequire(function () { rgRegisterFromText(heldText); });
+return true;
+}
 var c = parseIachara(text, sys);
 if (!c.name) return false;
 var wasEmpty = CHARACTERS.length === 0;
@@ -13645,6 +13899,8 @@ chain = chain.then(function () {
 return item.entry.async("string").then(function (text) {
 try {
 var sys = rgDetectSystem(text);
+/* エモクロアのキャラは、鍵が開いていない間はZIPからも登録しない */
+if (sys === "emoclore" && !emoUnlocked()) throw new Error("エモクロアのキャラは、パスワードで開けてから登録してください");
 var c = parseIachara(text, sys);
 if (!c.name) throw new Error("名前が読み取れませんでした");
 var updated = rgUpsertParsed(c);
@@ -13785,18 +14041,13 @@ toast("読み込めませんでした。書き出したJSONファイルを選ん
 reader.readAsText(file);
 }
 
-/* ---------- パスワード設定 ---------- */
+/* ---------- パスワード（エモクロア専用・固定） ---------- */
 var RG_PW_KEY = "haifu-pw-v1";
 function rgPwRefreshState() {
-var has = false;
-try { has =!!storeGet(RG_PW_KEY);} catch (e) {}
-/* 自分のパスワードが未設定でも、初期パスワード（test）が有効な間は
-   「設定済み」として扱う。外した印（haifu-pw-off-v1）があるときだけ未設定 */
-if (!has) { var pwOffFlag = false; try { pwOffFlag = storeGet("haifu-pw-off-v1") === "1";} catch (e) {} if (!pwOffFlag) has = true; }
+/* u31〜：パスワードはエモクロア専用の固定式。設定で変えたり外したりは
+   しないので、状態表示はその案内文のままにする */
 var el = $("rgPwState");
-if (el) el.textContent = has? "現在：設定済み（次に開いたときから入力が必要です）": "現在：未設定（ロックなし）";
-var del = $("rgPwDelBtn");
-if (del) del.style.display = has? "": "none";
+if (el) el.textContent = "エモクロアの機能だけにパスワードがかかっています。";
 }
 
 /* ---------- 設定のタブ切り替え ---------- */
@@ -13822,14 +14073,32 @@ function bindRegUI() {
 var pasteBtns = $("rgPasteSeg").querySelectorAll("button");
 for (var i = 0; i < pasteBtns.length; i++) {
 pasteBtns[i].addEventListener("click", function () {
-rgPasteSys = this.getAttribute("data-rgpaste");
+var target = this.getAttribute("data-rgpaste");
+var btn = this;
+if (target === "emoclore" && rgPasteSys !== "emoclore" && !emoUnlocked()) {
+emoRequire(function () {
+rgPasteSys = "emoclore";
+rgSetSeg("rgPasteSeg", "data-rgpaste", rgPasteSys);
+});
+return;
+}
+rgPasteSys = target;
 rgSetSeg("rgPasteSeg", "data-rgpaste", rgPasteSys);
 });
 }
 var formBtns = $("rgFormSeg").querySelectorAll("button");
 for (var j = 0; j < formBtns.length; j++) {
 formBtns[j].addEventListener("click", function () {
-rgFormSys = this.getAttribute("data-rgform");
+var target = this.getAttribute("data-rgform");
+if (target === "emoclore" && rgFormSys !== "emoclore" && !emoUnlocked()) {
+emoRequire(function () {
+rgFormSys = "emoclore";
+rgSetSeg("rgFormSeg", "data-rgform", rgFormSys);
+rgApplyFormSys();
+});
+return;
+}
+rgFormSys = target;
 rgSetSeg("rgFormSeg", "data-rgform", rgFormSys);
 rgApplyFormSys();
 });
@@ -13942,37 +14211,6 @@ $("rgImportFile").addEventListener("change", function () {
 var f = this.files && this.files[0];
 this.value = "";
 if (f) rgImportData(f);
-});
-$("rgPwSetBtn").addEventListener("click", function () {
-var pw = $("rgPwNew").value;
-if (!pw) { toast("パスワードを入力してください"); return;}
-if (!window.__pwHashFor) { toast("この環境ではパスワードを設定できませんでした"); return;}
-var h = window.__pwHashFor(pw);
-if (!h.h &&!h.f) { toast("この環境ではパスワードを設定できませんでした"); return;}
-storeSet(RG_PW_KEY, JSON.stringify(h));
-try { window.localStorage.removeItem("haifu-pw-off-v1");} catch (e) {}
-try { delete storeMem["haifu-pw-off-v1"];} catch (e) {}
-$("rgPwNew").value = "";
-rgPwRefreshState();
-toast("パスワードを設定しました。次に開くときから必要になります");
-});
-$("rgPwDelBtn").addEventListener("click", function () {
-if (this.getAttribute("data-armed") === "1") {
-try { window.localStorage.removeItem(RG_PW_KEY);} catch (e) {}
-delete storeMem[RG_PW_KEY];
-/* 外した印を残す（次に開いたとき初期パスワードで再ロックしないため） */
-try { window.localStorage.setItem("haifu-pw-off-v1", "1");} catch (e) {}
-try { storeMem["haifu-pw-off-v1"] = "1";} catch (e) {}
-this.removeAttribute("data-armed");
-this.textContent = "パスワードを外す";
-rgPwRefreshState();
-toast("パスワードを外しました");
-} else {
-this.setAttribute("data-armed", "1");
-this.textContent = "もう一度押すと外します";
-var self = this;
-setTimeout(function () { self.removeAttribute("data-armed"); self.textContent = "パスワードを外す";}, 3000);
-}
 });
 var stabBtns = $("settingsTabs").querySelectorAll("button");
 for (var s = 0; s < stabBtns.length; s++) {
