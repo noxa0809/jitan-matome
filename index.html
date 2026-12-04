@@ -9,7 +9,7 @@
          下の app-version を比べることで行う（version.json は使わない） -->
     <meta http-equiv="Cache-Control" content="no-cache" />
     <!-- 更新チェック用バージョン（JS側の APP_VERSION と必ず同じ値にすること） -->
-    <meta name="app-version" content="2026-12-04-u32" />
+    <meta name="app-version" content="2026-12-04-u35" />
     <!-- ホーム画面に追加したときはアプリとして全画面（standalone）で開く -->
     <!-- theme-color は JS の updateThemeColor が画面上部の見た目に合わせて書き換える（初期値は白基調用） -->
     <meta name="theme-color" id="metaThemeColor" content="#ffffff" />
@@ -380,6 +380,40 @@
         -webkit-overflow-scrolling: touch;
         scrollbar-width: thin; scrollbar-color: var(--line) transparent;
       }
+      /* メモ見出しの編集：小見出しの行（開閉ボタン＋ペンボタン）と、
+         大見出し横の＋ボタン、ペンを押したときに出る小さな編集欄 */
+      .memo-sub-row { display: flex; align-items: center; gap: 2px; }
+      .memo-sub-row .memo-sub-head { flex: 1 1 auto; width: auto; min-width: 0; }
+      .memo-pen-btn {
+        flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
+        width: 34px; height: 34px; margin-top: 14px; align-self: flex-start;
+        background: none; border: none; border-radius: 8px; cursor: pointer;
+        color: var(--muted); padding: 0;
+        -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+      }
+      .memo-sub:first-child .memo-pen-btn { margin-top: 0; }
+      .memo-pen-btn:active { background: var(--surface2); }
+      .memo-pen-btn svg { width: 16px; height: 16px; }
+      .memo-add-btn {
+        flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
+        width: 32px; height: 32px; margin-left: 2px;
+        background: none; border: 1px solid var(--line); border-radius: 999px; cursor: pointer;
+        color: var(--accent); padding: 0;
+        -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+      }
+      .memo-add-btn:active { background: var(--surface2); }
+      .memo-add-btn svg { width: 16px; height: 16px; }
+      .memo-edit-box {
+        display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+        margin: 4px 0 6px; padding: 8px; background: var(--surface2);
+        border: 1px solid var(--line); border-radius: 10px;
+      }
+      .memo-edit-box input[type="text"] {
+        flex: 1 1 140px; min-width: 0; font: inherit; font-size: 14px;
+        padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px;
+        background: var(--surface); color: var(--ink);
+      }
+      .memo-edit-box .entry-btn.danger { color: var(--danger); border-color: var(--danger); }
       /* 折りたたみにしない長文ボックス：高さ一定＋中だけスクロール（魔導書・呪文・アーティファクト用） */
       .text-block.scroll-box {
         max-height: 220px; overflow-y: auto; overscroll-behavior: contain;
@@ -4058,257 +4092,13 @@
     </style>
   </head>
   <body class="view-home">
-    <!-- ======== パスワードロック ======== -->
-    <div class="pw-lock" id="pwLock" role="dialog" aria-label="パスワード入力">
-      <div class="pw-card">
-        <div class="pw-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="9.5" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.2" r="1.4" fill="currentColor" stroke="none"/></svg>
-        </div>
-        <p class="pw-title mincho">エモクロア</p>
-        <p class="pw-sub">エモクロアを開くにはパスワードを入力してください</p>
-        <form class="pw-form" id="pwForm" novalidate onsubmit="return false;">
-          <div class="pw-input-row">
-            <input id="pwInput" type="password" placeholder="パスワード" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="パスワード" />
-            <button class="pw-toggle" id="pwToggle" type="button" aria-label="パスワードを表示">表示</button>
-          </div>
-          <button class="pw-btn" id="pwOpenBtn" type="submit">ひらく</button>
-          <button class="pw-btn pw-cancel" id="pwCancelBtn" type="button">キャンセル</button>
-          <p class="pw-error" id="pwError">パスワードが違います</p>
-          <p class="pw-note">半角英数字で入力してください</p>
-        </form>
-      </div>
-    </div>
+    <!-- エモクロアの鍵は廃止（u33〜）：パスワードなしでそのまま使える。
+     旧バージョンの解除状態が端末に残っていたら消しておく -->
     <script>
-      // エモクロア専用パスワードロック：平文は持たず、ソルト付きSHA-256のハッシュ値とだけ照合する。
-      // 【file://／ファイルビューア環境への対応】
-      // 単体HTMLをビューア内蔵ブラウザで開くと、以下の環境差で従来方式が黙って失敗しうる：
-      //   - crypto.subtle はセキュアコンテキストでしか使えない（file://やビューアでは undefined）
-      //   - localStorage / sessionStorage が例外を投げる・保存できないことがある
-      //   - フォーム送信がビューア側でリロードとして処理され、解除が消えることがある
-      //   - iOSキーボードの自動大文字化・全角入力で、見た目どおりの文字列にならないことがある
-      // そのため照合は「純JSのSHA-256（同期・環境非依存）」を主経路とし、例外時は
-      // crypto.subtle → 軽量チェックサムの順にフォールバックする。保存も
-      // localStorage → sessionStorage → メモリの順に試し、保存できなくても
-      // その場の解除は必ず成立させる。失敗時は理由を画面に出し、黙って失敗しない。
-      (function () {
-        /* エモクロア専用ロック（u31〜）：サイト全体はロックしない。
-           鍵がかかるのはエモクロアを開くときだけ（システム切り替えで
-           エモクロアを選んだとき／登録の版選択でエモクロアを選んだとき）。
-           パスワードは固定で「test」。平文は持たず、ソルト付きSHA-256の
-           ハッシュ値とだけ照合する。一度開けたら、その回（セッション）の
-           間は開いたままにする：解除状態は sessionStorage とメモリにだけ
-           持ち、ブラウザを閉じて開き直したら再びパスワードが必要になる */
-        var PW_HASH = "0a811b1584f720a0442dc591b5bc100a5298e8232d0056189484fe91971ddf01";
-        var PW_FNV = "126238dc";
-        var PW_SALT = "tan-suo-zhe-lock::";
-        var UNLOCK_KEY = "haifu-emo-unlocked-v1";
-        var lockEl = document.getElementById("pwLock");
-        var input = document.getElementById("pwInput");
-        var errEl = document.getElementById("pwError");
-        var formEl = document.getElementById("pwForm");
-        var openBtn = document.getElementById("pwOpenBtn");
-        var toggleBtn = document.getElementById("pwToggle");
-        var cancelBtn = document.getElementById("pwCancelBtn");
-        var unlockedMem = false;
-        var pendingCb = null;
-        if (!lockEl || !input) return;
-        /* u30 までの全体ロックの解除状態が端末に残っていたら消しておく
-           （全体ロック自体が無くなったため。エモクロアの解除状態とは
-           別キーなので、混ざることはない） */
-        try { if (window.localStorage) localStorage.removeItem("haifuUnlockedV1"); } catch (e) {}
-        try { if (window.sessionStorage) sessionStorage.removeItem("haifuUnlockedV1"); } catch (e) {}
-
-        /* ---------- 解除状態の保存（その回＝セッションの中だけ） ---------- */
-        function storeGet() {
-          try { if (window.sessionStorage && sessionStorage.getItem(UNLOCK_KEY) === "1") return true; } catch (e) {}
-          return unlockedMem;
-        }
-        function storeSet() {
-          unlockedMem = true;
-          try { if (window.sessionStorage) sessionStorage.setItem(UNLOCK_KEY, "1"); } catch (e) {}
-        }
-
-        /* ---------- 入力の正規化（全角→半角・空白除去・小文字化） ---------- */
-        function normalizePw(s) {
-          s = (s == null) ? "" : String(s);
-          try { if (typeof s.normalize === "function") s = s.normalize("NFKC"); } catch (e) {}
-          s = s.replace(/[\s\u200b\u200c\u200d\ufeff]/g, "");
-          return s.toLowerCase();
-        }
-
-        /* ---------- 軽量チェックサム（SHA系が両方とも例外のときの最終フォールバック） ---------- */
-        function fnv1aHex(input) {
-          var str = unescape(encodeURIComponent(input));
-          var h = 0x811c9dc5;
-          for (var i = 0; i < str.length; i++) {
-            h ^= str.charCodeAt(i) & 0xff;
-            if (typeof Math.imul === "function") h = Math.imul(h, 0x01000193);
-            else h = (h * 0x01000193) % 4294967296;
-          }
-          return ("0000000" + (h >>> 0).toString(16)).slice(-8);
-        }
-
-        function sha256Hex(input) {
-          function rr(v, a) { return (v >>> a) | (v << (32 - a)); }
-          var K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
-          var H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
-          var str = unescape(encodeURIComponent(input));
-          var bytes = [];
-          for (var i = 0; i < str.length; i++) bytes.push(str.charCodeAt(i) & 0xff);
-          var bitLen = bytes.length * 8;
-          bytes.push(0x80);
-          while (bytes.length % 64 !== 56) bytes.push(0);
-          bytes.push(0, 0, 0, 0, (bitLen >>> 24) & 0xff, (bitLen >>> 16) & 0xff, (bitLen >>> 8) & 0xff, bitLen & 0xff);
-          var w = new Array(64);
-          for (var b = 0; b < bytes.length; b += 64) {
-            for (var t = 0; t < 16; t++) w[t] = (bytes[b + t * 4] << 24) | (bytes[b + t * 4 + 1] << 16) | (bytes[b + t * 4 + 2] << 8) | bytes[b + t * 4 + 3];
-            for (var t2 = 16; t2 < 64; t2++) {
-              var s0 = rr(w[t2 - 15], 7) ^ rr(w[t2 - 15], 18) ^ (w[t2 - 15] >>> 3);
-              var s1 = rr(w[t2 - 2], 17) ^ rr(w[t2 - 2], 19) ^ (w[t2 - 2] >>> 10);
-              w[t2] = (w[t2 - 16] + s0 + w[t2 - 7] + s1) | 0;
-            }
-            var a = H[0], bb = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
-            for (var t3 = 0; t3 < 64; t3++) {
-              var S1 = rr(e, 6) ^ rr(e, 11) ^ rr(e, 25);
-              var ch = (e & f) ^ (~e & g);
-              var temp1 = (h + S1 + ch + K[t3] + w[t3]) | 0;
-              var S0 = rr(a, 2) ^ rr(a, 13) ^ rr(a, 22);
-              var maj = (a & bb) ^ (a & c) ^ (bb & c);
-              var temp2 = (S0 + maj) | 0;
-              h = g; g = f; f = e; e = (d + temp1) | 0; d = c; c = bb; bb = a; a = (temp1 + temp2) | 0;
-            }
-            H[0] = (H[0] + a) | 0; H[1] = (H[1] + bb) | 0; H[2] = (H[2] + c) | 0; H[3] = (H[3] + d) | 0;
-            H[4] = (H[4] + e) | 0; H[5] = (H[5] + f) | 0; H[6] = (H[6] + g) | 0; H[7] = (H[7] + h) | 0;
-          }
-          var out = "";
-          for (var j = 0; j < 8; j++) out += ("00000000" + (H[j] >>> 0).toString(16)).slice(-8);
-          return out;
-        }
-
-        /* ---------- 表示制御（hidden・クラス・インラインの三重で確実に消す） ---------- */
-        function hideLock() {
-          try { lockEl.hidden = true; } catch (e) {}
-          try { lockEl.classList.add("pw-open"); } catch (e) {}
-          try { lockEl.style.display = "none"; } catch (e) {}
-          try { document.body.classList.remove("pw-locked"); } catch (e) {}
-        }
-        function showLock() {
-          try { lockEl.hidden = false; } catch (e) {}
-          try { lockEl.classList.remove("pw-open"); } catch (e) {}
-          try { lockEl.style.display = ""; } catch (e) {}
-          try { document.body.classList.add("pw-locked"); } catch (e) {}
-          if (errEl) errEl.classList.remove("show");
-          try { input.value = ""; } catch (e) {}
-          setTimeout(function () { try { input.focus(); } catch (e) {} }, 60);
-        }
-        function unlock() {
-          storeSet();
-          hideLock();
-          try { window.dispatchEvent(new Event("resize")); } catch (e) {}
-          var cb = pendingCb;
-          pendingCb = null;
-          if (cb) { try { cb(); } catch (e) {} }
-        }
-        function cancelLock() {
-          pendingCb = null;
-          hideLock();
-        }
-        function fail(msg) {
-          if (errEl) {
-            errEl.textContent = msg || "パスワードが違います";
-            errEl.classList.add("show");
-          }
-          try {
-            lockEl.classList.remove("shake");
-            void lockEl.offsetWidth;
-            lockEl.classList.add("shake");
-          } catch (e) {}
-          // 入力は消さず全選択に留める（「表示」で中身を確認して直せるように）
-          try { input.focus(); input.select(); } catch (e) {}
-        }
-
-        /* ---------- crypto.subtle 照合（セキュアコンテキストでのみ可能な予備経路） ---------- */
-        function checkWithSubtle(candidate, done) {
-          var finished = false;
-          function finish(ok, tried) { if (!finished) { finished = true; done(ok, tried); } }
-          try {
-            if (!window.crypto || !crypto.subtle || typeof crypto.subtle.digest !== "function" || typeof TextEncoder !== "function") { finish(false, false); return; }
-            var data = new TextEncoder().encode(PW_SALT + candidate);
-            crypto.subtle.digest("SHA-256", data).then(function (buf) {
-              var bytes = new Uint8Array(buf), hex = "";
-              for (var i = 0; i < bytes.length; i++) hex += ("0" + bytes[i].toString(16)).slice(-2);
-              finish(hex === PW_HASH, true);
-            }, function () { finish(false, false); });
-          } catch (e) { finish(false, false); }
-        }
-
-        /* ---------- 照合本体：例外で黙って失敗しない ---------- */
-        var checking = false;
-        function tryUnlock() {
-          if (checking || unlockedMem) return;
-          var candidate = "";
-          try { candidate = normalizePw(input.value); } catch (e) { candidate = ""; }
-          if (!candidate) { fail("パスワードを入力してください"); return; }
-          var shaOk = false, shaThrew = false;
-          try { shaOk = (sha256Hex(PW_SALT + candidate) === PW_HASH); } catch (e) { shaThrew = true; }
-          if (shaOk) { unlock(); return; }
-          if (!shaThrew) { fail(); return; }
-          // 純JSのSHA-256自体が例外になった環境だけ、予備経路に回す
-          checking = true;
-          checkWithSubtle(candidate, function (ok, tried) {
-            checking = false;
-            if (ok) { unlock(); return; }
-            var fnvOk = false;
-            try { fnvOk = (fnv1aHex(PW_SALT + candidate) === PW_FNV); } catch (e) {}
-            if (fnvOk) { unlock(); return; }
-            if (!tried) fail("この環境では照合できませんでした。Safariなどのブラウザで開いてみてください");
-            else fail();
-          });
-        }
-
-        /* ---------- イベント配線（フォーム送信・ボタンのクリック・Enterの三重） ---------- */
-        if (formEl) formEl.addEventListener("submit", function (ev) { try { ev.preventDefault(); } catch (e) {} tryUnlock(); });
-        if (openBtn) openBtn.addEventListener("click", function (ev) { try { ev.preventDefault(); } catch (e) {} tryUnlock(); });
-        input.addEventListener("keydown", function (ev) {
-          if (ev.key === "Enter" || ev.keyCode === 13) { try { ev.preventDefault(); } catch (e) {} tryUnlock(); }
-        });
-        input.addEventListener("input", function () { if (errEl) errEl.classList.remove("show"); });
-        if (toggleBtn) toggleBtn.addEventListener("click", function () {
-          try {
-            var show = input.type === "password";
-            input.type = show ? "text" : "password";
-            toggleBtn.textContent = show ? "隠す" : "表示";
-            input.focus();
-          } catch (e) {}
-        });
-
-        /* ---------- 設定画面用：入力パスワードのハッシュ化を公開 ---------- */
-        window.__pwHashFor = function (pw) {
-          var n = normalizePw(pw);
-          var h = "", f = "";
-          try { h = sha256Hex(PW_SALT + n); } catch (e) {}
-          try { f = fnv1aHex(PW_SALT + n); } catch (e) {}
-          return { h: h, f: f };
-        };
-
-        /* ---------- 本体用：エモクロアの鍵API ----------
-           __emoUnlocked()：その回すでに開いているか
-           __emoRequire(cb)：開いていれば即 cb()、閉じていればパスワード
-           画面を出し、開けられたら cb() を呼ぶ。キャンセルされたら
-           cb() は呼ばれない（呼び出し側は切り替えを取りやめる） */
-        window.__emoUnlocked = function () { return storeGet(); };
-        window.__emoRequire = function (cb) {
-          if (storeGet()) { if (cb) { try { cb(); } catch (e) {} } return true; }
-          pendingCb = cb || null;
-          showLock();
-          return false;
-        };
-        if (cancelBtn) cancelBtn.addEventListener("click", function (ev) { try { ev.preventDefault(); } catch (e) {} cancelLock(); });
-
-        /* ---------- 初期状態：サイトを開いた時点ではロック画面は出さない ---------- */
-        if (storeGet()) unlockedMem = true;
-        hideLock();
-      })();
+      try { if (window.sessionStorage) sessionStorage.removeItem("haifu-emo-unlocked-v1"); } catch (e) {}
+      try { if (window.localStorage) localStorage.removeItem("haifu-emo-unlocked-v1"); } catch (e) {}
+      window.__emoUnlocked = function () { return true; };
+      window.__emoRequire = function (cb) { if (cb) { try { cb(); } catch (e) {} } return true; };
     </script>
     <div id="rotFrame">
     <!-- ======== home view ======== -->
@@ -4601,8 +4391,8 @@
         </div>
         <div class="settings-pane" id="setPaneOther" style="display:none">
         <div class="settings-sec">パスワード</div>
-        <p class="mini-note" id="rgPwState">エモクロアの機能だけにパスワードがかかっています。</p>
-        <p class="mini-note">サイト全体には鍵はかかっていません。エモクロアを開くとき（システム切り替えや登録でエモクロアを選ぶとき）にだけパスワード入力が必要です。一度開けたら、その回はそのまま使えます。</p>
+        <p class="mini-note" id="rgPwState">パスワードはかかっていません。</p>
+        <p class="mini-note">エモクロアも含め、すべての機能をパスワードなしでそのまま使えます。</p>
         </div>
         <div class="settings-pane" id="setPaneNotes" style="display:none">
         <div class="settings-sec">使う前に</div>
@@ -4650,13 +4440,6 @@
             </div>
           </li>
           <li>
-            <span class="note-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/><path d="M12 15.2v1.6"/></svg></span>
-            <div class="note-main">
-              <div class="note-head"><span class="note-no" aria-hidden="true"></span><span class="note-title">パスワードは簡易ロック</span></div>
-              <p class="note-text">パスワードは目隠し程度の簡易ロックです。大事な情報の保護にはなりません。</p>
-            </div>
-          </li>
-          <li>
             <span class="note-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M3.5 17.5 9 12.5l4 3.5 3.5-3L21 17"/></svg></span>
             <div class="note-main">
               <div class="note-head"><span class="note-no" aria-hidden="true"></span><span class="note-title">画像は元のURLを表示</span></div>
@@ -4673,8 +4456,8 @@
           <li>
             <span class="note-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.4 2.6a2.12 2.12 0 0 1 3 3L12 15l-4.2 1.2L9 12l9.4-9.4Z"/><path d="M5.5 16.5c-1.8.4-2.8 1.6-3 3.5 1.9-.2 3.1-1.2 3.5-3"/></svg></span>
             <div class="note-main">
-              <div class="note-head"><span class="note-no" aria-hidden="true"></span><span class="note-title">スポイトと外部サービス</span></div>
-              <p class="note-text">スポイトで色を取るとき、画像を読み込むために外部の画像中継サービス（weserv）を使います。そのとき画像のURLがそのサービスに送られます。</p>
+              <div class="note-head"><span class="note-no" aria-hidden="true"></span><span class="note-title">スポイトについて</span></div>
+              <p class="note-text">スポイトで色を取るときだけ、画像を中継サービス（weserv）経由で読み込みます（普段の画像表示は元のURLのままです）。それでも色を取れない画像では、カラーピッカーやカラーコード入力で選んでください。</p>
             </div>
           </li>
         </ul>
@@ -5092,8 +4875,48 @@
             取得できない環境では何もしない。公開は index.html だけを
             置く形なので、別ファイル（version.json 等）は使わない。
          ================================================================ */
-      var APP_VERSION = "2026-12-04-u32";
-      /* 今回（u32）の内容：エモクロアの詳細の技能表示を、公式の全技能を
+      var APP_VERSION = "2026-12-04-u35";
+      /* 今回（u35）の内容：(1) 更新お知らせを、ユーザーが確定した
+         次の2文だけにした（過去のお知らせ文は全部消した）：
+         「エモクロアに対応しました。キャラッシュのテキスト出力した
+         txtファイルから登録できます」「メモ機能を改修しました」。
+         (2) スポイトの画像中継（weserv）を元に戻した。スポイトで
+         色を取るときだけ、無料の画像中継サービス weserv を基本にし、
+         ダメなときは直接読み込みなど代替に切り替える。普段の画像
+         表示は従来どおり直接URLのまま（画像書き出しも直接読み込み
+         のみで、中継は使わない）。u33 で中継を廃止した記述は、この
+         版で上書きされる。 */
+      /* 今回（u34）の内容：メモ見出しの直接編集（ペンで見出し名の変更・
+         ブロック削除、大見出しの＋で空ブロック追加）を、エモクロア
+         だけでなく CoC6版・7版のメモにも入れた（個人用と同じ内容）。
+         対象はメモ・設定タブの共通メモで、仕組みは u33 のエモクロア
+         実装と共通（詳細パネル3の共通メモ経路はもともとシステムで
+         分けていないため、6版・7版のキャラでも同じペン／＋が効く
+         ことを確認し、版として明示した）。保存はキャラ本体の
+         [見出し] 形式データへ書き戻すので、既存の登録データは壊れない。
+         お知らせ文は u33 で入れた確定文1文のまま（新しい文は足さない）。 */
+      /* 前回（u33）の内容：(1) エモクロアのパスワード（鍵）を外した。
+         エモクロアを選んでもパスワードを聞かずそのまま使えるようにし、
+         鍵の仕組み自体（パスワード画面・照合・解除状態）を取り除いた。
+         設定のパスワード案内も「かかっていません」に変えた。
+         (2) エモクロア詳細のメモ見出しを、詳細画面で
+         直接編集できるようにした（個人用と同じ直し）。①各メモブロックの
+         小見出しの、開くボタンの近くにペンボタンを付け、押すとその場に
+         小さな入力が出て見出し名を変えられ、あわせてそのブロックを
+         消すこともできる。②大きな見出し（メモ・設定／ネタバレ用メモ／
+         システム別メモ）のところに＋ボタンを付け、押すとその種類の
+         空のメモブロックが増える（名前はペンで付けられる）。対象は
+         共通メモ・ネタバレ用メモ・システム別メモ。保存はキャラ本体の
+         データ（端末保存）に [見出し] 形式のまま書き戻すので、既存の
+         データ形式は壊れない。ネタバレ用メモ・システム別メモは内容が
+         無いときも見出し（と＋ボタン）を出すようにした。
+         更新お知らせは出す。文面はユーザーの確認が取れた確定文1文だけを
+         そのまま APP_UPDATE_NOTES に入れてある（他の文は足していない）。
+         あわせて、スポイトと画像書き出しで使っていた外部の画像中継
+         （weserv）を廃止し、画像は直接読み込みだけにした（読み取りを
+         許可していない画像は、スポイトでは代替案内を出し、書き出しでは
+         頭文字のプレースホルダで描く。注意事項の案内文も合わせた）。 */
+      /* 前回（u32）の内容：エモクロアの詳細の技能表示を、公式の全技能を
          系ごとに表示する形にした（個人用と同じ直し）。キャラッシュの
          txtにはポイントを振った技能しか載っていないため、サイト側に
          公式技能一覧を持たせ、未取得の技能はそのキャラの能力値から
@@ -5243,9 +5066,8 @@
          お知らせは今回流す。文面はユーザーの確認が取れた確定文を
          そのまま APP_UPDATE_NOTES に入れてある */
       var APP_UPDATE_NOTES = [
-        "ティア表と4象限の画像保存で、お題も一緒に写るようになりました",
-        "4象限にもお題を入れる欄ができました",
-        "画像を保存するとプレビューが出るようになりました"
+        "エモクロアに対応しました。キャラッシュのテキスト出力したtxtファイルから登録できます",
+        "メモ機能を改修しました"
       ];
       var APPVER_KEY = "haifu-appver-v1";
       var UPD_TRY_KEY = "haifu-upd-try-v1";
@@ -6857,12 +6679,11 @@
           }
         });
       }
-      /* ---------- エモクロアの鍵（u31〜） ----------
-         鍵がかかるのはエモクロアを開くときだけ。開いていなければ
-         パスワード画面（先頭スクリプトの __emoRequire）を出し、
-         開けられたら続きの処理を行う。キャンセルされたら切り替えは
-         取りやめる（タブの見た目は今のシステムのまま）。
-         鍵の仕組み自体が読み込めなかった環境では、止めずに通す */
+      /* ---------- エモクロアの鍵（u33〜：廃止） ----------
+         以前はエモクロアを開くときだけパスワードを聞いていたが、
+         u33 で鍵の仕組み自体を外した。emoUnlocked は常に true、
+         emoRequire はそのまま続きの処理を行うだけにする
+         （呼び出し側の分岐はそのまま残し、動作だけ無条件に通す） */
       function emoUnlocked() {
         try { return !!(window.__emoUnlocked && window.__emoUnlocked()); } catch (e) { return false; }
       }
@@ -7428,11 +7249,10 @@
         }
         /* 外部サイトの画像は、置き場所が色の読み取り（CORS）を許可していないと
            canvas に描いてもピクセルを読めず getImageData が例外になる。
-           スポイト用の読み込みは次の順で試す（表示用の画像は今まで通り直接URL）：
-           1. 画像中継サービス（weserv）経由で crossOrigin="anonymous" 読み込み。
-              中継側が読み取りOKの印を付けて返してくれるので、置き場所が
-              許可していない画像でもそのままスポイトできる。
-           2. 中継がダメなら、元のURLを直接 crossOrigin="anonymous" で読み直す
+           スポイト用の読み込みは次の順で試す（中継を使うのはスポイトで
+           色を取るときだけ。表示用の画像は今まで通り直接URLのまま）：
+           1. 画像中継サービス（weserv）経由で CORS 付き読み込み
+           2. ダメなら元のURLを直接 crossOrigin="anonymous" で読む
               （許可している置き場所ならこれで取れる）。
            3. それもダメなら通常読み込みで読み取り可否を判定し、読めない画像は
               「使えない」理由と代替案内を画面に出す（無言で失敗させない） */
@@ -7446,8 +7266,8 @@
           var box = $("cpCands");
           if (box) box.innerHTML = '<span class="mini-note">この画像からは候補を作れません（外部サイトの画像のため）。上のカラーピッカーかカラーコード入力で色を選んでください。</span>';
         }
-        /* 外部URLを weserv の中継URLに変換する。https の元画像は ssl: を付ける。
-           変換できない形式なら null を返す */
+        /* 外部URLを weserv の中継URLに変換する。https の元画像は ssl: を
+           付ける。変換できない形式なら null を返す */
         function dropRelayUrl(src) {
           var m = /^(https?):\/\/([^/?#]+)([^?#]*)/i.exec(src || "");
           if (!m) return null;
@@ -7502,9 +7322,9 @@
               else loadFailed();
             });
           }
+          /* 1. weserv 中継CORS → ダメなら 2. 直接CORS → ダメなら 3. 通常読み込みで判定 */
           var relay = dropRelayUrl(src);
           if (relay) {
-            /* 1. 中継経由 → ダメなら 2. 直接CORS → ダメなら 3. 通常読み込みで判定 */
             tryLoad(relay, true, function () {
               if (seq !== dropSeq) return;
               tryLoad(src, true, function () {
@@ -8236,65 +8056,97 @@
         return secs.map(function (s) { return { title: s.title, body: s.lines.join("\n").trim() }; })
           .filter(function (s) { return s.title || s.body; });
       }
+      /* メモ見出しの編集用：splitBracketSections で分けた塊を、元の
+         [見出し] 形式の文字列へ戻す。見出し付きは「[見出し]\n本文」を
+         空行でつなぎ、見出し無しの塊が前に続くときは「---」の区切り行を
+         挟む（取り込み時の charashMemoBlocks と同じつなぎ方なので、
+         既存の [見出し] 形式データの形は壊れない） */
+      function joinBracketSections(segs) {
+        var out = "";
+        segs.forEach(function (sg, i) {
+          var titled = !!(sg.title && String(sg.title).trim());
+          if (i) out += titled ? "\n\n" : "\n\n---\n\n";
+          if (titled) out += "[" + String(sg.title).trim() + "]";
+          if (sg.body && String(sg.body).trim()) out += (titled ? "\n" : "") + String(sg.body).trim();
+        });
+        return out;
+      }
+      /* メモの種類（フィールド名）ごとの保存読み書き。保存先はキャラ本体
+         （c.memo / c.emoSpoiler / c.emoSysMemo）で、saveChars() で端末保存に反映する */
+      function memoSegsOf(c, field) {
+        return splitBracketSections(String((c && c[field]) || "").trim());
+      }
+      function saveMemoSegs(c, field, segs) {
+        c[field] = joinBracketSections(segs);
+        saveChars();
+      }
+      var MEMO_PEN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="M15 5l4 4"/></svg>';
+      var MEMO_PLUS_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
       function detailPanel3(c) {
         var html = "";
-        /* 長くなりがちなテキストセクションは、見出しタップで開閉できる折りたたみに */
-        var foldSec = function (key, title, inner) {
+        /* 長くなりがちなテキストセクションは、見出しタップで開閉できる折りたたみに。
+           addField を渡したセクションは、大見出しの横に＋ボタンも付け、
+           その種類のメモブロックを新しく増やせるようにする */
+        var foldSec = function (key, title, inner, addField) {
           var folded = !!memoFoldState[c.order + ":" + key];
           return '<section class="block fold-sec"><h2 class="sec"><button type="button" class="fold-sec-head" data-foldsec="' + key + '" aria-expanded="' + (folded ? "false" : "true") + '"><span>' + esc(title) + "</span>"
-            + '<svg class="sc-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></h2>'
+            + '<svg class="sc-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>'
+            + (addField ? '<button type="button" class="memo-add-btn" data-memoadd="' + addField + '" aria-label="' + esc(title) + 'のメモを追加">' + MEMO_PLUS_SVG + "</button>" : "")
+            + "</h2>"
             + '<div class="fold-body"' + (folded ? ' style="display:none"' : "") + ">" + inner + "</div></section>";
+        };
+        /* メモブロック1つ分：小見出しの開閉ボタンの近くにペンボタンを置き、
+           押すと見出し名の変更とブロックの削除ができる小さな入力が出る */
+        var memoBlockHTML = function (sg, si, field, keyPrefix) {
+          var stitle = sg.title || "メモ";
+          var mkey = keyPrefix + si;
+          var mfolded = !memoOpenState[c.order + ":" + mkey];
+          return '<div class="memo-sub fold-sec"><div class="memo-sub-row"><button type="button" class="memo-sub-head" data-foldsec="' + mkey + '" aria-expanded="' + (mfolded ? "false" : "true") + '"><span>' + esc(stitle) + "</span>"
+            + '<svg class="sc-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>'
+            + '<button type="button" class="memo-pen-btn" data-memoedit="' + field + ":" + si + '" aria-label="「' + esc(stitle) + '」の見出しを編集">' + MEMO_PEN_SVG + "</button></div>"
+            + '<div class="fold-body memo-sub-body"' + (mfolded ? ' style="display:none"' : "") + ">" + esc(sg.body) + "</div></div>";
         };
         /* エモクロアのネタバレ用メモ・システム別メモ用：本体のメモと
            同じ形（小見出しごとの開閉できる塊）で出す。見出しは
            キャラッシュで付けた【見出し】が [見出し] になって入っている
            ので、本体メモと同じ splitBracketSections で分ける。
            見出しの無いブロックには「メモ」という小見出しを付ける */
-        var memoSubBlocksHTML = function (text, keyPrefix) {
+        var memoSubBlocksHTML = function (text, keyPrefix, field) {
           var segs = splitBracketSections(String(text || "").trim());
+          if (!segs.length) return '<p class="mini-note">まだありません。＋ボタンで追加できます。</p>';
           var parts = "";
-          segs.forEach(function (sg, si) {
-            var stitle = sg.title || "メモ";
-            var mkey = keyPrefix + si;
-            var mfolded = !memoOpenState[c.order + ":" + mkey];
-            parts += '<div class="memo-sub fold-sec"><button type="button" class="memo-sub-head" data-foldsec="' + mkey + '" aria-expanded="' + (mfolded ? "false" : "true") + '"><span>' + esc(stitle) + "</span>"
-              + '<svg class="sc-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>'
-              + '<div class="fold-body memo-sub-body"' + (mfolded ? ' style="display:none"' : "") + ">" + esc(sg.body) + "</div></div>";
-          });
+          segs.forEach(function (sg, si) { parts += memoBlockHTML(sg, si, field, keyPrefix); });
           return '<div class="text-block memo-block">' + parts + "</div>";
         };
-        if (c.memo && c.memo.trim()) {
+        {
           /* ［ ］の小見出しごとに開閉できる塊に分け、中スクロールも小見出しごと
              （メモ全体を1つの枠には入れず、各小見出しの中身エリアが個別にスクロールする）。
              最初の［ ］見出しより前の文章にも「メモ」という小見出しを付けて、
-             他の小見出しと同じ開閉式にする */
-          var msegs = splitBracketSections(c.memo.trim());
+             他の小見出しと同じ開閉式にする。
+             メモが無いときも大見出しと＋ボタンは出し、ここから増やせるようにする */
+          var msegs = splitBracketSections(String(c.memo || "").trim());
           var mparts = "";
-          msegs.forEach(function (sg, si) {
-            var stitle = sg.title || "メモ";
-            var mkey = "msub" + si;
-            var mfolded = !memoOpenState[c.order + ":" + mkey];
-            mparts += '<div class="memo-sub fold-sec"><button type="button" class="memo-sub-head" data-foldsec="' + mkey + '" aria-expanded="' + (mfolded ? "false" : "true") + '"><span>' + esc(stitle) + "</span>"
-              + '<svg class="sc-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>'
-              + '<div class="fold-body memo-sub-body"' + (mfolded ? ' style="display:none"' : "") + ">" + esc(sg.body) + "</div></div>";
-          });
-          var memoInner = '<div class="text-block memo-block">' + mparts + "</div>";
+          msegs.forEach(function (sg, si) { mparts += memoBlockHTML(sg, si, "memo", "msub"); });
+          var memoInner = msegs.length
+            ? '<div class="text-block memo-block">' + mparts + "</div>"
+            : '<p class="mini-note">メモはまだありません。＋ボタンで追加できます。</p>';
           /* 大見出し「メモ・設定」自体は折りたたまない（閉じられるのは小見出しごとだけ）。
              代わりに技能タブと同じ一括ボタンを置く：小見出しを全部まとめて開閉できる */
           var mAllFolded = msegs.length > 0 && msegs.every(function (sg2, si2) { return !memoOpenState[c.order + ":msub" + si2]; });
-          html += '<section class="block"><h2 class="sec">メモ・設定<button type="button" class="fold-all-btn" id="memoFoldAll">' + (mAllFolded ? "すべてひらく" : "すべてとじる") + "</button></h2>" + memoInner + "</section>";
+          html += '<section class="block"><h2 class="sec">メモ・設定'
+            + '<button type="button" class="memo-add-btn" data-memoadd="memo" aria-label="メモを追加">' + MEMO_PLUS_SVG + "</button>"
+            + (msegs.length ? '<button type="button" class="fold-all-btn" id="memoFoldAll">' + (mAllFolded ? "すべてひらく" : "すべてとじる") + "</button>" : "")
+            + "</h2>" + memoInner + "</section>";
         }
         if (sysOf(c) === "emoclore") {
           /* エモクロア：ネタバレ用メモ／システム別メモ／残響／自由項目は
              折りたたみで分け、経験の記録は項目ごとに見出しを付けて出す。
              ネタバレ用メモとシステム別メモは、本体のメモと同じ
              小見出し付きの形で出す（【見出し】が生のまま出ないように） */
-          if (c.emoSpoiler && c.emoSpoiler.trim()) {
-            html += foldSec("emoSpoiler", "ネタバレ用メモ", memoSubBlocksHTML(c.emoSpoiler, "msubS"));
-          }
-          if (c.emoSysMemo && c.emoSysMemo.trim()) {
-            html += foldSec("emoSysMemo", "システム別メモ", memoSubBlocksHTML(c.emoSysMemo, "msubY"));
-          }
+          /* ネタバレ用メモ・システム別メモは、内容が無いときも大見出しと
+             ＋ボタンを出し、ここから増やせるようにする */
+          html += foldSec("emoSpoiler", "ネタバレ用メモ", memoSubBlocksHTML(c.emoSpoiler, "msubS", "emoSpoiler"), "emoSpoiler");
+          html += foldSec("emoSysMemo", "システム別メモ", memoSubBlocksHTML(c.emoSysMemo, "msubY", "emoSysMemo"), "emoSysMemo");
           if (c.emoEcho && c.emoEcho.trim()) {
             html += foldSec("emoEcho", "残響", '<div class="text-block">' + esc(c.emoEcho.trim()) + "</div>");
           }
@@ -8984,6 +8836,79 @@
             }
             for (var mh2 = 0; mh2 < heads.length; mh2++) setMemoFold(heads[mh2], anyOpen);
             syncMemoFoldAllLabel();
+          });
+        }
+        /* メモ見出しの編集（ペン：見出し名の変更＋ブロック削除／
+           ＋：その種類の空ブロックを追加）。保存はキャラ本体の
+           [見出し] 形式データへ書き戻し、saveChars() で端末保存に反映する */
+        var memoPrefixOf = { memo: "msub", emoSpoiler: "msubS", emoSysMemo: "msubY" };
+        var memoSecKeyOf = { emoSpoiler: "emoSpoiler", emoSysMemo: "emoSysMemo" };
+        var clearMemoOpenFor = function (field) {
+          var pfx = memoPrefixOf[field];
+          Object.keys(memoOpenState).forEach(function (k) {
+            if (k.indexOf(c.order + ":" + pfx) === 0) delete memoOpenState[k];
+          });
+        };
+        var memoAddBtns = $("detailBody").querySelectorAll("[data-memoadd]");
+        for (var ma = 0; ma < memoAddBtns.length; ma++) {
+          memoAddBtns[ma].addEventListener("click", function () {
+            var field = this.getAttribute("data-memoadd");
+            var segs = memoSegsOf(c, field);
+            segs.push({ title: "新しいメモ", body: "" });
+            saveMemoSegs(c, field, segs);
+            memoOpenState[c.order + ":" + memoPrefixOf[field] + (segs.length - 1)] = true;
+            if (memoSecKeyOf[field]) delete memoFoldState[c.order + ":" + memoSecKeyOf[field]];
+            refreshDetailKeep(c);
+            toast("メモを追加しました。ペンボタンで名前を付けられます");
+          });
+        }
+        var memoPenBtns = $("detailBody").querySelectorAll("[data-memoedit]");
+        for (var mp = 0; mp < memoPenBtns.length; mp++) {
+          memoPenBtns[mp].addEventListener("click", function () {
+            var spec = String(this.getAttribute("data-memoedit") || "").split(":");
+            var field = spec[0], idx = parseInt(spec[1], 10);
+            var sub = this.closest ? this.closest(".memo-sub") : null;
+            if (!sub || !isFinite(idx)) return;
+            var old = sub.querySelector(".memo-edit-box");
+            if (old) { old.remove(); return; }
+            var segs0 = memoSegsOf(c, field);
+            var seg0 = segs0[idx];
+            if (!seg0) return;
+            var box = document.createElement("div");
+            box.className = "memo-edit-box";
+            box.innerHTML = '<input type="text" aria-label="見出し名" placeholder="見出し名（空だと「メモ」）">'
+              + '<button type="button" class="entry-btn filled" data-memoeditsave>保存</button>'
+              + '<button type="button" class="entry-btn danger" data-memoeditdel>このブロックを削除</button>'
+              + '<button type="button" class="entry-btn sub" data-memoeditcancel>キャンセル</button>';
+            var row = sub.querySelector(".memo-sub-row");
+            if (row && row.nextSibling) sub.insertBefore(box, row.nextSibling); else sub.appendChild(box);
+            var input = box.querySelector("input");
+            input.value = seg0.title || "";
+            try { input.focus(); input.select(); } catch (e) {}
+            box.querySelector("[data-memoeditcancel]").addEventListener("click", function () { box.remove(); });
+            box.querySelector("[data-memoeditsave]").addEventListener("click", function () {
+              var segs = memoSegsOf(c, field);
+              if (!segs[idx]) return;
+              segs[idx].title = String(input.value || "").replace(/[\[\]［］【】\r\n]/g, "").trim();
+              saveMemoSegs(c, field, segs);
+              refreshDetailKeep(c);
+              toast("見出しを変えました");
+            });
+            var delBtn = box.querySelector("[data-memoeditdel]");
+            delBtn.addEventListener("click", function () {
+              if (delBtn.getAttribute("data-armed") !== "1") {
+                delBtn.setAttribute("data-armed", "1");
+                delBtn.textContent = "もう一度押すと削除します";
+                return;
+              }
+              var segs = memoSegsOf(c, field);
+              if (!segs[idx]) return;
+              segs.splice(idx, 1);
+              saveMemoSegs(c, field, segs);
+              clearMemoOpenFor(field);
+              refreshDetailKeep(c);
+              toast("メモを削除しました");
+            });
           });
         }
         bindColorSection(c);
@@ -10860,17 +10785,12 @@
          toBlob／toDataURL が例外になって保存が無言で失敗する（ティア表は
          全員分を並べるため、許可していない置き場所の子が1人でも混ざると
          表ごと保存できなくなっていた。4象限は置いた子だけなので当たりにくい）。
-         スポイト用と同じ順で「読み取りOKな画像」だけを読み込み、どうしても
-         読めない画像は頭文字のプレースホルダで描く（表ごと失敗させない）：
-         1. 画像中継サービス（weserv）経由で crossOrigin="anonymous"
-         2. ダメなら元のURLを直接 crossOrigin="anonymous"
-         3. それもダメなら null（プレースホルダ） */
+         スポイト用と同じく「読み取りOKな画像」だけを直接読み込み、どうしても
+         読めない画像は頭文字のプレースホルダで描く（表ごと失敗させない。
+         外部の中継サービスは使わず、画像URLを第三者に送らない）：
+         1. 元のURLを直接 crossOrigin="anonymous"
+         2. ダメなら null（プレースホルダ） */
       var iconImgCache = {};
-      function exportRelayUrl(src) {
-        var m = /^(https?):\/\/([^/?#]+)([^?#]*)/i.exec(src || "");
-        if (!m) return null;
-        return "https://images.weserv.nl/?url=" + (m[1].toLowerCase() === "https" ? "ssl:" : "") + m[2] + (m[3] || "/");
-      }
       function loadIconImg(order) {
         if (iconImgCache[order]) return iconImgCache[order];
         var c = charByOrder(order);
@@ -10886,14 +10806,7 @@
           }
           /* data: / blob:（ファイルで追加した画像）は最初から読み取りOK */
           if (/^(data:|blob:)/i.test(src)) { tryLoad(src, false, function () { resolve(null); }); return; }
-          var relay = exportRelayUrl(src);
-          if (relay) {
-            tryLoad(relay, true, function () {
-              tryLoad(src, true, function () { resolve(null); });
-            });
-          } else {
-            tryLoad(src, true, function () { resolve(null); });
-          }
+          tryLoad(src, true, function () { resolve(null); });
         });
         iconImgCache[order] = p;
         return p;
@@ -14193,13 +14106,13 @@ toast("読み込めませんでした。書き出したJSONファイルを選ん
 reader.readAsText(file);
 }
 
-/* ---------- パスワード（エモクロア専用・固定） ---------- */
+/* ---------- パスワード（u33〜：廃止） ---------- */
 var RG_PW_KEY = "haifu-pw-v1";
 function rgPwRefreshState() {
-/* u31〜：パスワードはエモクロア専用の固定式。設定で変えたり外したりは
-   しないので、状態表示はその案内文のままにする */
+/* u33〜：エモクロアの鍵は廃止し、パスワードなしで使えるようにした。
+   状態表示はその案内文にする */
 var el = $("rgPwState");
-if (el) el.textContent = "エモクロアの機能だけにパスワードがかかっています。";
+if (el) el.textContent = "パスワードはかかっていません。";
 }
 
 /* ---------- 設定のタブ切り替え ---------- */
