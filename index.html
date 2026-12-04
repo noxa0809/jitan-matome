@@ -9,7 +9,7 @@
          下の app-version を比べることで行う（version.json は使わない） -->
     <meta http-equiv="Cache-Control" content="no-cache" />
     <!-- 更新チェック用バージョン（JS側の APP_VERSION と必ず同じ値にすること） -->
-    <meta name="app-version" content="2026-12-04-u31" />
+    <meta name="app-version" content="2026-12-04-u32" />
     <!-- ホーム画面に追加したときはアプリとして全画面（standalone）で開く -->
     <!-- theme-color は JS の updateThemeColor が画面上部の見た目に合わせて書き換える（初期値は白基調用） -->
     <meta name="theme-color" id="metaThemeColor" content="#ffffff" />
@@ -282,6 +282,10 @@
       .skill-table td.st-total { font-weight: 800; background: var(--tint-a); }
       .skill-table tr.high td.st-name { font-weight: 700; }
       .skill-table tr.high td.st-total { color: var(--accent-deep); }
+      /* エモクロアの未取得技能（公式一覧から表示側で補った行）は、
+         取得済みと見分けがつくよう薄く出す */
+      .skill-table tr.emo-unacq td { opacity: .5; }
+      .skill-table tr.emo-unacq td.st-total { background: transparent; }
 
       /* 技能カテゴリの折りたたみ見出し */
       .skill-cat-head {
@@ -5088,8 +5092,23 @@
             取得できない環境では何もしない。公開は index.html だけを
             置く形なので、別ファイル（version.json 等）は使わない。
          ================================================================ */
-      var APP_VERSION = "2026-12-04-u31";
-      /* 今回（u31）の内容：
+      var APP_VERSION = "2026-12-04-u32";
+      /* 今回（u32）の内容：エモクロアの詳細の技能表示を、公式の全技能を
+         系ごとに表示する形にした（個人用と同じ直し）。キャラッシュの
+         txtにはポイントを振った技能しか載っていないため、サイト側に
+         公式技能一覧を持たせ、未取得の技能はそのキャラの能力値から
+         判定値を計算して表示側で補う（登録データは変えないので
+         再登録は不要）。ベース技能はレベル1固定で判定値＝参照能力の
+         値、通常技能は未取得ならレベル0、参照能力が複数のときは高い
+         方を使う。手当ては知力÷2（切り上げ）、蘇生は知力・精神の高い
+         方÷2（切り上げ）、共鳴は全員所持・レベル1・判定値「―」。
+         分野を指定する技能は未取得では出さず、取得済みなら登録データ
+         のものを出す。未取得の行は薄い表示にして見分けられるように
+         した。運動系・生存系など、txtに系ごと無かったカテゴリも
+         全技能表示に合わせて出す。
+         お知らせは出さない（APP_UPDATE_NOTES は u22 の確定文のまま、
+         新しい文は足さない）。版番号だけのマイナーアップデート。 */
+      /* 前回（u31）の内容：
          (1) パスワードの範囲を直した。u30 ではサイト全体に鍵がかかって
          いたが、全体ロックは外し、鍵はエモクロアのところだけにした：
          システム切り替えでエモクロアを選ぶとき（登録の版選択で
@@ -7773,26 +7792,159 @@
         return html;
       }
 
-      /* エモクロアの技能：系（調査系・知覚系など）ごとに、レベルと
-         判定値の表で出す。折りたたみの仕組みはCoC側と同じ */
+      /* エモクロアの公式技能一覧（公式ルールブックの技能一覧より）。
+         キャラッシュのtxtにはポイントを振った技能しか載っていないので、
+         未取得の技能はこの表とそのキャラの能力値から表示側で補う
+         （登録データは変えないので再登録は不要）。
+         base=true はベース技能：全員レベル1固定で、判定値＝参照能力の
+         値そのもの（レベルは足さない）。refs は参照能力で、複数ある
+         場合は高い方を使う。通常技能は未取得ならレベル0で、判定値＝
+         参照能力＋レベル。half は「その能力÷2・端数切り上げ」（手当て：
+         ベース技能なのでレベルは足さない）、halfMax は「refs の高い方
+         ÷2・切り上げ」（蘇生：レベルでは判定値は上がらない）。
+         fixed は判定値が特殊なもの（共鳴：全員所持・初期レベル1、
+         判定値は「―」）。分野を指定する技能（専門知識・武術・奥義・
+         射撃・技巧・芸術・操縦）は分野が決まらないためこの表には
+         入れない（取得済みなら登録データのものをそのまま出す） */
+      var EMO_OFFICIAL_SKILLS = [
+        { cat: "調査系技能", list: [
+          { name: "調査", base: true, refs: ["器用"] },
+          { name: "検索", refs: ["知力"] },
+          { name: "洞察", refs: ["知力"] },
+          { name: "マッピング", refs: ["器用", "五感"] },
+          { name: "直感", refs: ["精神", "運勢"] },
+          { name: "鑑定", refs: ["五感", "知力"] }
+        ] },
+        { cat: "知覚系技能", list: [
+          { name: "知覚", base: true, refs: ["五感"] },
+          { name: "観察眼", refs: ["五感"] },
+          { name: "聞き耳", refs: ["五感"] },
+          { name: "毒見", refs: ["五感"] },
+          { name: "危機察知", refs: ["五感", "運勢"] },
+          { name: "霊感", refs: ["精神", "運勢"] }
+        ] },
+        { cat: "交渉系技能", list: [
+          { name: "交渉", base: true, refs: ["魅力"] },
+          { name: "社交術", refs: ["社会"] },
+          { name: "ディベート", refs: ["知力"] },
+          { name: "魅了", refs: ["魅力"] },
+          { name: "心理", refs: ["精神", "知力"] }
+        ] },
+        { cat: "情報系技能", list: [
+          { name: "知識", base: true, refs: ["知力"] },
+          { name: "ニュース", base: true, refs: ["社会"] },
+          { name: "事情通", refs: ["五感", "社会"] },
+          { name: "業界", refs: ["社会", "魅力"] }
+        ] },
+        { cat: "運動系技能", list: [
+          { name: "運動", base: true, refs: ["身体"] },
+          { name: "スピード", refs: ["身体"] },
+          { name: "ストレングス", refs: ["身体"] },
+          { name: "アクロバット", refs: ["身体", "器用"] },
+          { name: "ダイブ", refs: ["身体"] },
+          { name: "格闘", base: true, refs: ["身体"] },
+          { name: "投擲", base: true, refs: ["器用"] }
+        ] },
+        { cat: "生存系技能", list: [
+          { name: "生存", base: true, refs: ["身体"] },
+          { name: "耐久", refs: ["身体"] },
+          { name: "自我", base: true, refs: ["精神"] },
+          { name: "根性", refs: ["精神"] },
+          { name: "手当て", base: true, half: "知力" },
+          { name: "医術", refs: ["器用", "知力"] },
+          { name: "蘇生", refs: ["知力", "精神"], halfMax: true }
+        ] },
+        { cat: "特殊技能", list: [
+          { name: "細工", base: true, refs: ["器用"] },
+          { name: "暗号", refs: ["知力"] },
+          { name: "電脳", refs: ["知力"] },
+          { name: "隠匿", refs: ["器用", "社会", "運勢"] },
+          { name: "幸運", base: true, refs: ["運勢"] },
+          { name: "強運", refs: ["運勢"] },
+          { name: "共鳴", fixed: true }
+        ] }
+      ];
+      /* 技能名の照合用キー：先頭の ＊★∞ などの印を取り除く */
+      function emoSkillKey(name) {
+        return String(name || "").replace(/^[＊*★∞\s　]+/, "").trim();
+      }
+      /* 登録データの技能と公式一覧を合わせた、表示用の全技能リストを
+         系ごとに返す。取得済みは登録データのレベル・判定値をそのまま
+         優先し、未取得は能力値から計算して unacq=true を付ける */
+      function emoFullSkillCats(c) {
+        var ab = c.abilities || {};
+        var abNum = function (k) {
+          var n = parseInt(ab[k], 10);
+          return isNaN(n) ? null : n;
+        };
+        var refMax = function (refs) {
+          var best = null;
+          (refs || []).forEach(function (k) {
+            var n = abNum(k);
+            if (n != null && (best == null || n > best)) best = n;
+          });
+          return best;
+        };
+        var reg = (c.skills || []).slice();
+        var takeReg = function (name) {
+          for (var i = 0; i < reg.length; i++) {
+            if (emoSkillKey(reg[i].name) === name) return reg.splice(i, 1)[0];
+          }
+          return null;
+        };
+        var groups = [];
+        EMO_OFFICIAL_SKILLS.forEach(function (g) {
+          var rows = [];
+          g.list.forEach(function (o) {
+            var r = takeReg(o.name);
+            if (r) { rows.push({ name: r.name, level: r.level, total: r.total, unacq: false }); return; }
+            if (o.fixed) { rows.push({ name: o.name, level: 1, total: null, unacq: false }); return; }
+            var level = o.base ? 1 : 0;
+            var total = null;
+            if (o.half) {
+              var hv = abNum(o.half);
+              total = hv == null ? null : Math.ceil(hv / 2);
+            } else {
+              var rv = refMax(o.refs);
+              if (rv != null) total = o.halfMax ? Math.ceil(rv / 2) : (o.base ? rv : rv + level);
+            }
+            rows.push({ name: o.name, level: level, total: total, unacq: true });
+          });
+          groups.push({ cat: g.cat, rows: rows });
+        });
+        /* 公式一覧に無い登録技能（分野つき技能など）は、登録データの
+           系の末尾にそのまま足す。公式に無い系もここでカテゴリとして出す */
+        var byCat = {};
+        groups.forEach(function (g) { byCat[g.cat] = g; });
+        reg.forEach(function (s) {
+          var cat = s.cat || "技能";
+          if (!byCat[cat]) { byCat[cat] = { cat: cat, rows: [] }; groups.push(byCat[cat]); }
+          byCat[cat].rows.push({ name: s.name, level: s.level, total: s.total, unacq: false });
+        });
+        return groups;
+      }
+
+      /* エモクロアの技能：公式の全技能を系（調査系・知覚系など）ごとに、
+         レベルと判定値の表で出す。未取得の技能は薄い表示にして、
+         取得済みと見分けられるようにする。
+         折りたたみの仕組みはCoC側と同じ */
       function emoSkillsHTML(c) {
-        if (!c.skills || !c.skills.length) return "";
-        var cats = [];
-        c.skills.forEach(function (s) { var cat = s.cat || "技能"; if (cats.indexOf(cat) === -1) cats.push(cat); });
+        var groups = emoFullSkillCats(c);
+        var cats = groups.map(function (g) { return g.cat; });
         var allFolded = cats.length > 0 && cats.every(function (cat) { return !skillOpenState[c.order + ":" + cat]; });
         var html = '<section class="block"><h2 class="sec">技能<button type="button" class="fold-all-btn" id="skillFoldAll">' + (allFolded ? "すべてひらく" : "すべてたたむ") + "</button></h2>";
-        cats.forEach(function (cat) {
-          var rows = c.skills.filter(function (s) { return (s.cat || "技能") === cat; });
-          var folded = !skillOpenState[c.order + ":" + cat];
-          html += '<div class="skill-cat"><button type="button" class="skill-cat-head" data-skillcat="' + esc(cat) + '" aria-expanded="' + (folded ? "false" : "true") + '">'
-            + "<span>" + esc(cat) + '</span><span class="sc-count">' + rows.length + "</span>"
+        groups.forEach(function (g) {
+          var rows = g.rows;
+          var folded = !skillOpenState[c.order + ":" + g.cat];
+          html += '<div class="skill-cat"><button type="button" class="skill-cat-head" data-skillcat="' + esc(g.cat) + '" aria-expanded="' + (folded ? "false" : "true") + '">'
+            + "<span>" + esc(g.cat) + '</span><span class="sc-count">' + rows.length + "</span>"
             + '<svg class="sc-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>'
             + '<div class="skill-list"' + (folded ? ' style="display:none"' : "") + ">"
             + '<div class="skill-table-wrap"><table class="skill-table"><thead><tr>'
             + '<th class="st-name">技能名</th><th class="st-num">レベル</th><th class="st-num">判定値</th>'
             + "</tr></thead><tbody>";
           rows.forEach(function (s) {
-            html += "<tr>"
+            html += "<tr" + (s.unacq ? ' class="emo-unacq"' : "") + ">"
               + '<td class="st-name">' + esc(s.name) + "</td>"
               + "<td>" + (s.level != null ? s.level : "―") + "</td>"
               + '<td class="st-total">' + (s.total != null ? s.total : "―") + "</td></tr>";
