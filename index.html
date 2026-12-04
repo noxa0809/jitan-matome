@@ -9,7 +9,7 @@
          下の app-version を比べることで行う（version.json は使わない） -->
     <meta http-equiv="Cache-Control" content="no-cache" />
     <!-- 更新チェック用バージョン（JS側の APP_VERSION と必ず同じ値にすること） -->
-    <meta name="app-version" content="2026-12-04-u35" />
+    <meta name="app-version" content="2026-12-04-u36" />
     <!-- ホーム画面に追加したときはアプリとして全画面（standalone）で開く -->
     <!-- theme-color は JS の updateThemeColor が画面上部の見た目に合わせて書き換える（初期値は白基調用） -->
     <meta name="theme-color" id="metaThemeColor" content="#ffffff" />
@@ -4100,6 +4100,165 @@
       window.__emoUnlocked = function () { return true; };
       window.__emoRequire = function (cb) { if (cb) { try { cb(); } catch (e) {} } return true; };
     </script>
+    <!-- ======== パスワードロック（任意設定・u36で復活） ========
+         設定の「その他」で使う人が自分でパスワードを設定したときだけ、
+         開いたときにこの画面を出す。設定していなければ一切出ない。
+         エモクロアの鍵とは別物（エモクロアは u33〜 鍵なしのまま）。 -->
+    <div class="pw-lock" id="pwLock" role="dialog" aria-label="パスワード入力" hidden>
+      <div class="pw-card">
+        <div class="pw-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="9.5" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.2" r="1.4" fill="currentColor" stroke="none"/></svg>
+        </div>
+        <p class="pw-title mincho">パスワード</p>
+        <p class="pw-sub">設定したパスワードを入力してください</p>
+        <form class="pw-form" id="pwForm" novalidate onsubmit="return false;">
+          <div class="pw-input-row">
+            <input id="pwInput" type="password" placeholder="パスワード" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="パスワード" />
+            <button class="pw-toggle" id="pwToggle" type="button" aria-label="パスワードを表示">表示</button>
+          </div>
+          <button class="pw-btn" id="pwOpenBtn" type="submit">ひらく</button>
+          <p class="pw-error" id="pwError">パスワードが違います</p>
+          <p class="pw-note">大文字・小文字は区別しません</p>
+        </form>
+      </div>
+    </div>
+    <script>
+      // パスワードロック（使う人が任意で設定する全体ロック）：
+      // 平文は持たず、ソルト付きSHA-256のハッシュ値とだけ照合する。
+      // ハッシュは端末内（localStorage の haifu-pw-v1）にだけ保存し、
+      // 未設定ならロック画面は出さない。照合は純JSのSHA-256（同期・
+      // 環境非依存）を主経路にする。解除状態はセッション内だけ保持し、
+      // 次に開き直したときはもう一度聞く。
+      // 設定側（本体スクリプトの rgPwSet）も同じ正規化・ハッシュを
+      // 使うため、window.__haifuPwNormalize / __haifuPwHash で公開する。
+      (function () {
+        var PW_KEY = "haifu-pw-v1";
+        var UNLOCK_KEY = "haifuUnlockedV1";
+        var PW_SALT = "haifu-lock::";
+        function normalizePw(s) {
+          s = (s == null) ? "" : String(s);
+          try { if (typeof s.normalize === "function") s = s.normalize("NFKC"); } catch (e) {}
+          s = s.replace(/[\s\u200b\u200c\u200d\ufeff]/g, "");
+          return s.toLowerCase();
+        }
+        function sha256Hex(input) {
+          function rr(v, a) { return (v >>> a) | (v << (32 - a)); }
+          var K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+          var H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+          var str = unescape(encodeURIComponent(input));
+          var bytes = [];
+          for (var i = 0; i < str.length; i++) bytes.push(str.charCodeAt(i) & 0xff);
+          var bitLen = bytes.length * 8;
+          bytes.push(0x80);
+          while (bytes.length % 64 !== 56) bytes.push(0);
+          bytes.push(0, 0, 0, 0, (bitLen >>> 24) & 0xff, (bitLen >>> 16) & 0xff, (bitLen >>> 8) & 0xff, bitLen & 0xff);
+          var w = new Array(64);
+          for (var b = 0; b < bytes.length; b += 64) {
+            for (var t = 0; t < 16; t++) w[t] = (bytes[b + t * 4] << 24) | (bytes[b + t * 4 + 1] << 16) | (bytes[b + t * 4 + 2] << 8) | bytes[b + t * 4 + 3];
+            for (var t2 = 16; t2 < 64; t2++) {
+              var s0 = rr(w[t2 - 15], 7) ^ rr(w[t2 - 15], 18) ^ (w[t2 - 15] >>> 3);
+              var s1 = rr(w[t2 - 2], 17) ^ rr(w[t2 - 2], 19) ^ (w[t2 - 2] >>> 10);
+              w[t2] = (w[t2 - 16] + s0 + w[t2 - 7] + s1) | 0;
+            }
+            var a = H[0], bb = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+            for (var t3 = 0; t3 < 64; t3++) {
+              var S1 = rr(e, 6) ^ rr(e, 11) ^ rr(e, 25);
+              var ch = (e & f) ^ (~e & g);
+              var temp1 = (h + S1 + ch + K[t3] + w[t3]) | 0;
+              var S0 = rr(a, 2) ^ rr(a, 13) ^ rr(a, 22);
+              var maj = (a & bb) ^ (a & c) ^ (bb & c);
+              var temp2 = (S0 + maj) | 0;
+              h = g; g = f; f = e; e = (d + temp1) | 0; d = c; c = bb; bb = a; a = (temp1 + temp2) | 0;
+            }
+            H[0] = (H[0] + a) | 0; H[1] = (H[1] + bb) | 0; H[2] = (H[2] + c) | 0; H[3] = (H[3] + d) | 0;
+            H[4] = (H[4] + e) | 0; H[5] = (H[5] + f) | 0; H[6] = (H[6] + g) | 0; H[7] = (H[7] + h) | 0;
+          }
+          var out = "";
+          for (var j = 0; j < 8; j++) out += ("00000000" + (H[j] >>> 0).toString(16)).slice(-8);
+          return out;
+        }
+        window.__haifuPwNormalize = normalizePw;
+        window.__haifuPwHash = function (pw) { return sha256Hex(PW_SALT + normalizePw(pw)); };
+        var lockEl = document.getElementById("pwLock");
+        var input = document.getElementById("pwInput");
+        var errEl = document.getElementById("pwError");
+        var formEl = document.getElementById("pwForm");
+        var openBtn = document.getElementById("pwOpenBtn");
+        var toggleBtn = document.getElementById("pwToggle");
+        var unlockedMem = false;
+        function storedHash() {
+          try { if (window.localStorage) return localStorage.getItem(PW_KEY) || ""; } catch (e) {}
+          return "";
+        }
+        function sessionUnlocked() {
+          if (unlockedMem) return true;
+          try { if (window.sessionStorage && sessionStorage.getItem(UNLOCK_KEY) === "1") return true; } catch (e) {}
+          return false;
+        }
+        window.__haifuPwMarkUnlocked = function () {
+          unlockedMem = true;
+          try { if (window.sessionStorage) sessionStorage.setItem(UNLOCK_KEY, "1"); } catch (e) {}
+        };
+        if (!lockEl || !input) return;
+        function hideLock() {
+          try { lockEl.hidden = true; } catch (e) {}
+          try { lockEl.classList.add("pw-open"); } catch (e) {}
+          try { lockEl.style.display = "none"; } catch (e) {}
+          try { document.body.classList.remove("pw-locked"); } catch (e) {}
+        }
+        function unlock() {
+          window.__haifuPwMarkUnlocked();
+          hideLock();
+          try { window.dispatchEvent(new Event("resize")); } catch (e) {}
+        }
+        function fail(msg) {
+          if (errEl) {
+            errEl.textContent = msg || "パスワードが違います";
+            errEl.classList.add("show");
+          }
+          try {
+            lockEl.classList.remove("shake");
+            void lockEl.offsetWidth;
+            lockEl.classList.add("shake");
+          } catch (e) {}
+          try { input.focus(); input.select(); } catch (e) {}
+        }
+        function tryUnlock() {
+          var hash = storedHash();
+          if (!hash) { hideLock(); return; }
+          var candidate = "";
+          try { candidate = normalizePw(input.value); } catch (e) { candidate = ""; }
+          if (!candidate) { fail("パスワードを入力してください"); return; }
+          var ok = false;
+          try { ok = (sha256Hex(PW_SALT + candidate) === hash); } catch (e) { ok = false; }
+          if (ok) unlock(); else fail();
+        }
+        if (formEl) formEl.addEventListener("submit", function (ev) { try { ev.preventDefault(); } catch (e) {} tryUnlock(); });
+        if (openBtn) openBtn.addEventListener("click", function (ev) { try { ev.preventDefault(); } catch (e) {} tryUnlock(); });
+        input.addEventListener("keydown", function (ev) {
+          if (ev.key === "Enter" || ev.keyCode === 13) { try { ev.preventDefault(); } catch (e) {} tryUnlock(); }
+        });
+        input.addEventListener("input", function () { if (errEl) errEl.classList.remove("show"); });
+        if (toggleBtn) toggleBtn.addEventListener("click", function () {
+          try {
+            var show = input.type === "password";
+            input.type = show ? "text" : "password";
+            toggleBtn.textContent = show ? "隠す" : "表示";
+            input.focus();
+          } catch (e) {}
+        });
+        /* 初期状態：パスワード未設定なら出さない。設定済みで、この
+           セッションでまだ解除していなければロック画面を出す */
+        if (!storedHash() || sessionUnlocked()) {
+          unlockedMem = sessionUnlocked();
+          hideLock();
+        } else {
+          try { lockEl.hidden = false; } catch (e) {}
+          try { document.body.classList.add("pw-locked"); } catch (e) {}
+          setTimeout(function () { try { input.focus(); } catch (e) {} }, 60);
+        }
+      })();
+    </script>
     <div id="rotFrame">
     <!-- ======== home view ======== -->
     <div id="homeView"></div>
@@ -4392,7 +4551,13 @@
         <div class="settings-pane" id="setPaneOther" style="display:none">
         <div class="settings-sec">パスワード</div>
         <p class="mini-note" id="rgPwState">パスワードはかかっていません。</p>
-        <p class="mini-note">エモクロアも含め、すべての機能をパスワードなしでそのまま使えます。</p>
+        <label class="rg-field">新しいパスワード（4文字以上）<input id="rgPwInput" type="password" placeholder="パスワード" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+        <label class="rg-field">確認のためもう一度<input id="rgPwInput2" type="password" placeholder="パスワード（確認）" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+        <div class="img-add-row">
+          <button type="button" class="entry-btn filled" id="rgPwSetBtn">パスワードを設定する</button>
+          <button type="button" class="entry-btn sub danger" id="rgPwRemoveBtn" style="display:none">パスワードを外す</button>
+        </div>
+        <p class="mini-note">設定すると、次に開き直したときから、最初にパスワードを聞かれるようになります。設定しなければ、今までどおりパスワードなしで使えます。大文字・小文字は区別しません。パスワードはこの端末の中にだけ保存され、書き出しファイルには含まれません。忘れると開けなくなるので、忘れないものを設定してください。</p>
         </div>
         <div class="settings-pane" id="setPaneNotes" style="display:none">
         <div class="settings-sec">使う前に</div>
@@ -4839,14 +5004,12 @@
          あればここで消しておく */
       try { if (window.localStorage) localStorage.removeItem("haifu-mgpw-v1"); } catch (e) {}
       try { if (window.sessionStorage) sessionStorage.removeItem("haifu-mg-unlocked"); } catch (e) {}
-      /* u31 で全体ロックを廃止したため、全体ロック用の保存（使う人が
-         設定したパスワードのハッシュ・外した印・解除状態）が端末に
-         残っていたら消しておく（エモクロアの鍵は固定パスワード式に
-         なったので、これらはもう使わない） */
-      try { if (window.localStorage) localStorage.removeItem("haifu-pw-v1"); } catch (e) {}
-      try { if (window.localStorage) localStorage.removeItem("haifu-pw-off-v1"); } catch (e) {}
-      try { if (window.localStorage) localStorage.removeItem("haifuUnlockedV1"); } catch (e) {}
-      try { if (window.sessionStorage) sessionStorage.removeItem("haifuUnlockedV1"); } catch (e) {}
+      /* パスワード（使う人が任意で設定する全体ロック）は u36 で復活
+         させたため、保存キー（haifu-pw-v1 のハッシュと、セッション内の
+         解除状態 haifuUnlockedV1）はここでは消さない。u31〜u35 の間は
+         開くたびに消していたので、その間に消えた人の分は復元できない
+         （設定し直してもらう形になる）。初期パスワードのような固定の
+         鍵は置かず、未設定ならロックはかからない */
 
       /* ================================================================
          バージョン管理：更新のお知らせ＆アプリ版の自動更新チェック
@@ -4875,8 +5038,20 @@
             取得できない環境では何もしない。公開は index.html だけを
             置く形なので、別ファイル（version.json 等）は使わない。
          ================================================================ */
-      var APP_VERSION = "2026-12-04-u35";
-      /* 今回（u35）の内容：(1) 更新お知らせを、ユーザーが確定した
+      var APP_VERSION = "2026-12-04-u36";
+      /* 今回（u36）の内容：使う人が自分で設定するパスワード機能を
+         復活させた。u31〜u35 でエモクロアの鍵を外したときに、設定の
+         「その他」で任意に設定できる従来の全体パスワード（設定・変更・
+         解除）まで一緒に消えていたので、元に戻した。エモクロアの鍵は
+         外したまま（常に鍵なし）で、全体パスワードは未設定なら一切
+         かからず、設定した人だけ次に開き直したときから聞かれる。
+         ハッシュは端末内（haifu-pw-v1）にだけ保存し、書き出しには
+         含めない。あわせて、開くたびにパスワード保存を消していた
+         u31 の後始末コードも取り除いた（その間に消えた人の分は
+         復元できないので、設定し直してもらう形になる）。
+         お知らせは出さない（APP_UPDATE_NOTES は u35 の確定2文のまま、
+         新しい文は足さない）。版番号だけのマイナーアップデート。 */
+      /* 前回（u35）の内容：(1) 更新お知らせを、ユーザーが確定した
          次の2文だけにした（過去のお知らせ文は全部消した）：
          「エモクロアに対応しました。キャラッシュのテキスト出力した
          txtファイルから登録できます」「メモ機能を改修しました」。
@@ -14106,13 +14281,56 @@ toast("読み込めませんでした。書き出したJSONファイルを選ん
 reader.readAsText(file);
 }
 
-/* ---------- パスワード（u33〜：廃止） ---------- */
+/* ---------- パスワード（使う人が任意で設定する全体ロック） ----------
+   u31〜u35 でエモクロアの鍵と一緒に消えていた、従来のユーザー設定
+   パスワードを u36 で復活させた。エモクロアの鍵は外したまま（常に
+   鍵なし）で、こちらはサイト全体に任意でかけるロック。
+   ハッシュは端末内（haifu-pw-v1）にだけ保存し、書き出しには含めない
+   （rgStoreKeys に入れない）。照合はページ先頭のロック画面が行い、
+   正規化・ハッシュ計算はそちらが公開する __haifuPwNormalize /
+   __haifuPwHash を使う（設定と照合で必ず同じ方式になるように）。 */
 var RG_PW_KEY = "haifu-pw-v1";
+function rgPwHas() {
+try { return !!storeGet(RG_PW_KEY); } catch (e) { return false; }
+}
+function rgStoreRemove(key) {
+try { if (window.localStorage) localStorage.removeItem(key); } catch (e) {}
+try { delete storeMem[key]; } catch (e) {}
+}
 function rgPwRefreshState() {
-/* u33〜：エモクロアの鍵は廃止し、パスワードなしで使えるようにした。
-   状態表示はその案内文にする */
 var el = $("rgPwState");
-if (el) el.textContent = "パスワードはかかっていません。";
+var has = rgPwHas();
+if (el) el.textContent = has ? "パスワードがかかっています。次に開き直したときから、最初にパスワードを聞かれます。" : "パスワードはかかっていません。";
+var rm = $("rgPwRemoveBtn");
+if (rm) rm.style.display = has ? "" : "none";
+var sb = $("rgPwSetBtn");
+if (sb) sb.textContent = has ? "パスワードを変更する" : "パスワードを設定する";
+}
+function rgPwSet() {
+var a = $("rgPwInput"), b = $("rgPwInput2");
+if (!a || !b) return;
+if (!window.__haifuPwNormalize || !window.__haifuPwHash) { toast("パスワードを設定できませんでした"); return; }
+var na = window.__haifuPwNormalize(a.value), nb = window.__haifuPwNormalize(b.value);
+if (!na) { toast("パスワードを入力してください"); a.focus(); return; }
+if (na.length < 4) { toast("パスワードは4文字以上にしてください"); a.focus(); return; }
+if (na !== nb) { toast("確認用のパスワードが一致しません"); b.focus(); return; }
+try { storeSet(RG_PW_KEY, window.__haifuPwHash(a.value)); } catch (e) {}
+if (!rgPwHas()) { toast("保存できませんでした"); return; }
+/* 設定した本人はこのセッションではそのまま使える（次に開き直した
+   ときから聞かれる） */
+try { if (window.__haifuPwMarkUnlocked) window.__haifuPwMarkUnlocked(); } catch (e) {}
+a.value = ""; b.value = "";
+rgPwRefreshState();
+toast("パスワードを設定しました");
+}
+function rgPwRemove() {
+rgStoreRemove(RG_PW_KEY);
+try { if (window.sessionStorage) sessionStorage.removeItem("haifuUnlockedV1"); } catch (e) {}
+var a = $("rgPwInput"), b = $("rgPwInput2");
+if (a) a.value = "";
+if (b) b.value = "";
+rgPwRefreshState();
+toast("パスワードを外しました");
 }
 
 /* ---------- 設定のタブ切り替え ---------- */
@@ -14281,6 +14499,10 @@ var stabBtns = $("settingsTabs").querySelectorAll("button");
 for (var s = 0; s < stabBtns.length; s++) {
 stabBtns[s].addEventListener("click", function () { setSettingsTab(this.getAttribute("data-stab")); });
 }
+var pwSetBtn = $("rgPwSetBtn");
+if (pwSetBtn) pwSetBtn.addEventListener("click", rgPwSet);
+var pwRmBtn = $("rgPwRemoveBtn");
+if (pwRmBtn) pwRmBtn.addEventListener("click", rgPwRemove);
 renderRegList();
 rgPwRefreshState();
 }
