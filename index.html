@@ -9,7 +9,7 @@
          下の app-version を比べることで行う（version.json は使わない） -->
     <meta http-equiv="Cache-Control" content="no-cache" />
     <!-- 更新チェック用バージョン（JS側の APP_VERSION と必ず同じ値にすること） -->
-    <meta name="app-version" content="2026-12-04-u36" />
+    <meta name="app-version" content="2026-12-04-u37" />
     <!-- ホーム画面に追加したときはアプリとして全画面（standalone）で開く -->
     <!-- theme-color は JS の updateThemeColor が画面上部の見た目に合わせて書き換える（初期値は白基調用） -->
     <meta name="theme-color" id="metaThemeColor" content="#ffffff" />
@@ -3296,6 +3296,7 @@
         font-size: 13px; line-height: 1; cursor: pointer; padding: 0;
         box-shadow: 0 2px 6px rgba(70, 100, 115, .25);
       }
+      .bgh-del:disabled { opacity: .35; cursor: default; box-shadow: none; }
 
       /* ---------- UIの色（全体設定：白基調／黒基調＋サブカラー候補） ---------- */
       .accent-swatches { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px 2px; margin-top: 8px; }
@@ -4945,6 +4946,158 @@
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
     <script>
+      /* ================================================================
+         大きなデータの保存場所（IndexedDB）への移行ブート処理（u37〜）
+         ----------------------------------------------------------------
+         追加画像・キャラ別背景画像・背景の履歴・ココフォリアのログ全文は
+         容量が大きく、localStorage（上限が小さい）に全部入れると
+         すぐ上限を超え、その回の保存が全部失敗してチュートリアルの
+         「見た」記録まで保存できなくなっていた。
+         そこで、この4キーだけは端末内の大きな保存場所（IndexedDB）に
+         保存する。保存先は同じ端末の中だけで、外には出ない。
+         起動時はまず IndexedDB を開いてこの4キーを読み込み、
+         localStorage 側にだけ残っている分があれば自動で引っ越して
+         （データはそのまま残る）、引っ越し済みのキーは localStorage
+         から消して空きを作る。背景の履歴は引っ越しのついでに整理する
+         （同じ画像の重複を1つにまとめ、合計サイズでも打ち切る。
+         今使っている背景画像は整理の対象からも外さない）。
+         読み込みが終わってから本体（__haifuMain）を起動する。
+         IndexedDB が使えない環境では、従来どおり localStorage を使う。
+         ================================================================ */
+      window.__bigData = {};
+      window.__bigOK = false;
+      window.__bigPut = null;
+      window.__startHaifu = function () {
+        var BIG = ["haifu-imgs-v1", "haifu-bgimg-v1", "haifu-bghist-v1", "haifu-logs-v1"];
+        var started = false;
+        function startMain() {
+          if (started) return;
+          started = true;
+          if (window.__haifuMain) {
+            var f = window.__haifuMain;
+            window.__haifuMain = null; /* 二重起動防止 */
+            try { f(); } catch (e) {}
+          }
+        }
+        function lsGet(k) {
+          try { return window.localStorage.getItem(k); } catch (e) { return null; }
+        }
+        function lsRemove(k) {
+          try { window.localStorage.removeItem(k); } catch (e) {}
+        }
+        function loadFromLS() {
+          for (var i = 0; i < BIG.length; i++) {
+            var v = lsGet(BIG[i]);
+            if (v != null && !(BIG[i] in window.__bigData)) window.__bigData[BIG[i]] = v;
+          }
+        }
+        /* 背景の履歴の整理：重複を1つにまとめ、最大12件・合計サイズでも
+           打ち切る。今使っている背景画像（全体設定の homeBg.img）は
+           打ち切りの対象から外し、必ず残す */
+        function cleanupHistory() {
+          var k = "haifu-bghist-v1";
+          var raw = window.__bigData[k];
+          if (typeof raw !== "string" || !raw) return;
+          var arr = null;
+          try { arr = JSON.parse(raw); } catch (e) { return; }
+          if (!Array.isArray(arr)) return;
+          var curImg = null;
+          try {
+            var s = JSON.parse(lsGet("haifu-settings-v1") || "null");
+            if (s && s.homeBg && typeof s.homeBg.img === "string") curImg = s.homeBg.img;
+          } catch (e) {}
+          var seen = {}, out = [], total = 0, CAP = 3600000;
+          for (var i = 0; i < arr.length; i++) {
+            var u = arr[i];
+            if (typeof u !== "string" || !u || seen[u]) continue;
+            seen[u] = 1;
+            if (u !== curImg) {
+              if (out.length >= 12) continue;
+              if (out.length && total + u.length > CAP) continue;
+            }
+            out.push(u);
+            total += u.length;
+          }
+          var cleaned = JSON.stringify(out);
+          if (cleaned !== raw) {
+            window.__bigData[k] = cleaned;
+            if (window.__bigPut) window.__bigPut(k, cleaned);
+          }
+        }
+        /* IndexedDB が応答しない環境でも本体が起動するよう保険をかける */
+        var timer = setTimeout(function () { loadFromLS(); cleanupHistory(); startMain(); }, 5000);
+        function finish() { clearTimeout(timer); cleanupHistory(); startMain(); }
+        var idb = null;
+        try { idb = window.indexedDB; } catch (e) { idb = null; }
+        if (!idb) { loadFromLS(); finish(); return; }
+        var db = null;
+        function makePut(d) {
+          return function (key, val) {
+            try {
+              var tx = d.transaction("kv", "readwrite");
+              var st = tx.objectStore("kv");
+              if (val == null) st.delete(key); else st.put(val, key);
+              tx.onerror = function () {
+                /* IndexedDB への保存に失敗したら、空きがあれば
+                   localStorage 側に逃がしてデータを守る */
+                try { if (val == null) window.localStorage.removeItem(key); else window.localStorage.setItem(key, val); } catch (e) {}
+              };
+            } catch (e) {
+              try { if (val == null) window.localStorage.removeItem(key); else window.localStorage.setItem(key, val); } catch (e2) {}
+            }
+          };
+        }
+        var req = null;
+        try { req = idb.open("haifu-bigstore-v1", 1); } catch (e) { loadFromLS(); finish(); return; }
+        req.onupgradeneeded = function () {
+          try { req.result.createObjectStore("kv"); } catch (e) {}
+        };
+        req.onblocked = function () { loadFromLS(); finish(); };
+        req.onerror = function () { loadFromLS(); finish(); };
+        req.onsuccess = function () {
+          db = req.result;
+          if (!db) { loadFromLS(); finish(); return; }
+          window.__bigOK = true;
+          window.__bigPut = makePut(db);
+          var pending = BIG.length;
+          var doneOne = function () { pending--; if (pending <= 0) finish(); };
+          try {
+            var tx = db.transaction("kv", "readonly");
+            var st = tx.objectStore("kv");
+            BIG.forEach(function (k) {
+              var rq = st.get(k);
+              rq.onsuccess = function () {
+                var idbVal = (typeof rq.result === "string") ? rq.result : null;
+                var lsVal = lsGet(k);
+                if (idbVal != null) {
+                  window.__bigData[k] = idbVal;
+                  /* 引っ越し済みなのに localStorage にも残っている分は
+                     消して空きを作る（二重持ちの解消） */
+                  if (lsVal != null) lsRemove(k);
+                } else if (lsVal != null) {
+                  window.__bigData[k] = lsVal;
+                  /* localStorage にだけある分を IndexedDB へ引っ越し、
+                     書き込みが終わったら localStorage 側を消す */
+                  try {
+                    var wtx = db.transaction("kv", "readwrite");
+                    wtx.objectStore("kv").put(lsVal, k);
+                    wtx.oncomplete = function () { lsRemove(k); };
+                  } catch (e) {}
+                }
+                doneOne();
+              };
+              rq.onerror = function () {
+                var lsVal2 = lsGet(k);
+                if (lsVal2 != null && !(k in window.__bigData)) window.__bigData[k] = lsVal2;
+                doneOne();
+              };
+            });
+          } catch (e) { loadFromLS(); finish(); }
+        };
+      };
+    </script>
+    <script>
+      window.__haifuMain = function () {
       var CHARACTERS = [];
 
       var $ = function (id) { return document.getElementById(id); };
@@ -4960,7 +5113,19 @@
          初期表示がこれらの環境APIに依存しないようにする */
       var storeMem = {};
       var storeBroken = false;
+      var storeFull = false;
+      /* 大きなデータの保存キー：この4つは IndexedDB 側（__bigData）に
+         保存する。それ以外は従来どおり localStorage。
+         容量オーバー（QuotaExceededError）は「壊れた」とは扱わず、
+         その回の保存だけ失敗として呼び出し側に返す（読み取りや他の
+         小さな保存まで巻き込んで止めない） */
+      var BIG_STORE_KEYS = { "haifu-imgs-v1": 1, "haifu-bgimg-v1": 1, "haifu-bghist-v1": 1, "haifu-logs-v1": 1 };
+      function isBigKey(key) { return !!BIG_STORE_KEYS[key]; }
+      function isQuotaErr(e) {
+        return !!e && (e.name === "QuotaExceededError" || e.name === "NS_ERROR_DOM_QUOTA_REACHED" || e.code === 22 || e.code === 1014);
+      }
       function storeGet(key) {
+        if (isBigKey(key) && window.__bigData && (key in window.__bigData)) return window.__bigData[key];
         if (!storeBroken) {
           try { return window.localStorage.getItem(key); } catch (e) { storeBroken = true; }
         }
@@ -4968,8 +5133,17 @@
       }
       function storeSet(key, val) {
         storeMem[key] = val;
-        if (storeBroken) return;
-        try { window.localStorage.setItem(key, val); } catch (e) { storeBroken = true; }
+        if (isBigKey(key)) {
+          if (window.__bigData) window.__bigData[key] = val;
+          if (window.__bigOK && window.__bigPut) { window.__bigPut(key, val); return true; }
+          /* IndexedDB が使えない環境では localStorage に保存する */
+          if (storeBroken) return false;
+          try { window.localStorage.setItem(key, val); return true; }
+          catch (e) { if (isQuotaErr(e)) { storeFull = true; } else { storeBroken = true; } return false; }
+        }
+        if (storeBroken) return false;
+        try { window.localStorage.setItem(key, val); return true; }
+        catch (e) { if (isQuotaErr(e)) { storeFull = true; } else { storeBroken = true; } return false; }
       }
       function mqMatches(query) {
         try { return !!(window.matchMedia && window.matchMedia(query).matches); } catch (e) { return false; }
@@ -4981,7 +5155,9 @@
       /* ---------- カスタマイズ保存（端末内） ----------
          イメカラ等の色・追加した画像・ホーム背景・ホーム用セリフ・ログURL・
          ココフォリアのログは、元の探索者データには混ぜず、端末側に別保存する。
-         保存先はこのページが従来から使っている仕組み（localStorage）と同じ */
+         大きな4キー（追加画像・キャラ別背景・背景履歴・ログ）は IndexedDB、
+         それ以外は localStorage に保存する（u37〜。キーの名前と書き出し
+         形式は従来どおり） */
       var CUST_KEY = "haifu-custom-v1";
       var IMGS_KEY = "haifu-imgs-v1";
       var BGIMG_KEY = "haifu-bgimg-v1";
@@ -4991,9 +5167,16 @@
         try { var v = storeGet(key); var o = v ? JSON.parse(v) : null; return (o && typeof o === "object") ? o : {}; }
         catch (e) { return {}; }
       }
+      /* 保存できたら true、できなかったら false を返す。失敗したときは
+         理由に合った文面をここで出し、呼び出し側は false のときに
+         成功の表示を出さないこと */
       function saveJSON(key, obj) {
-        try { storeSet(key, JSON.stringify(obj)); } catch (e) {}
-        if (storeBroken) toast("保存容量がいっぱいで、この端末に保存できませんでした");
+        var ok = true;
+        try { ok = storeSet(key, JSON.stringify(obj)) !== false; } catch (e) { ok = false; }
+        if (!ok) {
+          toast(storeFull ? "保存容量がいっぱいで、この端末に保存できませんでした" : "保存できませんでした");
+        }
+        return ok;
       }
       var SETTINGS_KEY = "haifu-settings-v1";
       var STAND_KEY = "haifu-standlogs-v1";
@@ -5038,8 +5221,33 @@
             取得できない環境では何もしない。公開は index.html だけを
             置く形なので、別ファイル（version.json 等）は使わない。
          ================================================================ */
-      var APP_VERSION = "2026-12-04-u36";
-      /* 今回（u36）の内容：使う人が自分で設定するパスワード機能を
+      var APP_VERSION = "2026-12-04-u37";
+      /* 今回（u37）の内容：保存容量オーバーの根本対策。
+         (1) 大きなデータ（追加画像・キャラ別背景画像・背景の履歴・
+         ココフォリアのログ全文）の保存先を、端末内の大きな保存場所
+         （IndexedDB）へ移した。既存データは更新後の初回起動で自動で
+         引っ越し、引っ越し済みの分は localStorage から消えるので、
+         上限超過で保存が全部失敗し続け、チュートリアルが毎回出る
+         状態が直る。保存先は同じ端末の中だけ（外には出ない）。
+         IndexedDB が使えない環境では従来どおり localStorage を使う。
+         (2) 端末から追加する画像は、保存時に段階的に圧縮して小さく
+         する（目標サイズまで画質→寸法の順に下げる）。
+         (3) 背景の履歴の二重持ちをやめた：起動時にキャラ別背景を
+         履歴へ自動で取り込む処理を廃止し、履歴に増えるのは設定で
+         新しい背景画像を選んだときだけにした（同じ画像は二度入らない）。
+         引っ越しのついでに既存の履歴も整理する（重複を1つにまとめ、
+         最大12件・合計サイズでも打ち切る。今使っている背景画像は
+         打ち切らない）。履歴の各画像は設定の×ボタンで個別に消せる
+         （今使っている背景画像だけは消せないようにした）。
+         (4) 保存に失敗したときは成功表示を出さず、理由を伝える
+         （容量オーバーは保存全体を止めず、その回だけ失敗にする）。
+         (5) ブラウザの戻る履歴対策：詳細を開く／閉じるときと更新時の
+         再読み込みで履歴を増やさないようにした（replaceState／
+         location.replace に変更）。
+         既存の保存キー・書き出し形式・パスワードの仕様は変更なし。
+         お知らせは出さない（APP_UPDATE_NOTES は u35 の確定2文のまま、
+         新しい文は足さない）。版番号だけのマイナーアップデート。 */
+      /* 前回（u36）の内容：使う人が自分で設定するパスワード機能を
          復活させた。u31〜u35 でエモクロアの鍵を外したときに、設定の
          「その他」で任意に設定できる従来の全体パスワード（設定・変更・
          解除）まで一緒に消えていたので、元に戻した。エモクロアの鍵は
@@ -5361,7 +5569,9 @@
           try { tried = JSON.parse(storeGet(UPD_TRY_KEY) || "null"); } catch (e) {}
           if (tried && tried.v === latest && (Date.now() - (tried.t || 0)) < 30 * 60 * 1000) return;
           try { storeSet(UPD_TRY_KEY, JSON.stringify({ v: latest, t: Date.now() })); } catch (e) {}
-          window.location.reload();
+          /* 再読み込みでブラウザの戻る履歴を増やさないよう replace で開き直す */
+          try { window.location.replace(window.location.href); }
+          catch (e) { try { window.location.reload(); } catch (e2) {} }
         }).catch(function () {});
       }
       /* アプリに戻ってきたときにも新しい版がないか確認する */
@@ -5397,18 +5607,14 @@
       /* ---------- ホーム背景の全体設定＆画像履歴 ----------
          背景はキャラごとではなく全体で1つだけ持つ（settingsAll.homeBg）。
          選んだ画像は履歴（新しい順・最大12件）に残し、あとから選び直せる。
-         旧・キャラ別に保存されていた背景画像も、履歴の初期値として取り込む */
+         u37〜：履歴に増えるのは、設定で新しい背景画像を選んだときだけ。
+         起動時や画面移動のたびにキャラ別背景（bgimgAll）を履歴へ自動で
+         取り込む処理は廃止した（開くたびに履歴が勝手に増える原因だった）。
+         同じ画像は二度入らない。既存の履歴の整理（重複まとめ・合計
+         サイズでの打ち切り）は、起動時のデータ引っ越しで行う */
       var BGHIST_KEY = "haifu-bghist-v1";
       var bgHistAll = loadArray(BGHIST_KEY);
-      (function () {
-        var seen = {};
-        bgHistAll.forEach(function (u) { seen[u] = 1; });
-        Object.keys(bgimgAll).forEach(function (k) {
-          var u = bgimgAll[k];
-          if (u && !seen[u]) { bgHistAll.push(u); seen[u] = 1; }
-        });
-      })();
-      function saveBgHist() { saveJSON(BGHIST_KEY, bgHistAll); }
+      function saveBgHist() { return saveJSON(BGHIST_KEY, bgHistAll); }
       function getHomeBg() {
         var s = settingsAll.homeBg;
         if (s && typeof s === "object" && s.mode) return s;
@@ -5421,10 +5627,23 @@
         saveJSON(SETTINGS_KEY, settingsAll);
       }
       function addBgHistory(u) {
+        /* 同じ画像は二度入らない（既にある分は先頭へ移すだけ） */
         bgHistAll = bgHistAll.filter(function (x) { return x !== u; });
         bgHistAll.unshift(u);
         if (bgHistAll.length > 12) bgHistAll = bgHistAll.slice(0, 12);
-        saveBgHist();
+        /* 件数だけでなく合計サイズでも打ち切る（古い順に外す。
+           今使っている背景画像と、いま追加した画像は外さない） */
+        var curImg = getHomeBg().img;
+        var total = 0, i;
+        for (i = 0; i < bgHistAll.length; i++) total += bgHistAll[i].length;
+        while (total > 3600000 && bgHistAll.length > 1) {
+          var removed = false;
+          for (i = bgHistAll.length - 1; i >= 1; i--) {
+            if (bgHistAll[i] !== curImg) { total -= bgHistAll[i].length; bgHistAll.splice(i, 1); removed = true; break; }
+          }
+          if (!removed) break;
+        }
+        return saveBgHist();
       }
       function standItemById(id) {
         for (var i = 0; i < standAll.length; i++) if (standAll[i].id === id) return standAll[i];
@@ -5439,7 +5658,7 @@
         if (!c.freeLogs) c.freeLogs = [];
         return c;
       }
-      function saveCust() { saveJSON(CUST_KEY, custAll); }
+      function saveCust() { return saveJSON(CUST_KEY, custAll); }
       function bgHashOf(str) {
         var h = 0x811c9dc5, s = String(str || "");
         for (var i = 0; i < s.length; i++) {
@@ -5734,7 +5953,11 @@
         return "rgba(" + rgb.r + "," + rgb.g + "," + rgb.b + "," + a + ")";
       }
 
-      /* ---------- 画像ファイル → 保存用データURL（大きすぎる画像は縮小する） ---------- */
+      /* ---------- 画像ファイル → 保存用データURL（保存時に段階的に圧縮する） ----------
+         目標サイズ（データURLの長さで約38万字 ≒ 280KB前後）以下になるまで、
+         まず PNG→JPEG の画質を段階的に下げ、それでも大きければ寸法を
+         段階的に縮める。以前は1枚あたり最大約0.9MBのまま保存していて、
+         数枚で保存容量の上限を超える原因になっていた */
       function fileToStoredImage(file, maxDim, cb) {
         var url = URL.createObjectURL(file);
         var img = new Image();
@@ -5744,11 +5967,29 @@
             var scale = Math.min(1, maxDim / Math.max(w, h));
             var cw = Math.max(1, Math.round(w * scale)), ch = Math.max(1, Math.round(h * scale));
             var cv = document.createElement("canvas");
-            cv.width = cw; cv.height = ch;
-            cv.getContext("2d").drawImage(img, 0, 0, cw, ch);
-            URL.revokeObjectURL(url);
+            var draw = function (dw, dh) {
+              cv.width = dw; cv.height = dh;
+              cv.getContext("2d").drawImage(img, 0, 0, dw, dh);
+            };
+            draw(cw, ch);
+            var TARGET = 380000;
             var data = cv.toDataURL("image/png");
-            if (data.length > 900000) data = cv.toDataURL("image/jpeg", 0.85);
+            if (data.length > TARGET) {
+              var qs = [0.85, 0.72, 0.6, 0.5];
+              for (var qi = 0; qi < qs.length; qi++) {
+                data = cv.toDataURL("image/jpeg", qs[qi]);
+                if (data.length <= TARGET) break;
+              }
+              while (data.length > TARGET && Math.max(cw, ch) > 360) {
+                cw = Math.max(1, Math.round(cw * 0.78));
+                ch = Math.max(1, Math.round(ch * 0.78));
+                draw(cw, ch);
+                data = cv.toDataURL("image/jpeg", 0.6);
+                if (data.length <= TARGET) break;
+                data = cv.toDataURL("image/jpeg", 0.5);
+              }
+            }
+            URL.revokeObjectURL(url);
             cb(data);
           } catch (e) { URL.revokeObjectURL(url); cb(null); }
         };
@@ -6318,10 +6559,14 @@
         var box = $("bgHistory");
         if (!box) return;
         var s = getHomeBg();
+        /* 今まさに背景として使っている画像（未指定のときは履歴の先頭が
+           実質の背景になる）は、消せないようにする */
+        var curEff = s.mode === "image" ? (s.img || bgHistAll[0] || null) : null;
         box.innerHTML = bgHistAll.map(function (u, i) {
+          var inUse = !!curEff && u === curEff;
           return '<div class="bgh-item' + (s.mode === "image" && s.img === u ? " sel" : "") + '">'
             + '<button type="button" class="bgh-main" data-bgh="' + i + '" aria-label="この画像を背景にする"><img src="' + u + '" alt=""></button>'
-            + '<button type="button" class="bgh-del" data-bghdel="' + i + '" aria-label="この履歴を削除">×</button></div>';
+            + '<button type="button" class="bgh-del" data-bghdel="' + i + '"' + (inUse ? ' disabled aria-label="今使っている背景画像は消せません"' : ' aria-label="この履歴を削除"') + '>×</button></div>';
         }).join("");
         var empty = $("bgHistEmpty");
         if (empty) empty.style.display = bgHistAll.length ? "none" : "";
@@ -6342,9 +6587,12 @@
             var idx = parseInt(this.getAttribute("data-bghdel"), 10);
             var u = bgHistAll[idx];
             if (!u) return;
+            /* 今使っている背景画像は消さない（背景が勝手に変わらないように） */
+            var cs = getHomeBg();
+            var cEff = cs.mode === "image" ? (cs.img || bgHistAll[0] || null) : null;
+            if (cEff && u === cEff) { toast("今使っている背景画像は消せません。先に別の背景に変えてください"); return; }
             bgHistAll.splice(idx, 1);
-            saveBgHist();
-            if (getHomeBg().img === u) setHomeBg({ img: bgHistAll[0] || null });
+            if (!saveBgHist()) { refreshSettingsUI(); return; }
             renderHome();
             refreshSettingsUI();
             toast("履歴から削除しました");
@@ -7645,14 +7893,14 @@
             fileToStoredImage(f, 1200, function (data) {
               if (!data) { toast("画像を読み込めませんでした"); return; }
               bgimgAll[c.order] = data;
-              saveJSON(BGIMG_KEY, bgimgAll);
+              var okBg = saveJSON(BGIMG_KEY, bgimgAll);
               var cust = getCust(c.order);
               if (!cust.bg) cust.bg = {};
               cust.bg.mode = "image";
-              saveCust();
+              okBg = saveCust() && okBg;
               if (getHomeOrder() === c.order) renderHome();
               refreshDetailKeep(c);
-              toast("ホーム背景の画像を設定しました");
+              if (okBg) toast("ホーム背景の画像を設定しました");
             });
           });
         }
@@ -7660,10 +7908,10 @@
         if (bgDel) {
           bgDel.addEventListener("click", function () {
             delete bgimgAll[c.order];
-            saveJSON(BGIMG_KEY, bgimgAll);
+            var okDel = saveJSON(BGIMG_KEY, bgimgAll);
             if (getHomeOrder() === c.order) renderHome();
             refreshDetailKeep(c);
-            toast("背景画像を削除しました");
+            if (okDel) toast("背景画像を削除しました");
           });
         }
         syncFromSlot();
@@ -8706,7 +8954,9 @@
         $("detailBody").innerHTML = html;
         $("detailWhere").textContent = "No." + dispNo(c) + "　" + c.name;
         showView("detail");
-        try { location.hash = "c" + order; } catch (e) {}
+        /* 詳細を開くたびにブラウザの戻る履歴が増えないよう、
+           ハッシュは replaceState で差し替えるだけにする */
+        try { history.replaceState(null, "", "#c" + order); } catch (e) {}
 
         var setBtn = $("setHomeBtn");
         if (setBtn) {
@@ -8853,7 +9103,7 @@
             var removedSrc = imgs[selIdx];
             arr.splice(extraIdx, 1);
             imgsAll[c.order] = arr;
-            saveJSON(IMGS_KEY, imgsAll);
+            var okImgDel = saveJSON(IMGS_KEY, imgsAll);
             /* ホームの立ち絵に指定・選択していた画像を消したときは指定を取り消し、
                残りの画像を指定中なら位置（homeImgIdx）を付け直す。
                複数選択（homeArtSrcs）からも消えた画像を取り除き、
@@ -8872,7 +9122,7 @@
             saveCust();
             refreshDetailKeep(c);
             if (getHomeOrder() === c.order) renderHome();
-            toast("追加した画像を削除しました");
+            if (okImgDel) toast("追加した画像を削除しました");
           });
         }
         var addInput = $("imgAddInput");
@@ -8891,10 +9141,10 @@
                 }
                 if (done === files.length) {
                   if (added) {
-                    saveJSON(IMGS_KEY, imgsAll);
+                    var okImg = saveJSON(IMGS_KEY, imgsAll);
                     refreshDetailKeep(c);
                     if (getHomeOrder() === c.order) renderHome();
-                    toast("画像を " + added + " 枚追加しました");
+                    if (okImg) toast("画像を " + added + " 枚追加しました");
                   } else {
                     toast("画像を読み込めませんでした");
                   }
@@ -9108,7 +9358,8 @@
 
       function closeDetail() {
         var back = detailReturn || "list";
-        try { history.pushState(null, "", location.pathname + location.search); } catch (e) {}
+        /* 閉じるときも履歴は増やさず、今の履歴の中身を差し替えるだけにする */
+        try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
         if (back === "list") {
           showView("list", true);
           window.scrollTo(0, listScroll);
@@ -11633,10 +11884,10 @@
             standAll = standAll.filter(function (x) { return x.id !== id; });
             saveStand();
             delete logsAll["stand|" + id];
-            saveJSON(LOGS_KEY, logsAll);
+            var okSD = saveJSON(LOGS_KEY, logsAll);
             delete marksAll["stand|" + id];
-            saveJSON(MARKS_KEY, marksAll);
-            toast("ログを削除しました");
+            okSD = saveJSON(MARKS_KEY, marksAll) && okSD;
+            if (okSD) toast("ログを削除しました");
             renderSession();
           });
         }
@@ -11863,9 +12114,10 @@
             title: t.title, charName: "", order: 0, kind: "stand",
             msgs: msgs.map(function (m) { return [m.tab, m.name, m.color, m.text]; })
           };
-          saveJSON(LOGS_KEY, logsAll);
+          var okS = saveJSON(LOGS_KEY, logsAll);
           marksAll[skey] = 0;
-          saveJSON(MARKS_KEY, marksAll);
+          okS = saveJSON(MARKS_KEY, marksAll) && okS;
+          if (!okS) return; /* 保存できなかったら成功表示は出さず、入力画面を残す */
           closeLogImport();
           toast("ログを保存しました（" + msgs.length + " 件）");
           if (currentView === "session") renderSession();
@@ -11877,9 +12129,10 @@
           title: t.title, charName: c ? c.name : "", order: t.order, kind: t.kind,
           msgs: msgs.map(function (m) { return [m.tab, m.name, m.color, m.text]; })
         };
-        saveJSON(LOGS_KEY, logsAll);
+        var okL = saveJSON(LOGS_KEY, logsAll);
         marksAll[logKeyOf(t.order, t.kind, t.title)] = 0;
-        saveJSON(MARKS_KEY, marksAll);
+        okL = saveJSON(MARKS_KEY, marksAll) && okL;
+        if (!okL) return; /* 保存できなかったら成功表示は出さず、入力画面を残す */
         closeLogImport();
         toast("ログを保存しました（" + msgs.length + " 件）");
         refreshLogSurfaces(t.order);
@@ -12205,12 +12458,12 @@
           if (this.getAttribute("data-armed") === "1") {
             var key = logView.key, order = logView.order;
             delete logsAll[key];
-            saveJSON(LOGS_KEY, logsAll);
+            var okLD = saveJSON(LOGS_KEY, logsAll);
             delete marksAll[key];
-            saveJSON(MARKS_KEY, marksAll);
+            okLD = saveJSON(MARKS_KEY, marksAll) && okLD;
             closeLogViewer();
             refreshLogSurfaces(order);
-            toast("ログを削除しました");
+            if (okLD) toast("ログを削除しました");
           } else {
             this.setAttribute("data-armed", "1");
             this.textContent = "もう一度押すと削除します";
@@ -14543,6 +14796,16 @@ rgPwRefreshState();
       } catch (e) {}
       var m0 = readHash().match(/^#c(\d+)$/);
       if (m0) initStep(function () { openDetail(parseInt(m0[1], 10), false); });
+      };
+    </script>
+    <script>
+      /* 本体は大きなデータの読み込み（IndexedDB）が終わってから起動する。
+         ブート処理が無い／失敗した環境では、そのまま本体を起動する */
+      if (window.__startHaifu) {
+        try { window.__startHaifu(); }
+        catch (e) { if (window.__haifuMain) { var mf = window.__haifuMain; window.__haifuMain = null; mf(); } }
+      }
+      else if (window.__haifuMain) { window.__haifuMain(); }
     </script>
   </body>
 </html>
