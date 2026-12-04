@@ -9,7 +9,7 @@
          下の app-version を比べることで行う（version.json は使わない） -->
     <meta http-equiv="Cache-Control" content="no-cache" />
     <!-- 更新チェック用バージョン（JS側の APP_VERSION と必ず同じ値にすること） -->
-    <meta name="app-version" content="2026-12-04-u37" />
+    <meta name="app-version" content="2026-12-04-u38" />
     <!-- ホーム画面に追加したときはアプリとして全画面（standalone）で開く -->
     <!-- theme-color は JS の updateThemeColor が画面上部の見た目に合わせて書き換える（初期値は白基調用） -->
     <meta name="theme-color" id="metaThemeColor" content="#ffffff" />
@@ -4531,7 +4531,6 @@
         <div id="setImageArea" style="display:none">
           <div class="img-add-row"><label class="img-add-btn">新しい画像を選ぶ<input type="file" id="setBgFile" accept="image/*" hidden></label></div>
           <div class="img-add-row"><button type="button" class="entry-btn sub" id="setBgAdjustBtn">表示位置を調整する（縦画面）</button></div>
-          <p class="mini-note">画像を選ぶと、縦画面で見せたい範囲を決める画面が開きます。横画面では今までどおり中央に表示されます。</p>
           <div class="set-hist-label">前に選んだ画像</div>
           <div class="bg-history" id="bgHistory"></div>
           <p class="mini-note" id="bgHistEmpty">まだ履歴がありません。「新しい画像を選ぶ」から追加できます。</p>
@@ -5221,8 +5220,15 @@
             取得できない環境では何もしない。公開は index.html だけを
             置く形なので、別ファイル（version.json 等）は使わない。
          ================================================================ */
-      var APP_VERSION = "2026-12-04-u37";
-      /* 今回（u37）の内容：保存容量オーバーの根本対策。
+      var APP_VERSION = "2026-12-04-u38";
+      /* 今回（u38）の内容：設定の「ホーム画面の背景」で、「表示位置を
+         調整する（縦画面）」ボタンの下にあった説明文（「画像を選ぶと、
+         縦画面で見せたい範囲を決める画面が開きます。横画面では今まで
+         どおり中央に表示されます。」）を削除した。文だけの削除で、
+         機能は変更なし。お知らせは出さない（APP_UPDATE_NOTES は
+         u35 の確定2文のまま、新しい文は足さない）。版番号だけの
+         マイナーアップデート。 */
+      /* 前回（u37）の内容：保存容量オーバーの根本対策。
          (1) 大きなデータ（追加画像・キャラ別背景画像・背景の履歴・
          ココフォリアのログ全文）の保存先を、端末内の大きな保存場所
          （IndexedDB）へ移した。既存データは更新後の初回起動で自動で
