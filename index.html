@@ -9,7 +9,7 @@
          下の app-version を比べることで行う（version.json は使わない） -->
     <meta http-equiv="Cache-Control" content="no-cache" />
     <!-- 更新チェック用バージョン（JS側の APP_VERSION と必ず同じ値にすること） -->
-    <meta name="app-version" content="2026-12-03-u27" />
+    <meta name="app-version" content="2026-12-04-u30" />
     <!-- ホーム画面に追加したときはアプリとして全画面（standalone）で開く -->
     <!-- theme-color は JS の updateThemeColor が画面上部の見た目に合わせて書き換える（初期値は白基調用） -->
     <meta name="theme-color" id="metaThemeColor" content="#ffffff" />
@@ -2260,6 +2260,7 @@
       .play-btn.primary { background: var(--accent); border-color: var(--accent); color: #ffffff; }
       .play-btn.primary:active { background: var(--accent); opacity: .85; }
       .play-hint { font-size: 12px; color: var(--muted); margin: 0 2px 10px; }
+      @media (max-width: 480px) { .play-tabs button { font-size: 12px; padding: 6px 2px; } }
       /* 4象限のお題欄：軸ラベルの入力ブロックを横に2つ並べた幅（＝軸グリッド全幅）にし、
          4つの入力ブロックの上に置く */
       .matrix-title-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; width: 100%; max-width: 100%; }
@@ -4088,13 +4089,23 @@
            ハッシュは端末内（localStorage の haifu-pw-v1）にだけ保存する */
         var PW_HASH = "";
         var PW_FNV = "";
+        /* 初期パスワード「test」の照合用ハッシュ（公開テスト用に、最初から
+           ロックが有効になるよう同梱する）。使う人が設定の中で自分の
+           パスワードを決めたら、端末内のそちらが優先される。設定で
+           パスワードを外した場合は haifu-pw-off-v1 の印が残り、
+           初期パスワードには戻らない */
+        var PW_DEFAULT_HASH = "0a811b1584f720a0442dc591b5bc100a5298e8232d0056189484fe91971ddf01";
+        var PW_DEFAULT_FNV = "126238dc";
+        var pwOff = false;
         try {
           var rawPw = window.localStorage ? window.localStorage.getItem("haifu-pw-v1") : null;
           if (rawPw) {
             var pwObj = JSON.parse(rawPw);
             if (pwObj) { PW_HASH = pwObj.h || ""; PW_FNV = pwObj.f || ""; }
           }
+          if (window.localStorage && window.localStorage.getItem("haifu-pw-off-v1") === "1") pwOff = true;
         } catch (e) {}
+        if (!PW_HASH && !PW_FNV && !pwOff) { PW_HASH = PW_DEFAULT_HASH; PW_FNV = PW_DEFAULT_FNV; }
         var PW_SALT = "tan-suo-zhe-lock::";
         var UNLOCK_KEY = "haifuUnlockedV1";
         var lockEl = document.getElementById("pwLock");
@@ -4294,6 +4305,7 @@
           <div class="sys-tabs" id="sysTabs" role="tablist" aria-label="システムの切り替え">
             <button type="button" data-sys="coc6" class="active" role="tab" aria-selected="true">6版<span class="sys-count"></span></button>
             <button type="button" data-sys="coc7" role="tab" aria-selected="false">7版<span class="sys-count"></span></button>
+            <button type="button" data-sys="emoclore" role="tab" aria-selected="false">エモクロア<span class="sys-count"></span></button>
           </div>
           <div class="count-row">
             <span class="count-main mincho">探索者 <span class="num" id="countNum">44</span> 人</span>
@@ -4336,6 +4348,7 @@
           <div class="sys-tabs" id="sessionSysTabs" role="tablist" aria-label="システムの切り替え">
             <button type="button" data-sys="coc6" class="active" role="tab" aria-selected="true">6版<span class="sys-count"></span></button>
             <button type="button" data-sys="coc7" role="tab" aria-selected="false">7版<span class="sys-count"></span></button>
+            <button type="button" data-sys="emoclore" role="tab" aria-selected="false">エモクロア<span class="sys-count"></span></button>
           </div>
         </div>
       </div>
@@ -4389,6 +4402,7 @@
         <div class="sys-tabs" id="rankSysTabs" role="tablist" aria-label="ランキングのシステム切り替え">
           <button type="button" data-rsys="coc6" class="active" role="tab" aria-selected="true">6版<span class="sys-count"></span></button>
           <button type="button" data-rsys="coc7" role="tab" aria-selected="false">7版<span class="sys-count"></span></button>
+          <button type="button" data-rsys="emoclore" role="tab" aria-selected="false">エモクロア<span class="sys-count"></span></button>
         </div>
         <div class="rank-list" id="rankList"></div>
       </div>
@@ -4405,6 +4419,7 @@
         <div class="sys-tabs tray-sys-tabs" id="tierSysTabs" role="tablist" aria-label="ティア表の未配置のシステム切り替え">
           <button type="button" data-tsys="coc6" class="active" role="tab" aria-selected="true">6版<span class="sys-count"></span></button>
           <button type="button" data-tsys="coc7" role="tab" aria-selected="false">7版<span class="sys-count"></span></button>
+          <button type="button" data-tsys="emoclore" role="tab" aria-selected="false">エモクロア<span class="sys-count"></span></button>
         </div>
         <div class="tray-label">未配置</div>
         <div class="tray" id="tierTray" data-tdrop="tray"></div>
@@ -4435,6 +4450,7 @@
         <div class="sys-tabs tray-sys-tabs" id="matrixSysTabs" role="tablist" aria-label="4象限の未配置のシステム切り替え">
           <button type="button" data-msys="coc6" class="active" role="tab" aria-selected="true">6版<span class="sys-count"></span></button>
           <button type="button" data-msys="coc7" role="tab" aria-selected="false">7版<span class="sys-count"></span></button>
+          <button type="button" data-msys="emoclore" role="tab" aria-selected="false">エモクロア<span class="sys-count"></span></button>
         </div>
         <div class="tray-label">未配置</div>
         <div class="tray" id="matrixTray"></div>
@@ -4670,16 +4686,17 @@
           <button type="button" data-rgpaste="auto" class="active">自動判別</button>
           <button type="button" data-rgpaste="coc6">6版</button>
           <button type="button" data-rgpaste="coc7">7版</button>
+          <button type="button" data-rgpaste="emoclore">エモクロア</button>
         </div>
         <div class="set-hist-label">ファイル（.txt）で登録</div>
         <div class="img-add-row"><label class="img-add-btn">ファイル（.txt）を選んで登録<input type="file" id="rgTxtFile" accept=".txt,text/plain" hidden></label></div>
-        <p class="mini-note">端末に保存した いあきゃら のテキストファイル（.txt）をそのまま選んで登録できます。</p>
+        <p class="mini-note">端末に保存した いあきゃら／キャラッシュ のテキストファイル（.txt）をそのまま選んで登録できます。</p>
         <div class="set-hist-label">ZIPからまとめて登録</div>
-        <p class="mini-note">いあきゃらテキスト（.txt）をまとめたZIPを選ぶと、中の格納順に1人ずつ登録します。</p>
+        <p class="mini-note">いあきゃら／キャラッシュのテキスト（.txt）をまとめたZIPを選ぶと、中の格納順に1人ずつ登録します。</p>
         <div class="img-add-row"><label class="img-add-btn">ZIPを選んで一括登録<input type="file" id="rgZipFile" accept=".zip,application/zip" hidden></label></div>
         <div id="rgZipResult"></div>
         <div class="set-hist-label">テキスト貼り付けで登録</div>
-        <textarea id="rgPaste" class="lines-input rg-textarea" rows="6" placeholder="いあきゃらからコピーしたテキストをここに貼ってください"></textarea>
+        <textarea id="rgPaste" class="lines-input rg-textarea" rows="6" placeholder="いあきゃら／キャラッシュからコピーしたテキストをここに貼ってください"></textarea>
         <div class="img-add-row">
           <button type="button" class="entry-btn filled" id="rgPasteBtn">読み取って登録</button>
           <button type="button" class="entry-btn sub" id="rgResetBtn">リセット</button>
@@ -4688,6 +4705,7 @@
         <div class="seg-btns" id="rgFormSeg">
           <button type="button" data-rgform="coc6" class="active">6版</button>
           <button type="button" data-rgform="coc7">7版</button>
+          <button type="button" data-rgform="emoclore">エモクロア</button>
         </div>
         <div class="rg-form-scroll" id="rgFormScroll">
         <div class="rg-grid">
@@ -4705,6 +4723,7 @@
           <label class="rg-field">瞳の色<input id="rgEye" type="text" autocomplete="off"></label>
           <label class="rg-field">肌の色<input id="rgSkin" type="text" autocomplete="off"></label>
         </div>
+        <div id="rgCocAbBlock">
         <div class="set-hist-label">能力値</div>
         <div class="rg-grid">
           <label class="rg-field">STR<input id="rgAbSTR" type="number" inputmode="numeric"></label>
@@ -4723,18 +4742,46 @@
           <label class="rg-field">知識<input id="rgAbKnow" type="number" inputmode="numeric"></label>
           <label class="rg-field">DB<input id="rgDb" type="text" autocomplete="off" placeholder="+0 / +1D4 など"></label>
         </div>
+        </div>
+        <div id="rgEmoAbBlock" style="display:none">
+        <div class="set-hist-label">能力値（エモクロア）</div>
+        <div class="rg-grid">
+          <label class="rg-field">身体<input id="rgEmoAb0" type="number" inputmode="numeric"></label>
+          <label class="rg-field">器用<input id="rgEmoAb1" type="number" inputmode="numeric"></label>
+          <label class="rg-field">精神<input id="rgEmoAb2" type="number" inputmode="numeric"></label>
+          <label class="rg-field">五感<input id="rgEmoAb3" type="number" inputmode="numeric"></label>
+          <label class="rg-field">知力<input id="rgEmoAb4" type="number" inputmode="numeric"></label>
+          <label class="rg-field">魅力<input id="rgEmoAb5" type="number" inputmode="numeric"></label>
+          <label class="rg-field">社会<input id="rgEmoAb6" type="number" inputmode="numeric"></label>
+          <label class="rg-field">運勢<input id="rgEmoAb7" type="number" inputmode="numeric"></label>
+          <label class="rg-field">HP<input id="rgEmoHP" type="number" inputmode="numeric"></label>
+          <label class="rg-field">MP<input id="rgEmoMP" type="number" inputmode="numeric"></label>
+        </div>
+        <div class="set-hist-label">共鳴感情</div>
+        <div class="rg-grid">
+          <label class="rg-field">表<input id="rgResOmote" type="text" autocomplete="off"></label>
+          <label class="rg-field">裏<input id="rgResUra" type="text" autocomplete="off"></label>
+          <label class="rg-field">ルーツ<input id="rgResRoots" type="text" autocomplete="off"></label>
+        </div>
+        </div>
         <div class="set-hist-label">画像</div>
         <label class="rg-field">アイコン画像のURL<input id="rgIconUrl" type="text" autocomplete="off" placeholder="https://..."></label>
         <div class="img-add-row"><label class="img-add-btn">アイコン画像を端末から選ぶ<input type="file" id="rgIconFile" accept="image/*" hidden></label><span class="mini-note" id="rgIconFileName"></span></div>
         <label class="rg-field">立ち絵画像のURL<input id="rgStandUrl" type="text" autocomplete="off" placeholder="https://..."></label>
         <div class="img-add-row"><label class="img-add-btn">立ち絵画像を端末から選ぶ<input type="file" id="rgStandFile" accept="image/*" hidden></label><span class="mini-note" id="rgStandFileName"></span></div>
         <p class="mini-note">登録したあとも、各キャラの詳細画面から画像を追加できます。</p>
+        <div id="rgCocSkBlock">
         <div class="set-hist-label">技能（1行に1つ「技能名 数値」。内訳つきは「技能名 合計 初期値 職業P 興味P 成長分 その他」の順）</div>
         <label class="rg-field">戦闘技能<textarea id="rgSkCombat" class="lines-input rg-textarea" rows="3"></textarea></label>
         <label class="rg-field">探索技能<textarea id="rgSkExplore" class="lines-input rg-textarea" rows="3"></textarea></label>
         <label class="rg-field">行動技能<textarea id="rgSkAction" class="lines-input rg-textarea" rows="3"></textarea></label>
         <label class="rg-field">交渉技能<textarea id="rgSkNego" class="lines-input rg-textarea" rows="3"></textarea></label>
         <label class="rg-field">知識技能<textarea id="rgSkKnowledge" class="lines-input rg-textarea" rows="3"></textarea></label>
+        </div>
+        <div id="rgEmoSkBlock" style="display:none">
+        <div class="set-hist-label">技能（エモクロア）</div>
+        <label class="rg-field">技能（［調査系技能］のように系の見出しを書いて、その下に「技能名 レベル 判定値」を1行に1つ）<textarea id="rgEmoSkills" class="lines-input rg-textarea" rows="6"></textarea></label>
+        </div>
         <label class="rg-field">武器（1行に1つ）<textarea id="rgWeapons" class="lines-input rg-textarea" rows="2"></textarea></label>
         <label class="rg-field">所持品<textarea id="rgItems" class="lines-input rg-textarea" rows="3"></textarea></label>
         <label class="rg-field">お金・資産<textarea id="rgMoney" class="lines-input rg-textarea" rows="2"></textarea></label>
@@ -4983,6 +5030,11 @@
       var STAND_KEY = "haifu-standlogs-v1";
       var PLAN_KEY = "haifu-plans-v1";
       var PRESET_KEY = "haifu-presets-v1";
+      /* u29 でミニゲームを削除したため、端末内に残っているミニゲーム用の
+         保存データ（鍵のパスワードハッシュと、セッション内の解除状態）が
+         あればここで消しておく */
+      try { if (window.localStorage) localStorage.removeItem("haifu-mgpw-v1"); } catch (e) {}
+      try { if (window.sessionStorage) sessionStorage.removeItem("haifu-mg-unlocked"); } catch (e) {}
 
       /* ================================================================
          バージョン管理：更新のお知らせ＆アプリ版の自動更新チェック
@@ -5011,8 +5063,41 @@
             取得できない環境では何もしない。公開は index.html だけを
             置く形なので、別ファイル（version.json 等）は使わない。
          ================================================================ */
-      var APP_VERSION = "2026-12-03-u27";
-      /* 今回（u27）の内容：ホームの3ボタンの名前を短くした
+      var APP_VERSION = "2026-12-04-u30";
+      /* 今回（u30）の内容：配布用にもエモクロアを本実装した。
+         キャラッシュのテキスト出力（「キャラッシュテキスト v2」形式）を
+         読み取り、基本情報・能力値8種（身体・器用・精神・五感・知力・
+         魅力・社会・運勢）＋HP・MP・共鳴感情（表・裏・ルーツ）・技能
+         （系ごと、レベルと判定値）・画像・メモ類を取り込む。登録の
+         自動判別でキャラッシュ形式ならエモクロアと判定し、版の選択肢と
+         一覧などのシステム切り替えタブにもエモクロアを入れた。詳細画面も
+         エモクロア用に合わせた（SAN・DBは出さず、共鳴感情を出す）。
+         あわせて、公開テスト用にサイト全体のパスワードロックを最初から
+         有効にし、初期パスワードを「test」に設定した（使う人が設定で
+         自分のパスワードに変えたり外したりできる仕組みはそのまま。
+         外した場合は初期パスワードに戻らないよう印を残す）。
+         お知らせは出さない（APP_UPDATE_NOTES は u22 の確定文のまま、
+         新しい文は足さない）。 */
+      /* 前回（u29）の内容：u28 で追加した鍵付き「ミニゲーム」を削除し、
+         ミニゲームが無かった状態に戻した。「あそぶ」の項目（タブ）・
+         ゲームの中身（技能判定ダイス／探索アドベンチャー／対決バトル／
+         SANチェック）・鍵の仕組みをすべて取り除き、端末内に残っている
+         ミニゲーム用の保存データ（鍵のハッシュ haifu-mgpw-v1 と
+         セッション内の解除状態）も開いたときに消すようにした。
+         お知らせは出さない（APP_UPDATE_NOTES は u22 の確定文のまま、
+         新しい文は足さない）。版番号だけのマイナーアップデート。 */
+      /* 前回（u28）の内容：「あそぶ」に鍵付きの「ミニゲーム」を追加
+         （技能判定ダイス／探索アドベンチャー／キャラ対決ダイス
+         バトル／SANチェックゲームの4つ）。テスト公開のため、鍵は
+         ミニゲームの項目だけにかける：最初に開いたときに使う人が
+         自分でパスワードを決めて設定し、次からはそのパスワードで
+         開く。ハッシュは端末内（haifu-mgpw-v1）にだけ保存し、鍵の
+         仕組みはミニゲーム一角に閉じてある（外すときは mgGateOpen
+         が常に true を返すようにするだけ）。ゲームの途中経過は
+         セッション内メモリだけに持ち、保存しない。
+         お知らせは出さない（APP_UPDATE_NOTES は u22 の確定文のまま、
+         新しい文は足さない）。版番号だけのマイナーアップデート。 */
+      /* 前回（u27）の内容：ホームの3ボタンの名前を短くした
          （「キャラ詳細」→「詳細」、「ホームキャラ変更」→「ホーム変更」、
          「おまかせ配置」→「おまかせ」）。3つとも1行に収まるようにし、
          ボタンの行の高さも低く（スリムに）した。アイコンは従来どおり。
@@ -6583,7 +6668,7 @@
           "右上の歯車から、背景などの設定を変えられます"
         ] },
         list: { title: "探索者一覧", lines: [
-          "上のタブで、6版と7版を切り替えられます",
+          "上のタブで、6版・7版・エモクロアを切り替えられます",
           "検索や絞り込みで、探したいキャラを絞れます",
           "カードをタップすると、そのキャラの詳細が開きます",
           "いちばん最後の「＋」から、新しいキャラを登録できます"
@@ -6672,12 +6757,13 @@
         return '<div class="iconwrap ' + (cls || "") + '"><span class="initial">' + initial + '</span><span class="order-badge">No.' + dispNo(c) + "</span></div>";
       }
 
-      /* ---------- システム（6版／7版）切り替え ----------
+      /* ---------- システム（6版／7版／エモクロア）切り替え ----------
          一覧は画面を分けず、先頭のタブでシステムを切り替える。
          キャラの system が無いものは 6版として扱う（既存データ互換）。 */
       var SYSTEMS = [
         { id: "coc6", label: "6版", sub: "クトゥルフ神話TRPG（6版）ライフログ" },
-        { id: "coc7", label: "7版", sub: "クトゥルフ神話TRPG（7版）ライフログ" }
+        { id: "coc7", label: "7版", sub: "クトゥルフ神話TRPG（7版）ライフログ" },
+        { id: "emoclore", label: "エモクロア", sub: "エモクロアTRPG ライフログ" }
       ];
       function sysOf(c) { return c.system || "coc6"; }
       function sysMeta() {
@@ -6869,6 +6955,7 @@
       /* ---------- detail ---------- */
       var PROFILE_ORDER = ["職業", "年齢", "性別", "身長", "体重", "出身", "髪の色", "瞳の色", "肌の色", "誕生日", "学位", "タグ"];
       var ABILITY_MAIN = ["STR", "CON", "POW", "DEX", "APP", "SIZ", "INT", "EDU"];
+      var EMO_ABILITIES = ["身体", "器用", "精神", "五感", "知力", "魅力", "社会", "運勢"];
       var SKILL_CATS = ["戦闘技能", "探索技能", "行動技能", "交渉技能", "知識技能"];
 
       /* ---------- detail（タブ分け：プロフィール／技能・所持品／メモ・設定／シナリオ・記録） ---------- */
@@ -6887,31 +6974,33 @@
 
       /* 能力値レーダーチャート（STR〜EDU の8軸）
          目盛りの最大値はシステムで切り替える：6版は小さい数字（最大でも20前後）なので21、
-         7版は100段階の数字（例：STR55・DEX85）なので100。 */
+         7版は100段階の数字（例：STR55・DEX85）なので100。
+         エモクロアはダイス数（能力値8種）なので最大6。 */
       function radarSVG(ab, sys) {
         /* 描画エリアはラベル（名前＋数値）が左右に収まるよう横に広く取り、
            チャート本体は少し小さめにして四辺にラベルの余白を確保する。
            以前は viewBox 220×208・R=76 で、左右のラベル（POW／INT）が
            エリア外にはみ出して切れていた。 */
-        var max = (sys === "coc7") ? 100 : 21, cx = 144, cy = 100, R = 68;
+        var keys = (sys === "emoclore") ? EMO_ABILITIES : ABILITY_MAIN;
+        var max = (sys === "coc7") ? 100 : (sys === "emoclore") ? 6 : 21, cx = 144, cy = 100, R = 68;
         function pt(i, ratio) {
-          var ang = (Math.PI * 2 * i / ABILITY_MAIN.length) - Math.PI / 2;
+          var ang = (Math.PI * 2 * i / keys.length) - Math.PI / 2;
           return [Math.round((cx + Math.cos(ang) * R * ratio) * 10) / 10, Math.round((cy + Math.sin(ang) * R * ratio) * 10) / 10];
         }
         var s = '<svg viewBox="0 0 288 200" width="288" height="200" role="img" aria-label="能力値のレーダーチャート">';
         [0.25, 0.5, 0.75, 1].forEach(function (r) {
-          s += '<polygon points="' + ABILITY_MAIN.map(function (k, i) { return pt(i, r).join(","); }).join(" ") + '" fill="none" stroke="var(--line)" stroke-width="1"/>';
+          s += '<polygon points="' + keys.map(function (k, i) { return pt(i, r).join(","); }).join(" ") + '" fill="none" stroke="var(--line)" stroke-width="1"/>';
         });
-        ABILITY_MAIN.forEach(function (k, i) {
+        keys.forEach(function (k, i) {
           var p = pt(i, 1);
           s += '<line x1="' + cx + '" y1="' + cy + '" x2="' + p[0] + '" y2="' + p[1] + '" stroke="var(--line)"/>';
         });
-        var dpts = ABILITY_MAIN.map(function (k, i) {
+        var dpts = keys.map(function (k, i) {
           var v = parseFloat(ab[k]); if (isNaN(v)) v = 0;
           return pt(i, Math.min(v, max) / max).join(",");
         }).join(" ");
         s += '<polygon points="' + dpts + '" fill="rgba(93,144,173,.28)" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/>';
-        ABILITY_MAIN.forEach(function (k, i) {
+        keys.forEach(function (k, i) {
           var v = parseFloat(ab[k]); if (isNaN(v)) v = 0;
           var p = pt(i, Math.min(v, max) / max);
           s += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="3" fill="var(--accent)"/>';
@@ -7555,6 +7644,27 @@
           html += '<div class="cell"><div class="k">' + esc(k) + '</div><div class="v">' + esc(profDisp[k] || "―") + "</div></div>";
         });
         html += "</div></section>";
+        if (sysOf(c) === "emoclore") {
+          /* エモクロア：SAN・DBは無く、能力値は8種＋HP・MP。
+             共鳴感情（表・裏・ルーツ）は能力値の下に別枠で出す */
+          html += '<section class="block"><h2 class="sec">能力値</h2>';
+          html += '<div class="status-row">'
+            + '<div class="stat-box"><div class="k">HP</div><div class="v">' + esc(ab["HP"]) + "</div></div>"
+            + '<div class="stat-box"><div class="k">MP</div><div class="v">' + esc(ab["MP"]) + "</div></div>"
+            + "</div>";
+          html += '<div class="ability-grid">';
+          EMO_ABILITIES.forEach(function (k) {
+            html += '<div class="cell"><div class="k">' + k + '</div><div class="v">' + esc(ab[k]) + "</div></div>";
+          });
+          html += "</div>"
+            + '<div class="radar-wrap">' + radarSVG(ab, sysOf(c)) + "</div></section>";
+          var res = c.resonance || {};
+          html += '<section class="block"><h2 class="sec">共鳴感情</h2><div class="derived-row">'
+            + '<div class="cell"><div class="k">表</div><div class="v">' + esc(res["表"] || "―") + "</div></div>"
+            + '<div class="cell"><div class="k">裏</div><div class="v">' + esc(res["裏"] || "―") + "</div></div>"
+            + '<div class="cell"><div class="k">ルーツ</div><div class="v">' + esc(res["ルーツ"] || "―") + "</div></div>"
+            + "</div></section>";
+        } else {
         html += '<section class="block"><h2 class="sec">能力値</h2>';
         html += '<div class="status-row">'
           + '<div class="stat-box"><div class="k">HP</div><div class="v">' + esc(ab["HP"]) + "</div></div>"
@@ -7574,14 +7684,47 @@
           + '<div class="cell"><div class="k">知識</div><div class="v">' + esc(ab["知識"]) + ' <small>%</small></div></div>'
           + "</div>"
           + '<div class="radar-wrap">' + radarSVG(ab, sysOf(c)) + "</div></section>";
+        }
         html += colorSectionHTML(c);
+        return html;
+      }
+
+      /* エモクロアの技能：系（調査系・知覚系など）ごとに、レベルと
+         判定値の表で出す。折りたたみの仕組みはCoC側と同じ */
+      function emoSkillsHTML(c) {
+        if (!c.skills || !c.skills.length) return "";
+        var cats = [];
+        c.skills.forEach(function (s) { var cat = s.cat || "技能"; if (cats.indexOf(cat) === -1) cats.push(cat); });
+        var allFolded = cats.length > 0 && cats.every(function (cat) { return !skillOpenState[c.order + ":" + cat]; });
+        var html = '<section class="block"><h2 class="sec">技能<button type="button" class="fold-all-btn" id="skillFoldAll">' + (allFolded ? "すべてひらく" : "すべてたたむ") + "</button></h2>";
+        cats.forEach(function (cat) {
+          var rows = c.skills.filter(function (s) { return (s.cat || "技能") === cat; });
+          var folded = !skillOpenState[c.order + ":" + cat];
+          html += '<div class="skill-cat"><button type="button" class="skill-cat-head" data-skillcat="' + esc(cat) + '" aria-expanded="' + (folded ? "false" : "true") + '">'
+            + "<span>" + esc(cat) + '</span><span class="sc-count">' + rows.length + "</span>"
+            + '<svg class="sc-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>'
+            + '<div class="skill-list"' + (folded ? ' style="display:none"' : "") + ">"
+            + '<div class="skill-table-wrap"><table class="skill-table"><thead><tr>'
+            + '<th class="st-name">技能名</th><th class="st-num">レベル</th><th class="st-num">判定値</th>'
+            + "</tr></thead><tbody>";
+          rows.forEach(function (s) {
+            html += "<tr>"
+              + '<td class="st-name">' + esc(s.name) + "</td>"
+              + "<td>" + (s.level != null ? s.level : "―") + "</td>"
+              + '<td class="st-total">' + (s.total != null ? s.total : "―") + "</td></tr>";
+          });
+          html += "</tbody></table></div></div></div>";
+        });
+        html += "</section>";
         return html;
       }
 
       /* ---------- タブ2：技能・武器・所持品・お金 ---------- */
       function detailPanel2(c) {
         var html = "";
-        if (c.skills && c.skills.length) {
+        if (sysOf(c) === "emoclore") {
+          html += emoSkillsHTML(c);
+        } else if (c.skills && c.skills.length) {
           /* 技能は表形式で出す：見出し行（合計／初期値／職業P／興味P／
              成長分／その他）の下に、技能ごとの数字を格子状に並べる。
              内訳が保存されていない技能は合計だけ入り、他のマスは空欄。
@@ -8769,10 +8912,10 @@
           + '<div class="home-bg" aria-hidden="true"></div>'
           + '<div class="home-empty">'
           + '<p class="home-empty-title mincho">まだ探索者が登録されていません</p>'
-          + '<p class="home-empty-text">いあきゃらテキストの貼り付け・ファイル選択・ZIPの一括登録・手入力に対応しています。</p>'
+          + '<p class="home-empty-text">いあきゃら／キャラッシュのテキストの貼り付け・ファイル選択・ZIPの一括登録・手入力に対応しています。</p>'
           + '<div class="home-usage"><p class="home-usage-title">使い方</p><ol class="home-usage-list">'
           + '<li>「登録画面を開く」ボタン、または探索者一覧のいちばん最後にある「＋」から登録できます</li>'
-          + '<li>いあきゃらで出したテキストを貼り付けるか、ファイル（.txt）を選ぶだけ。ZIPならまとめて登録もできます。手入力でも大丈夫です</li>'
+          + '<li>いあきゃら／キャラッシュで出したテキストを貼り付けるか、ファイル（.txt）を選ぶだけ。ZIPならまとめて登録もできます。手入力でも大丈夫です</li>'
           + '<li>登録した探索者は、一覧や詳細でいつでも見られます。更新したテキストを再度登録すれば上書き更新もできて、手動での編集も可能です</li>'
           + '<li>セッションのログも残せて、ココフォリアのログ出力を貼るとチャットみたいに読み返せます。YouTubeのリンクもシナリオごとにまとめられます</li>'
           + '<li>データはこの端末の中に保存されます。ときどき設定の「書き出し」でバックアップを取っておくのがおすすめです</li>'
@@ -9801,7 +9944,8 @@
           var k = id.slice(3);
           if (k === "SUM") {
             var total = 0, ok = false;
-            ABILITY_MAIN.forEach(function (key) {
+            var mainKeys = (sysOf(c) === "emoclore") ? EMO_ABILITIES : ABILITY_MAIN;
+            mainKeys.forEach(function (key) {
               var v = rankNum(ab[key]);
               if (v != null) { total += v; ok = true; }
             });
@@ -9834,10 +9978,17 @@
           return '<option value="' + esc(id) + '">' + esc(label) + "</option>";
         };
         html += '<optgroup label="能力値">';
-        html += addOpt("能力値", "ab:SUM", "能力値合計（STR〜EDU）");
-        ABILITY_MAIN.concat(["HP", "MP", "SAN", "アイデア", "幸運", "知識"]).forEach(function (k) {
-          html += addOpt("能力値", "ab:" + k, k);
-        });
+        if (rankSystem === "emoclore") {
+          html += addOpt("能力値", "ab:SUM", "能力値合計（身体〜運勢）");
+          EMO_ABILITIES.concat(["HP", "MP"]).forEach(function (k) {
+            html += addOpt("能力値", "ab:" + k, k);
+          });
+        } else {
+          html += addOpt("能力値", "ab:SUM", "能力値合計（STR〜EDU）");
+          ABILITY_MAIN.concat(["HP", "MP", "SAN", "アイデア", "幸運", "知識"]).forEach(function (k) {
+            html += addOpt("能力値", "ab:" + k, k);
+          });
+        }
         html += "</optgroup>";
         /* 技能：カテゴリごとに、その技能を持つ人数の多い順で並べる（ランキングで選んだシステムのキャラだけ） */
         var catSkills = {};
@@ -9866,14 +10017,14 @@
         html += "</optgroup>";
         sel.innerHTML = html;
         sel.setAttribute("data-built-for", rankSystem);
-        if (!RANK_META[rankMetricId]) rankMetricId = "ab:SAN";
+        if (!RANK_META[rankMetricId]) rankMetricId = (rankSystem === "emoclore") ? "ab:HP" : "ab:SAN";
         sel.value = rankMetricId;
       }
       function renderRank() {
         renderRankSysTabs();
         buildRankSelect();
         var sel = $("rankSel");
-        if (!RANK_META[rankMetricId]) rankMetricId = "ab:SAN";
+        if (!RANK_META[rankMetricId]) rankMetricId = (rankSystem === "emoclore") ? "ab:HP" : "ab:SAN";
         if (sel && sel.value !== rankMetricId) sel.value = rankMetricId;
         var meta = RANK_META[rankMetricId] || { label: rankMetricId, unit: "" };
         var rows = [];
@@ -12190,7 +12341,7 @@
 いあきゃらテキスト読み取り／ZIP一括／手入力フォーム／編集・削除／
 JSON書き出し・読み込み／パスワード設定
 ================================================================ */
-var RG_SYS_LABEL = { coc6: "6版", coc7: "7版"};
+var RG_SYS_LABEL = { coc6: "6版", coc7: "7版", emoclore: "エモクロア"};
 var RG_CATS = [
 ["戦闘技能", "rgSkCombat"], ["探索技能", "rgSkExplore"], ["行動技能", "rgSkAction"],
 ["交渉技能", "rgSkNego"], ["知識技能", "rgSkKnowledge"]
@@ -12239,6 +12390,9 @@ showFirstNotice();
 /* ---------- いあきゃらテキスト読み取り ---------- */
 function rgDetectSystem(text) {
   var t = String(text || "");
+  /* キャラッシュのテキスト出力（「キャラッシュテキスト」の表記や
+     【エモクロア】の節があるもの）はエモクロアとして判別する */
+  if (/キャラッシュ/.test(t) || /【エモクロア】/.test(t)) return "emoclore";
   var first = t.split("\n")[0] || "";
   var score7 = 0, score6 = 0;
   if (/7版|第7版|新クトゥルフ/.test(first)) score7 += 5;
@@ -12622,7 +12776,172 @@ changed = true;
 });
 if (changed) saveChars();
 }
+/* ---------- キャラッシュ（エモクロア）テキスト読み取り ----------
+   「キャラッシュテキスト v2」形式を読む。【基本情報】【タグ】
+   【画像（参照用）】【共通メモ】などの共通部と、【エモクロア】の中の
+   【能力値】【共鳴感情】【技能】を取り込む。返す形は parseIachara と
+   同じ（abilities のキーは能力値8種の日本語名＋HP・MP、技能は
+   {cat: 系, name, level: レベル, total: 判定値}、共鳴感情は resonance） */
+/* キャラッシュの見出しは固定の語だけ。メモの中の【タイトル】行を
+   見出しと間違えないよう、既知の見出しでだけ区切る */
+var EMO_HEADS = ["共通情報", "基本情報", "タグ", "自由項目", "画像（参照用）", "共通メモ", "ネタバレ用メモ", "共通の所持品", "共通の経験の記録", "セッション記録", "エモクロア", "能力値", "共鳴感情", "技能", "残響", "武器", "システム別の所持品", "システム別メモ", "チャットパレット（編集保存分）"];
+function emoSection(text, head) {
+  var lines = String(text || "").split(/\r?\n/);
+  var out = [], on = false;
+  for (var i = 0; i < lines.length; i++) {
+    var t = lines[i].trim();
+    var m = /^【(.+?)】$/.exec(t);
+    if (m && EMO_HEADS.indexOf(m[1]) !== -1) {
+      if (on) break;
+      if (m[1] === head) on = true;
+      continue;
+    }
+    if (on) out.push(lines[i]);
+  }
+  return out.join("\n").trim();
+}
+/* メモ類の「--- id／【タイトル】／本文／---」の塊を、表示用の
+   テキスト（タイトルがあれば [タイトル] を付ける）に直す */
+function emoMemoBlocks(sec) {
+  var blocks = [], cur = null;
+  String(sec || "").split(/\r?\n/).forEach(function (line) {
+    var t = line.trim();
+    if (/^---/.test(t)) {
+      if (cur) blocks.push(cur);
+      cur = { title: "", body: [] };
+      return;
+    }
+    if (!cur) cur = { title: "", body: [] };
+    var m = /^【(.*)】$/.exec(t);
+    if (m && !cur.title && !cur.body.join("").trim()) { cur.title = m[1]; return; }
+    cur.body.push(line);
+  });
+  if (cur) blocks.push(cur);
+  return blocks.map(function (b) {
+    var body = b.body.join("\n").trim();
+    if (!body) return "";
+    return (b.title ? "[" + b.title + "]\n" : "") + body;
+  }).filter(function (s) { return s; }).join("\n\n");
+}
+function parseCharashText(text) {
+  text = String(text || "").replace(/^﻿/, "");
+  var nameRaw = rgFld(text, ["キャラクター名", "名前", "名称"]);
+  var slashAt = nameRaw.search(/[/／]/);
+  if (slashAt !== -1) nameRaw = nameRaw.slice(0, slashAt).trim();
+  var yomi = rgFld(text, ["なまえ（かな）", "ふりがな", "フリガナ", "よみ", "読み"]);
+  var nySplit = rgSplitNameYomi(nameRaw, yomi);
+  var name = nySplit.name; yomi = nySplit.yomi;
+  var prof = {};
+  prof["職業"] = rgProfCut(rgFld(text, ["職業"]));
+  prof["年齢"] = rgProfCut(rgFld(text, ["年齢"]));
+  prof["性別"] = rgProfCut(rgFld(text, ["性別"])).split(/[\s　]/)[0];
+  prof["出身"] = rgProfCut(rgFld(text, ["出身地", "出身"]));
+  prof["身長"] = rgProfCut(rgFld(text, ["身長"]));
+  prof["体重"] = rgProfCut(rgFld(text, ["体重"]));
+  prof["髪の色"] = rgProfCut(rgFld(text, ["髪の色", "髪色"]));
+  prof["瞳の色"] = rgProfCut(rgFld(text, ["瞳の色", "目の色"]));
+  prof["肌の色"] = rgProfCut(rgFld(text, ["肌の色", "肌色"]));
+  /* キャラッシュ固有のプロフィール項目は、値があるものだけ後ろに足す
+     （詳細のプロフィール欄は標準外の項目も値があれば並ぶ） */
+  ["外見的特徴", "性格", "経歴", "関係ある人々", "好きなもの・嫌いなもの", "MBTI", "血液型", "一人称", "二人称", "口調", "セリフ", "趣味", "イメージソング", "名前の由来", "イメージカラー"].forEach(function (lb) {
+    var v = rgProfCut(rgFld(text, [lb]));
+    if (v) prof[lb] = v;
+  });
+  var tagSec = emoSection(text, "タグ");
+  var tags = tagSec.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(function (s) { return s; });
+  prof["タグ"] = tags.join(" ");
+  prof["名前"] = name + (yomi ? " (" + yomi + ")" : "");
+  /* 能力値8種＋HP・MP（「HP: 13 @自動」の @自動 は無視して数字だけ取る） */
+  var ab = {};
+  var abSec = emoSection(text, "能力値");
+  EMO_ABILITIES.concat(["HP", "MP"]).forEach(function (k) {
+    var m = new RegExp("(?:^|\\n)[\\s　]*" + k + "[\\s　]*[：:]\\s*(-?\\d+)").exec(abSec || text);
+    if (m) ab[k] = parseInt(m[1], 10);
+  });
+  /* 共鳴感情（表・裏・ルーツ） */
+  var resSec = emoSection(text, "共鳴感情");
+  var resonance = {
+    "表": rgFld(resSec, ["表"]),
+    "裏": rgFld(resSec, ["裏"]),
+    "ルーツ": rgFld(resSec, ["ルーツ"])
+  };
+  /* 技能：［○○系技能］の見出しごとに、表の行（技能名／レベル／
+     参照能力／判定値）を読む。判定値が空の技能は total を null にする */
+  var skills = [];
+  var skSec = emoSection(text, "技能");
+  var curCat = "技能";
+  skSec.split(/\r?\n/).forEach(function (raw) {
+    var line = raw.trim();
+    if (!line) return;
+    var cm = /^[［\[]\s*(.+?)\s*[］\]]$/.exec(line);
+    if (cm) { curCat = cm[1]; return; }
+    if (line.charAt(0) !== "|") return;
+    var cells = line.split("|").map(function (x) { return x.trim(); });
+    if (cells.length && cells[0] === "") cells.shift();
+    if (cells.length && cells[cells.length - 1] === "") cells.pop();
+    if (!cells.length || cells[0] === "技能名") return;
+    if (/^[-:：\s]+$/.test(cells.join(""))) return;
+    var lv = parseInt(cells[1], 10); if (isNaN(lv)) lv = null;
+    var tot = cells.length > 3 ? parseInt(cells[3], 10) : NaN; if (isNaN(tot)) tot = null;
+    var sk = { cat: curCat, name: cells[0], total: tot };
+    if (lv != null) sk.level = lv;
+    skills.push(sk);
+  });
+  /* 画像：【画像（参照用）】の表のURL。無ければ全文のURLから拾う */
+  var imgSec = emoSection(text, "画像（参照用）");
+  var icons = imgSec.match(/https?:\/\/[^\s"'）)\]]+/g) || [];
+  if (!icons.length) {
+    var allUrls = [];
+    text.split(/\r?\n/).forEach(function (line) {
+      var us = line.match(/https?:\/\/[^\s"'）)\]]+/g) || [];
+      us.forEach(function (u) { allUrls.push(u); });
+    });
+    icons = allUrls.slice(0, 2);
+  }
+  icons = icons.slice(0, 4);
+  var weapons = [];
+  emoSection(text, "武器").split("\n").forEach(function (l) {
+    var t2 = l.trim();
+    if (t2 && t2.charAt(0) !== "|") weapons.push(t2);
+  });
+  var items = cleanItemsText([emoSection(text, "共通の所持品"), emoSection(text, "システム別の所持品")].filter(function (s) { return s; }).join("\n"));
+  /* 経験の記録：遭遇した存在と、書物・術・呪文・アーティファクト */
+  var expSec = emoSection(text, "共通の経験の記録");
+  var enc = rgFld(expSec, ["遭遇した存在"]);
+  var bookParts = [];
+  ["書物・文献", "術・呪文", "アーティファクト"].forEach(function (lb) {
+    var v = rgFld(expSec, [lb]);
+    if (v) bookParts.push(lb + "：" + v);
+  });
+  var scen = emoSection(text, "セッション記録");
+  /* メモ類：共通メモ＋残響＋システム別メモ＋ネタバレ用メモをつなぐ */
+  var memoParts = [];
+  var memoCommon = emoMemoBlocks(emoSection(text, "共通メモ"));
+  if (memoCommon) memoParts.push(memoCommon);
+  var zankyo = emoSection(text, "残響");
+  if (zankyo) memoParts.push("［残響］\n" + zankyo);
+  var memoSys = emoMemoBlocks(emoSection(text, "システム別メモ"));
+  if (memoSys) memoParts.push(memoSys);
+  var memoSpoiler = emoMemoBlocks(emoSection(text, "ネタバレ用メモ"));
+  if (memoSpoiler) memoParts.push("［ネタバレ用メモ］\n" + memoSpoiler);
+  var parsed = {
+    profile: prof, icons: icons, abilities: ab,
+    skills: skills, weapons: weapons,
+    items: items, money: "",
+    knowledge: {
+      "魔導書、呪文、アーティファクト": bookParts.join("\n"),
+      "遭遇した超自然の存在": enc,
+      "通過したシナリオ名": scen
+    },
+    memo: memoParts.join("\n\n"), san_now: null, san_max: null, db: "",
+    name: name, yomi: yomi, system: "emoclore", resonance: resonance
+  };
+  var bday = rgParseBirthday(rgFld(text, ["誕生日", "生年月日"]));
+  if (bday) parsed.birthday = bday;
+  return parsed;
+}
 function parseIachara(text, sysId) {
+  if (sysId === "emoclore") return parseCharashText(text);
   text = String(text || "");
   var nameRaw = rgFld(text, ["キャラクター名", "探索者名", "名前", "名称"]);
   /* 「胡鈴/枦田 紗梅」のような二つ名は、シート版と同じく
@@ -12801,6 +13120,46 @@ function rgSetSeg(boxId, attr, val) {
 var btns = $(boxId).querySelectorAll("button");
 for (var i = 0; i < btns.length; i++) btns[i].classList.toggle("active", btns[i].getAttribute(attr) === val);
 }
+/* フォームの版に合わせて、能力値・技能の入力欄をCoC用／エモクロア用に
+   切り替える（プロフィールや画像などの共通欄はそのまま） */
+function rgApplyFormSys() {
+var emo = rgFormSys === "emoclore";
+var ca = $("rgCocAbBlock"), ea = $("rgEmoAbBlock"), cs = $("rgCocSkBlock"), es = $("rgEmoSkBlock");
+if (ca) ca.style.display = emo? "none": "";
+if (ea) ea.style.display = emo? "": "none";
+if (cs) cs.style.display = emo? "none": "";
+if (es) es.style.display = emo? "": "none";
+}
+/* エモクロアの技能を、フォームのテキスト（系の見出し＋「技能名
+   レベル 判定値」）との間で変換する */
+function emoSkillsToText(list) {
+var cats = [], byCat = {};
+(list || []).forEach(function (s) { var cat = s.cat || "技能"; if (!byCat[cat]) { byCat[cat] = []; cats.push(cat);} byCat[cat].push(s);});
+return cats.map(function (cat) {
+return "［" + cat + "］\n" + byCat[cat].map(function (s) {
+var parts = [s.name];
+if (s.level!= null) parts.push(s.level);
+if (s.total!= null) parts.push(s.total);
+return parts.join(" ");
+}).join("\n");
+}).join("\n");
+}
+function emoTextToSkills(txt) {
+var out = [], cur = "技能";
+String(txt || "").split(/\r?\n/).forEach(function (line) {
+line = line.trim();
+if (!line) return;
+var cm = /^[［\[]\s*(.+?)\s*[］\]]$/.exec(line);
+if (cm) { cur = cm[1]; return;}
+var m = /^(.+?)[\s　]+(-?\d+)(?:[\s　]+(-?\d+))?\s*$/.exec(line);
+if (m) {
+if (m[3]!= null) out.push({ cat: cur, name: m[1].trim(), level: parseInt(m[2], 10), total: parseInt(m[3], 10)});
+else out.push({ cat: cur, name: m[1].trim(), total: parseInt(m[2], 10)});
+}
+else out.push({ cat: cur, name: line, total: null});
+});
+return out;
+}
 function rgSkillsToText(list, cat) {
 return (list || []).filter(function (s) { return s.cat === cat;})
 .map(function (s) {
@@ -12844,6 +13203,7 @@ if (!c) return;
 rgEditingOrder = c.order || 0;
 rgFormSys = sysOf(c);
 rgSetSeg("rgFormSeg", "data-rgform", rgFormSys);
+rgApplyFormSys();
 var prof = c.profile || {};
 var nyFill = rgSplitNameYomi(c.name || "", c.yomi || "");
 $("rgName").value = nyFill.name;
@@ -12875,6 +13235,14 @@ $("rgStandFileName").textContent = "";
 /* アイコン欄／立ち絵欄への振り分けも位置ではなく役割で行う */
 $("rgIconUrl").value = iconSrcsOf(c)[0] || "";
 $("rgStandUrl").value = standSrcOf(c) || "";
+EMO_ABILITIES.forEach(function (k, ei) { var eel = $("rgEmoAb" + ei); if (eel) eel.value = ab[k]!= null? ab[k]: "";});
+if ($("rgEmoHP")) $("rgEmoHP").value = ab["HP"]!= null? ab["HP"]: "";
+if ($("rgEmoMP")) $("rgEmoMP").value = ab["MP"]!= null? ab["MP"]: "";
+var resF = c.resonance || {};
+if ($("rgResOmote")) $("rgResOmote").value = resF["表"] || "";
+if ($("rgResUra")) $("rgResUra").value = resF["裏"] || "";
+if ($("rgResRoots")) $("rgResRoots").value = resF["ルーツ"] || "";
+if ($("rgEmoSkills")) $("rgEmoSkills").value = emoSkillsToText(c.skills);
 RG_CATS.forEach(function (pair) { $(pair[1]).value = rgSkillsToText(c.skills, pair[0]);});
 $("rgWeapons").value = (c.weapons || []).join("\n");
 $("rgItems").value = rgCleanItemsText(c.items || "");
@@ -12952,10 +13320,18 @@ if (CHARACTERS[di].order === rgEditingOrder && CHARACTERS[di].profile && CHARACT
 }
 prof["名前"] = name + (yomi? " (" + yomi + ")": "");
 var ab = {};
+var resonance = null;
+if (rgFormSys === "emoclore") {
+EMO_ABILITIES.forEach(function (k, ei) { var v = rgNum("rgEmoAb" + ei); if (v!= null) ab[k] = v;});
+var ehp = rgNum("rgEmoHP"); if (ehp!= null) ab["HP"] = ehp;
+var emp = rgNum("rgEmoMP"); if (emp!= null) ab["MP"] = emp;
+resonance = { "表": $("rgResOmote").value.trim(), "裏": $("rgResUra").value.trim(), "ルーツ": $("rgResRoots").value.trim()};
+} else {
 RG_ABILITIES.forEach(function (k) { var v = rgNum("rgAb" + k); if (v!= null) ab[k] = v;});
 var idea = rgNum("rgAbIdea"); if (idea!= null) ab["アイデア"] = idea;
 var luck = rgNum("rgAbLuck"); if (luck!= null) ab["幸運"] = luck;
 var know = rgNum("rgAbKnow"); if (know!= null) ab["知識"] = know;
+}
 var icons = [];
 var icon = rgIconData || $("rgIconUrl").value.trim();
 var stand = rgStandData || $("rgStandUrl").value.trim();
@@ -12966,7 +13342,8 @@ if (stand) icons.push(stand);
    並び順ではなくこの役割でホームのカルーセルから除外する） */
 var iconSrcs = icon ? [icon] : [];
 var skills = [];
-RG_CATS.forEach(function (pair) { skills = skills.concat(rgTextToSkills($(pair[1]).value, pair[0]));});
+if (rgFormSys === "emoclore") skills = emoTextToSkills($("rgEmoSkills").value);
+else RG_CATS.forEach(function (pair) { skills = skills.concat(rgTextToSkills($(pair[1]).value, pair[0]));});
 var weapons = $("rgWeapons").value.split(/\r?\n/).map(function (s) { return s.trim();}).filter(function (s) { return s;});
 /* バックストーリーはフォームに無い分を引き継ぎ、知識2項目だけフォーム側で更新する */
 var bs = {};
@@ -12989,7 +13366,7 @@ knowledge: {
 "通過したシナリオ名": $("rgScen").value
 },
 memo: $("rgMemo").value, san_now: null, san_max: null,
-db: $("rgDb").value.trim(), name: name, yomi: yomi, system: rgFormSys,
+db: rgFormSys === "emoclore"? "": $("rgDb").value.trim(), name: name, yomi: yomi, system: rgFormSys, resonance: resonance,
 order: rgEditingOrder || 0
 };
 }
@@ -13413,6 +13790,9 @@ var RG_PW_KEY = "haifu-pw-v1";
 function rgPwRefreshState() {
 var has = false;
 try { has =!!storeGet(RG_PW_KEY);} catch (e) {}
+/* 自分のパスワードが未設定でも、初期パスワード（test）が有効な間は
+   「設定済み」として扱う。外した印（haifu-pw-off-v1）があるときだけ未設定 */
+if (!has) { var pwOffFlag = false; try { pwOffFlag = storeGet("haifu-pw-off-v1") === "1";} catch (e) {} if (!pwOffFlag) has = true; }
 var el = $("rgPwState");
 if (el) el.textContent = has? "現在：設定済み（次に開いたときから入力が必要です）": "現在：未設定（ロックなし）";
 var del = $("rgPwDelBtn");
@@ -13451,6 +13831,7 @@ for (var j = 0; j < formBtns.length; j++) {
 formBtns[j].addEventListener("click", function () {
 rgFormSys = this.getAttribute("data-rgform");
 rgSetSeg("rgFormSeg", "data-rgform", rgFormSys);
+rgApplyFormSys();
 });
 }
 $("rgPasteBtn").addEventListener("click", function () {
@@ -13469,7 +13850,7 @@ var reader = new FileReader();
 reader.onload = function () {
 var ok = false;
 try { ok = rgRegisterFromText(String(reader.result || ""));} catch (e) {}
-if (!ok) toast("読み取れませんでした。いあきゃらのテキストファイルか確認してください");
+if (!ok) toast("読み取れませんでした。いあきゃら／キャラッシュのテキストファイルか確認してください");
 };
 reader.onerror = function () { toast("ファイルを開けませんでした"); };
 reader.readAsText(f);
@@ -13569,6 +13950,8 @@ if (!window.__pwHashFor) { toast("この環境ではパスワードを設定で�
 var h = window.__pwHashFor(pw);
 if (!h.h &&!h.f) { toast("この環境ではパスワードを設定できませんでした"); return;}
 storeSet(RG_PW_KEY, JSON.stringify(h));
+try { window.localStorage.removeItem("haifu-pw-off-v1");} catch (e) {}
+try { delete storeMem["haifu-pw-off-v1"];} catch (e) {}
 $("rgPwNew").value = "";
 rgPwRefreshState();
 toast("パスワードを設定しました。次に開くときから必要になります");
@@ -13577,6 +13960,9 @@ $("rgPwDelBtn").addEventListener("click", function () {
 if (this.getAttribute("data-armed") === "1") {
 try { window.localStorage.removeItem(RG_PW_KEY);} catch (e) {}
 delete storeMem[RG_PW_KEY];
+/* 外した印を残す（次に開いたとき初期パスワードで再ロックしないため） */
+try { window.localStorage.setItem("haifu-pw-off-v1", "1");} catch (e) {}
+try { storeMem["haifu-pw-off-v1"] = "1";} catch (e) {}
 this.removeAttribute("data-armed");
 this.textContent = "パスワードを外す";
 rgPwRefreshState();
