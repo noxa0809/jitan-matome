@@ -9,7 +9,7 @@
          下の app-version を比べることで行う（version.json は使わない） -->
     <meta http-equiv="Cache-Control" content="no-cache" />
     <!-- 更新チェック用バージョン（JS側の APP_VERSION と必ず同じ値にすること） -->
-    <meta name="app-version" content="2026-12-05-u41" />
+    <meta name="app-version" content="2026-12-05-u42" />
     <!-- ホーム画面に追加したときはアプリとして全画面（standalone）で開く -->
     <!-- theme-color は JS の updateThemeColor が画面上部の見た目に合わせて書き換える（初期値は白基調用） -->
     <meta name="theme-color" id="metaThemeColor" content="#ffffff" />
@@ -4894,9 +4894,9 @@
         <button type="button" class="log-x" id="logImportClose" aria-label="閉じる">×</button>
       </div>
       <div class="import-body">
-        <p class="mini-note">ココフォリアのチャットログ（HTMLファイル）を選ぶか、ログの内容をそのまま貼り付けてください。HTMLファイルは複数選ぶこともでき、その場合は1つのログに合体して、発言が時系列順に並ぶように取り込みます。ダイス結果だけでなく、セリフや地の文も含めて全ての発言を取り込みます。メイン・雑談・情報・秘匿（HO1／HO2など）のチャンネルは、読むときに左上のメニューから切り替えられます。保存はこの端末の中だけです。</p>
+        <p class="mini-note">ココフォリアのチャットログ（HTMLファイル／JSONファイル）を選ぶか、ログの内容をそのまま貼り付けてください。ファイルは複数選ぶこともでき、その場合は1つのログに合体して、発言が時系列順に並ぶように取り込みます。JSONファイルには発言ごとの時刻が入っているので、複数を選ぶと時刻順にぴったり合体します。ダイス結果だけでなく、セリフや地の文も含めて全ての発言を取り込みます。メイン・雑談・情報・秘匿（HO1／HO2など）のチャンネルは、読むときに左上のメニューから切り替えられます。保存はこの端末の中だけです。</p>
         <div class="img-add-row">
-          <label class="img-add-btn">HTMLファイルを選ぶ<input type="file" id="logFile" accept=".html,.htm,.txt,text/html,text/plain" multiple hidden></label>
+          <label class="img-add-btn">HTML／JSONファイルを選ぶ<input type="file" id="logFile" accept=".html,.htm,.txt,.json,text/html,text/plain,application/json" multiple hidden></label>
           <span class="mini-note" id="logFileName"></span>
         </div>
         <textarea id="logPaste" class="lines-input" rows="10" placeholder="ここにログを貼り付け"></textarea>
@@ -5233,8 +5233,26 @@
             取得できない環境では何もしない。公開は index.html だけを
             置く形なので、別ファイル（version.json 等）は使わない。
          ================================================================ */
-      var APP_VERSION = "2026-12-05-u41";
-      /* 今回（u41）の内容：ココフォリアのログを複数HTMLで合体して
+      var APP_VERSION = "2026-12-05-u42";
+      /* 今回（u42）の内容：ココフォリアのログ取り込みで、JSON形式の
+         書き出し（{messages:[{name, color, text, type, extend,
+         channel, channelName, createdAt, iconImage}], images:{...}}）
+         も取り込めるようにした（個人用と同じ内容）。JSONには発言
+         ごとの正確な時刻（createdAt・ミリ秒）が入っているので、
+         複数のJSONを選ぶと時刻順にぴったり合体する（HTMLとの
+         混在も、時刻が取れた分は同じ土俵で並ぶ）。チャンネルは
+         channelName（無ければ channel）をタブとして使い、今の
+         ビューアのチャンネル分けに合わせる。ダイスの発言は
+         text と extend.roll.result を空白でつないで、HTML版と
+         同じ見た目（例「10d100 (10D100) ＞ 522[...] ＞ 522」）に
+         する。保存形式（[タブ,名前,色,本文]）は今までどおりで
+         再登録は不要。HTMLの取り込みの動きは変えていない。
+         ファイル選択では .json も選べるようにし、取り込み画面の
+         説明文とボタン文言にJSON対応を追記した。
+         お知らせは出さない（APP_UPDATE_NOTES は u35 の確定2文の
+         まま、新しい文は足さない）。版番号だけのマイナー
+         アップデート。 */
+      /* 前回（u41）の内容：ココフォリアのログを複数HTMLで合体して
          取り込んだとき、発言が時系列で混ざらずファイルごとの塊の
          まま並んでしまう問題を直した。原因は、書き出し形式によって
          時刻の置き場所が違い、従来の拾い方では時刻が1件も取れず、
@@ -12123,8 +12141,48 @@
         return t || "タブなし";
       }
       function isSecretTab(tab) { return channelKeyOf(tab) === "secret"; }
+      /* ココフォリアのJSON書き出し（{messages:[...]} 形式）を読み取る。
+         HTMLと違い発言ごとに正確な時刻（createdAt・ミリ秒）が入って
+         いるので、そのまま time に載せれば、複数ファイルを合体した
+         ときに時刻順へぴったり並ぶ。チャンネルは channelName（無ければ
+         channel）を使い、ビューアのチャンネル分け（メイン／雑談／
+         情報／秘匿）にそのまま合わせる。ダイスの発言は、入力した
+         コマンド（text）と結果（extend.roll.result）を空白でつないで、
+         HTML版の本文（例「10d100 (10D100) ＞ 522[...] ＞ 522」）と
+         同じ見た目にする。JSON形式でなければ null を返し、呼び出し側は
+         今までどおりHTML／テキストとして読み取る */
+      function parseCcoJsonLog(text) {
+        var s = String(text == null ? "" : text).replace(/^\s+/, "");
+        if (s.charAt(0) !== "{") return null;
+        var data = null;
+        try { data = JSON.parse(s); } catch (e) { return null; }
+        if (!data || !(data.messages instanceof Array)) return null;
+        var out = [];
+        data.messages.forEach(function (m) {
+          if (!m || typeof m !== "object") return;
+          var body = String(m.text == null ? "" : m.text);
+          var roll = m.extend && m.extend.roll;
+          if (roll && roll.result) {
+            body = body ? body + " " + String(roll.result) : String(roll.result);
+          }
+          body = body.replace(/\r\n/g, "\n").replace(/[ \t]+\n/g, "\n").replace(/\n[ \t]+/g, "\n").trim();
+          var t = m.createdAt;
+          if (typeof t === "string" && /^\d+$/.test(t)) t = parseInt(t, 10);
+          out.push({
+            tab: normalizeTab(m.channelName || m.channel || ""),
+            name: String(m.name == null ? "" : m.name).trim(),
+            color: String(m.color == null ? "" : m.color),
+            text: body,
+            time: (typeof t === "number" && isFinite(t)) ? t : null
+          });
+        });
+        return out.filter(function (m2) { return m2.text || m2.name; });
+      }
       function parseCcoLog(text) {
         text = String(text == null ? "" : text);
+        /* JSON書き出しならそちらで読み取る（HTMLの読み取りは今までどおり） */
+        var jsonMsgs = parseCcoJsonLog(text);
+        if (jsonMsgs) return jsonMsgs;
         var msgs = [];
         /* 要素内のテキストを、<br> を改行として保ちながら取り出す */
         var elText = function (el) {
@@ -12416,7 +12474,7 @@
         var t = logImportTarget;
         if (!t) return;
         if (!msgs.length) {
-          toast("ログを読み取れませんでした。ココフォリアのログHTMLか、発言のテキストを入れてください");
+          toast("ログを読み取れませんでした。ココフォリアのログHTML／JSONか、発言のテキストを入れてください");
           return;
         }
         if (t.standId) {
