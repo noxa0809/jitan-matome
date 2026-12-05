@@ -9,7 +9,7 @@
          下の app-version を比べることで行う（version.json は使わない） -->
     <meta http-equiv="Cache-Control" content="no-cache" />
     <!-- 更新チェック用バージョン（JS側の APP_VERSION と必ず同じ値にすること） -->
-    <meta name="app-version" content="2026-12-05-u42" />
+    <meta name="app-version" content="2026-12-05-u43" />
     <!-- ホーム画面に追加したときはアプリとして全画面（standalone）で開く -->
     <!-- theme-color は JS の updateThemeColor が画面上部の見た目に合わせて書き換える（初期値は白基調用） -->
     <meta name="theme-color" id="metaThemeColor" content="#ffffff" />
@@ -4894,7 +4894,7 @@
         <button type="button" class="log-x" id="logImportClose" aria-label="閉じる">×</button>
       </div>
       <div class="import-body">
-        <p class="mini-note">ココフォリアのチャットログ（HTMLファイル／JSONファイル）を選ぶか、ログの内容をそのまま貼り付けてください。ファイルは複数選ぶこともでき、その場合は1つのログに合体して、発言が時系列順に並ぶように取り込みます。JSONファイルには発言ごとの時刻が入っているので、複数を選ぶと時刻順にぴったり合体します。ダイス結果だけでなく、セリフや地の文も含めて全ての発言を取り込みます。メイン・雑談・情報・秘匿（HO1／HO2など）のチャンネルは、読むときに左上のメニューから切り替えられます。保存はこの端末の中だけです。</p>
+        <p class="mini-note">ココフォリアのチャットログ（HTMLファイル／JSONファイル）を選ぶか、ログの内容をそのまま貼り付けてください。ファイルは複数選ぶこともでき、その場合は1つのログに合体して、発言が時系列順に並ぶように取り込みます。JSONファイルには発言ごとの時刻が入っているので、複数を選ぶと時刻順にぴったり合体します。時刻の入っていないHTML同士の場合は、各ファイルの進み具合に合わせて発言を混ぜて合体します。ダイス結果だけでなく、セリフや地の文も含めて全ての発言を取り込みます。メイン・雑談・情報・秘匿（HO1／HO2など）のチャンネルは、読むときに左上のメニューから切り替えられます。保存はこの端末の中だけです。</p>
         <div class="img-add-row">
           <label class="img-add-btn">HTML／JSONファイルを選ぶ<input type="file" id="logFile" accept=".html,.htm,.txt,.json,text/html,text/plain,application/json" multiple hidden></label>
           <span class="mini-note" id="logFileName"></span>
@@ -5233,8 +5233,23 @@
             取得できない環境では何もしない。公開は index.html だけを
             置く形なので、別ファイル（version.json 等）は使わない。
          ================================================================ */
-      var APP_VERSION = "2026-12-05-u42";
-      /* 今回（u42）の内容：ココフォリアのログ取り込みで、JSON形式の
+      var APP_VERSION = "2026-12-05-u43";
+      /* 今回（u43）の内容：ココフォリアのログを複数ファイルで
+         合体して取り込むとき、時刻が1つも取れないファイル同士
+         （時刻の書かれていないHTMLなど）でも、ファイルごとの
+         塊にならず発言が混ざるようにした。各ファイルの中での
+         進み具合（全体の中の位置の割合）に合わせて、発言を
+         交互に差し込む形で合体する（ぴったりな時系列には
+         ならない）。時刻が取れる場合は今までどおり時刻順を
+         優先し、時刻の取れないファイルが混ざっているときは
+         その発言を進み具合に合わせて、時刻の取れた発言の
+         時間範囲の中へ差し込む。JSONの複数選択・時刻順に
+         ぴったり合体する動きは今までどおり。取り込み画面の
+         説明文にも、時刻の無いHTML同士の混ぜ方を追記した。
+         お知らせは出さない（APP_UPDATE_NOTES は u35 の確定2文の
+         まま、新しい文は足さない）。版番号だけのマイナー
+         アップデート。 */
+      /* 前回（u42）の内容：ココフォリアのログ取り込みで、JSON形式の
          書き出し（{messages:[{name, color, text, type, extend,
          channel, channelName, createdAt, iconImage}], images:{...}}）
          も取り込めるようにした（個人用と同じ内容）。JSONには発言
@@ -12424,8 +12439,12 @@
          時刻が無い発言は、そのファイルで最初に付いた時刻を引き
          継ぐ）。「日付つき」と「時刻だけ」が混ざっている場合は、
          時刻だけの方に日付つき側の日付を補ってから比べる。
-         時刻が付いた発言が1つも無い場合は並べ替えず、選んだ
-         ファイルの順にそのままつなぐ */
+         時刻が1つも取れないファイル（時刻の書かれていないHTML
+         など）の発言は、そのファイルの中での進み具合（全体の
+         中の位置の割合）に合わせて、時刻の取れた発言の時間範囲の
+         中へ差し込む。どのファイルからも時刻が取れなかった場合は、
+         進み具合の割合順に並べてファイル同士を交互に差し込む
+         （ぴったりではないが、ファイルごとの塊にはならない） */
       function mergeLogMsgs(listOfMsgs) {
         var tagged = [], hasTime = false, seq = 0;
         listOfMsgs.forEach(function (arr) {
@@ -12433,9 +12452,12 @@
           arr.forEach(function (m) {
             if (typeof m.time === "number" && first == null) first = m.time;
           });
-          arr.forEach(function (m) {
+          arr.forEach(function (m, mi) {
             if (typeof m.time === "number") { last = m.time; hasTime = true; }
-            tagged.push({ m: m, t: last != null ? last : first, seq: seq++ });
+            tagged.push({
+              m: m, t: last != null ? last : first, seq: seq++,
+              ratio: arr.length > 1 ? mi / (arr.length - 1) : 0
+            });
           });
         });
         if (hasTime) {
@@ -12456,10 +12478,32 @@
               if (x.t != null && x.t < 86400000) x.t = base + x.t;
             });
           }
+          /* 時刻の取れなかったファイルの発言（t が空のままのもの）は、
+             進み具合に合わせて全体の時間範囲の中へばらまく
+             （先頭に塊で固まらないように） */
+          var minT = null, maxT = null;
+          tagged.forEach(function (x) {
+            if (x.t == null) return;
+            if (minT == null || x.t < minT) minT = x.t;
+            if (maxT == null || x.t > maxT) maxT = x.t;
+          });
+          if (minT != null) {
+            tagged.forEach(function (x) {
+              if (x.t == null) x.t = minT + x.ratio * (maxT - minT);
+            });
+          }
           tagged.sort(function (a, b) {
             var ta = a.t == null ? -Infinity : a.t;
             var tb = b.t == null ? -Infinity : b.t;
             if (ta !== tb) return ta - tb;
+            return a.seq - b.seq;
+          });
+        } else {
+          /* どのファイルからも時刻が取れなかった場合：ファイル
+             ごとの進み具合（割合）の順に並べ、ファイル同士の発言が
+             交互に差し込まれる形で合体する */
+          tagged.sort(function (a, b) {
+            if (a.ratio !== b.ratio) return a.ratio - b.ratio;
             return a.seq - b.seq;
           });
         }
