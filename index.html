@@ -9,7 +9,7 @@
          下の app-version を比べることで行う（version.json は使わない） -->
     <meta http-equiv="Cache-Control" content="no-cache" />
     <!-- 更新チェック用バージョン（JS側の APP_VERSION と必ず同じ値にすること） -->
-    <meta name="app-version" content="2026-12-04-u38" />
+    <meta name="app-version" content="2026-12-04-u39" />
     <!-- ホーム画面に追加したときはアプリとして全画面（standalone）で開く -->
     <!-- theme-color は JS の updateThemeColor が画面上部の見た目に合わせて書き換える（初期値は白基調用） -->
     <meta name="theme-color" id="metaThemeColor" content="#ffffff" />
@@ -4882,9 +4882,9 @@
         <button type="button" class="log-x" id="logImportClose" aria-label="閉じる">×</button>
       </div>
       <div class="import-body">
-        <p class="mini-note">ココフォリアのチャットログ（HTMLファイル）を選ぶか、ログの内容をそのまま貼り付けてください。ダイス結果だけでなく、セリフや地の文も含めて全ての発言を取り込みます。メイン・雑談・情報・秘匿（HO1／HO2など）のチャンネルは、読むときに左上のメニューから切り替えられます。保存はこの端末の中だけです。</p>
+        <p class="mini-note">ココフォリアのチャットログ（HTMLファイル）を選ぶか、ログの内容をそのまま貼り付けてください。HTMLファイルは複数選ぶこともでき、その場合は1つのログに合体して、発言が時系列順に並ぶように取り込みます。ダイス結果だけでなく、セリフや地の文も含めて全ての発言を取り込みます。メイン・雑談・情報・秘匿（HO1／HO2など）のチャンネルは、読むときに左上のメニューから切り替えられます。保存はこの端末の中だけです。</p>
         <div class="img-add-row">
-          <label class="img-add-btn">HTMLファイルを選ぶ<input type="file" id="logFile" accept=".html,.htm,.txt,text/html,text/plain" hidden></label>
+          <label class="img-add-btn">HTMLファイルを選ぶ<input type="file" id="logFile" accept=".html,.htm,.txt,text/html,text/plain" multiple hidden></label>
           <span class="mini-note" id="logFileName"></span>
         </div>
         <textarea id="logPaste" class="lines-input" rows="10" placeholder="ここにログを貼り付け"></textarea>
@@ -5220,8 +5220,17 @@
             取得できない環境では何もしない。公開は index.html だけを
             置く形なので、別ファイル（version.json 等）は使わない。
          ================================================================ */
-      var APP_VERSION = "2026-12-04-u38";
-      /* 今回（u38）の内容：設定の「ホーム画面の背景」で、「表示位置を
+      var APP_VERSION = "2026-12-04-u39";
+      /* 今回（u39）の内容：ココフォリアのログ取り込みで、HTML
+         ファイルを複数選んで1つのログに合体して取り込めるように
+         した（個人用と同じ内容）。合体するときは、発言に含まれる
+         時刻をもとに時系列順へ並べ替える（時刻が取れない場合は、
+         選んだファイルの順にそのままつなぐ）。ファイルが1つの
+         ときと、貼り付けで取り込むときの動きは今までどおり。
+         お知らせは出さない（APP_UPDATE_NOTES は u35 の確定2文の
+         まま、新しい文は足さない）。版番号だけのマイナー
+         アップデート。 */
+      /* 前回（u38）の内容：設定の「ホーム画面の背景」で、「表示位置を
          調整する（縦画面）」ボタンの下にあった説明文（「画像を選ぶと、
          縦画面で見せたい範囲を決める画面が開きます。横画面では今まで
          どおり中央に表示されます。」）を削除した。文だけの削除で、
@@ -12009,6 +12018,44 @@
           }
           return (clone.textContent || "").replace(/^\s*[:：]\s*/, "").trim();
         };
+        /* 発言の時刻を取り出す（複数ファイル合体時の時系列並べ替え用）。
+           日時らしい文字列を数値キーに変える。日付があればその日時の
+           値、時刻だけならその日の経過ミリ秒にする。取れなければ null */
+        var parseTimeVal = function (str) {
+          if (str == null) return null;
+          var s = String(str).trim();
+          if (!s) return null;
+          var m = s.match(/(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})(?:[T\s]+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?/);
+          if (m) return new Date(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0)).getTime();
+          m = s.match(/(\d{4})年\s*(\d{1,2})月\s*(\d{1,2})日\s*(\d{1,2})時\s*(\d{1,2})分(?:\s*(\d{1,2})秒)?/);
+          if (m) return new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)).getTime();
+          m = s.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+          if (m) return (+m[1]) * 3600000 + (+m[2]) * 60000 + (+(m[3] || 0)) * 1000;
+          var dp = Date.parse(s);
+          return isNaN(dp) ? null : dp;
+        };
+        /* 発言要素そのものや、その中にある時刻表示の要素から時刻を拾う */
+        var timeOfEl = function (el) {
+          if (!el) return null;
+          try {
+            var v = parseTimeVal(el.getAttribute && (el.getAttribute("datetime") || el.getAttribute("data-time") || el.getAttribute("data-timestamp") || el.getAttribute("data-date") || el.getAttribute("title")));
+            if (v != null) return v;
+            if (el.querySelectorAll) {
+              var all = el.querySelectorAll("*");
+              for (var ti = 0; ti < all.length; ti++) {
+                var aEl = all[ti];
+                var attrT = aEl.getAttribute ? (aEl.getAttribute("datetime") || aEl.getAttribute("data-time") || aEl.getAttribute("data-timestamp")) : null;
+                var cn = aEl.className;
+                cn = String(cn && cn.baseVal !== undefined ? cn.baseVal : (cn || ""));
+                if (aEl.tagName === "TIME" || attrT || /(^|[-_\s])(time|date|timestamp|datetime)([-_\s]|$)/i.test(cn)) {
+                  v = parseTimeVal(attrT || aEl.textContent);
+                  if (v != null) return v;
+                }
+              }
+            }
+          } catch (e) {}
+          return null;
+        };
         /* 1発言分の要素（p 等）から {tab, name, color, text} を取り出す。
            ココフォリア標準形式は span×3（[タブ]／名前／本文）だが、span の数が
            違う書き出しや、地の文のような名前なし発言も落とさないよう複数の型で拾う */
@@ -12071,7 +12118,7 @@
                 var contentEl = item.querySelector(".message-content-text");
                 var mbody = contentEl ? elText(contentEl) : "";
                 mbody = mbody.replace(/\r\n/g, "\n").replace(/[ \t]+\n/g, "\n").replace(/\n[ \t]+/g, "\n").trim();
-                if (mbody || mname) msgs.push({ tab: normalizeTab(mtab), name: mname, color: mcolor, text: mbody });
+                if (mbody || mname) msgs.push({ tab: normalizeTab(mtab), name: mname, color: mcolor, text: mbody, time: timeOfEl(item) });
               }
             }
             if (!msgs.length) {
@@ -12079,7 +12126,7 @@
               if (!ps.length) ps = doc.querySelectorAll("div");
               for (var i = 0; i < ps.length; i++) {
                 var mm = parseEl(ps[i]);
-                if (mm.text || mm.name) msgs.push(mm);
+                if (mm.text || mm.name) { mm.time = timeOfEl(ps[i]); msgs.push(mm); }
               }
             }
           } catch (e) {}
@@ -12107,9 +12154,40 @@
         return msgs.filter(function (m2) { return m2.text || m2.name; });
       }
       function finishLogImport(text) {
+        completeLogImport(parseCcoLog(text));
+      }
+      /* 複数ファイルの合体：ファイルごとに読み取った発言を1つに
+         まとめ、時刻順（時系列）に並べ替える。時刻の無い発言は、
+         同じファイル内で直前に出た発言の時刻を引き継いで並べる。
+         時刻が付いた発言が1つも無い場合は並べ替えず、選んだ
+         ファイルの順にそのままつなぐ */
+      function mergeLogMsgs(listOfMsgs) {
+        var tagged = [], hasTime = false, seq = 0;
+        listOfMsgs.forEach(function (arr) {
+          var last = null;
+          arr.forEach(function (m) {
+            if (typeof m.time === "number") { last = m.time; hasTime = true; }
+            tagged.push({ m: m, t: last, seq: seq++ });
+          });
+        });
+        if (hasTime) {
+          tagged.sort(function (a, b) {
+            var ta = a.t == null ? -Infinity : a.t;
+            var tb = b.t == null ? -Infinity : b.t;
+            if (ta !== tb) return ta - tb;
+            return a.seq - b.seq;
+          });
+        }
+        return tagged.map(function (x) { return x.m; });
+      }
+      function finishMergedLogImport(texts) {
+        var listOf = [];
+        texts.forEach(function (tx) { listOf.push(parseCcoLog(tx)); });
+        completeLogImport(mergeLogMsgs(listOf));
+      }
+      function completeLogImport(msgs) {
         var t = logImportTarget;
         if (!t) return;
-        var msgs = parseCcoLog(text);
         if (!msgs.length) {
           toast("ログを読み取れませんでした。ココフォリアのログHTMLか、発言のテキストを入れてください");
           return;
@@ -12145,7 +12223,28 @@
         openLogViewer(t.order, t.kind, t.title);
       }
       function doLogImport() {
-        var f = $("logFile").files && $("logFile").files[0];
+        var files = $("logFile").files;
+        if (files && files.length > 1) {
+          /* 複数ファイル：全部読み込んでから、時系列に合体して取り込む */
+          var texts = new Array(files.length);
+          var remain = files.length, failed = false;
+          for (var fi = 0; fi < files.length; fi++) {
+            (function (idx) {
+              var rd = new FileReader();
+              rd.onload = function () {
+                texts[idx] = String(rd.result || "");
+                remain--;
+                if (remain === 0 && !failed) finishMergedLogImport(texts);
+              };
+              rd.onerror = function () {
+                if (!failed) { failed = true; toast("ファイルを読み込めませんでした"); }
+              };
+              rd.readAsText(files[idx]);
+            })(fi);
+          }
+          return;
+        }
+        var f = files && files[0];
         if (f) {
           var rd = new FileReader();
           rd.onload = function () { finishLogImport(String(rd.result || "")); };
@@ -12484,8 +12583,11 @@
         $("logImportCancel").addEventListener("click", closeLogImport);
         $("logImportDo").addEventListener("click", doLogImport);
         $("logFile").addEventListener("change", function () {
-          var f = this.files && this.files[0];
-          $("logFileName").textContent = f ? f.name : "";
+          var fs = this.files;
+          if (!fs || !fs.length) { $("logFileName").textContent = ""; return; }
+          $("logFileName").textContent = fs.length > 1
+            ? fs[0].name + " ほか " + (fs.length - 1) + " 件（合体して取り込みます）"
+            : fs[0].name;
         });
         document.addEventListener("keydown", function (e) {
           if (e.key !== "Escape") return;
