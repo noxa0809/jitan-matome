@@ -9,7 +9,7 @@
          下の app-version を比べることで行う（version.json は使わない） -->
     <meta http-equiv="Cache-Control" content="no-cache" />
     <!-- 更新チェック用バージョン（JS側の APP_VERSION と必ず同じ値にすること） -->
-    <meta name="app-version" content="2026-12-04-u39" />
+    <meta name="app-version" content="2026-12-05-u41" />
     <!-- ホーム画面に追加したときはアプリとして全画面（standalone）で開く -->
     <!-- theme-color は JS の updateThemeColor が画面上部の見た目に合わせて書き換える（初期値は白基調用） -->
     <meta name="theme-color" id="metaThemeColor" content="#ffffff" />
@@ -2428,6 +2428,18 @@
         .dtabs.dtabs-many button { flex: 1 1 30%; min-width: 0; }
       }
       .dpanel > section.block:first-child { margin-top: 22px; }
+      /* ---------- ギャラリー（枠なしで写真だけをタイル状に並べる） ---------- */
+      .gal-grid {
+        display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; margin-top: 12px;
+      }
+      .gal-item { position: relative; aspect-ratio: 1 / 1; overflow: hidden; background: var(--surface2); }
+      .gal-item img { width: 100%; height: 100%; object-fit: cover; display: block; cursor: zoom-in; }
+      .gal-del {
+        position: absolute; top: 4px; right: 4px; width: 26px; height: 26px;
+        border: none; border-radius: 50%; background: rgba(43, 63, 73, .72); color: #fff;
+        font-size: 15px; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center;
+        padding: 0; -webkit-tap-highlight-color: transparent;
+      }
       .radar-wrap { display: flex; justify-content: center; margin-top: 10px; }
       .radar-wrap svg { max-width: 100%; height: auto; }
       .mini-note { font-size: 12px; color: var(--muted); margin: 6px 2px 10px; }
@@ -4967,7 +4979,7 @@
       window.__bigOK = false;
       window.__bigPut = null;
       window.__startHaifu = function () {
-        var BIG = ["haifu-imgs-v1", "haifu-bgimg-v1", "haifu-bghist-v1", "haifu-logs-v1"];
+        var BIG = ["haifu-imgs-v1", "haifu-bgimg-v1", "haifu-bghist-v1", "haifu-logs-v1", "haifu-gallery-v1"];
         var started = false;
         function startMain() {
           if (started) return;
@@ -5118,7 +5130,7 @@
          容量オーバー（QuotaExceededError）は「壊れた」とは扱わず、
          その回の保存だけ失敗として呼び出し側に返す（読み取りや他の
          小さな保存まで巻き込んで止めない） */
-      var BIG_STORE_KEYS = { "haifu-imgs-v1": 1, "haifu-bgimg-v1": 1, "haifu-bghist-v1": 1, "haifu-logs-v1": 1 };
+      var BIG_STORE_KEYS = { "haifu-imgs-v1": 1, "haifu-bgimg-v1": 1, "haifu-bghist-v1": 1, "haifu-logs-v1": 1, "haifu-gallery-v1": 1 };
       function isBigKey(key) { return !!BIG_STORE_KEYS[key]; }
       function isQuotaErr(e) {
         return !!e && (e.name === "QuotaExceededError" || e.name === "NS_ERROR_DOM_QUOTA_REACHED" || e.code === 22 || e.code === 1014);
@@ -5159,6 +5171,7 @@
          形式は従来どおり） */
       var CUST_KEY = "haifu-custom-v1";
       var IMGS_KEY = "haifu-imgs-v1";
+      var GAL_KEY = "haifu-gallery-v1";
       var BGIMG_KEY = "haifu-bgimg-v1";
       var LOGS_KEY = "haifu-logs-v1";
       var MARKS_KEY = "haifu-logmarks-v1";
@@ -5220,8 +5233,44 @@
             取得できない環境では何もしない。公開は index.html だけを
             置く形なので、別ファイル（version.json 等）は使わない。
          ================================================================ */
-      var APP_VERSION = "2026-12-04-u39";
-      /* 今回（u39）の内容：ココフォリアのログ取り込みで、HTML
+      var APP_VERSION = "2026-12-05-u41";
+      /* 今回（u41）の内容：ココフォリアのログを複数HTMLで合体して
+         取り込んだとき、発言が時系列で混ざらずファイルごとの塊の
+         まま並んでしまう問題を直した。原因は、書き出し形式によって
+         時刻の置き場所が違い、従来の拾い方では時刻が1件も取れず、
+         並べ替え自体が走っていなかったこと。時刻の拾い方を広げた
+         （属性の種類を追加、クラス名は区切りなしでも time／date を
+         含めば対象に、クラスに手がかりが無い見出し要素や素の
+         テキストの日付・時刻も拾う、日付だけ／時刻だけが別要素に
+         分かれている場合は組み合わせる、数字だけのエポック値にも
+         対応）。あわせて合体側も直した：ファイル先頭の時刻なし発言
+         が先頭へ飛ばず、そのファイルで最初の時刻を引き継ぐ／
+         「日付つき」と「時刻だけ」が混ざる場合は日付を補ってから
+         比べる。単体ファイル・貼り付け取り込みの動きは今までどおり。
+         あわせて、キャラ詳細「メモ・記録」タブの「ホームのセリフ」
+         設定欄を、タブの一番下（シナリオ・記録の後）へ移した
+         （今まではメモ・設定とシナリオ・記録の間にあった。欄の
+         中身・保存の仕組みは今までどおりで、data-scenwrap の外に
+         置くためシナリオ側の再描画で入力内容が消えることもない）。
+         ホーム画面でのセリフの表示位置は変更していない。
+         お知らせは出さない（APP_UPDATE_NOTES は u35 の確定2文の
+         まま、新しい文は足さない）。版番号だけのマイナー
+         アップデート。 */
+      /* 前回（u40）の内容：キャラ詳細のタブ構成を変更した。
+         (1) 「メモ・設定」と「シナリオ・記録」を1つのタブ
+         「メモ・記録」にまとめた（中身は両方とも今までどおり全部
+         入っている。シナリオ側の再描画は refreshPanel4 が
+         data-scenwrap の中だけを描き直す）。
+         (2) 空いた位置に「ギャラリー」タブを追加した。キャラごとに
+         別途描いたイラストなどの画像を、端末からファイルを選んで
+         追加でき、枠や装飾なしで写真だけがタイル状に並ぶ。
+         タップで拡大表示、右上の×で1枚ずつ削除できる。
+         保存先は追加画像と同じ大きな保存場所（IndexedDB）の
+         新しいキー haifu-gallery-v1 で、再登録なしで残る。
+         お知らせは出さない（APP_UPDATE_NOTES は u35 の確定2文の
+         まま、新しい文は足さない）。版番号だけのマイナー
+         アップデート。 */
+      /* 前回（u39）の内容：ココフォリアのログ取り込みで、HTML
          ファイルを複数選んで1つのログに合体して取り込めるように
          した（個人用と同じ内容）。合体するときは、発言に含まれる
          時刻をもとに時系列順へ並べ替える（時刻が取れない場合は、
@@ -5597,6 +5646,7 @@
       } catch (e) {}
       var custAll = loadJSON(CUST_KEY);
       var imgsAll = loadJSON(IMGS_KEY);
+      var galleryAll = loadJSON(GAL_KEY);
       var bgimgAll = loadJSON(BGIMG_KEY);
       var logsAll = loadJSON(LOGS_KEY);
       var marksAll = loadJSON(MARKS_KEY);
@@ -5796,6 +5846,8 @@
         return true;
       }
       function extraImages(order) { return imgsAll[order] || []; }
+      /* ギャラリーの画像（キャラごとに端末へ保存。立ち絵・アイコンとは別の置き場） */
+      function galleryImages(order) { return galleryAll[order] || []; }
       function allImages(c) { return (c.icons || []).concat(extraImages(c.order)); }
       /* アイコンとして登録されている画像（srcの配列）。判定は「何枚目か」
          ではなく「アイコンとして登録されたかどうか（役割）」で行う：
@@ -7320,7 +7372,7 @@
       var EMO_ABILITIES = ["身体", "器用", "精神", "五感", "知力", "魅力", "社会", "運勢"];
       var SKILL_CATS = ["戦闘技能", "探索技能", "行動技能", "交渉技能", "知識技能"];
 
-      /* ---------- detail（タブ分け：プロフィール／技能・所持品／メモ・設定／シナリオ・記録） ---------- */
+      /* ---------- detail（タブ分け：プロフィール／技能・所持品／メモ・記録／ギャラリー） ---------- */
       var detailTab = 1;
       var detailOrder = null;
       /* 技能カテゴリの開閉状態（最初は全部閉じている： "order:カテゴリ名" → true のものだけ開く） */
@@ -8468,7 +8520,7 @@
         return html;
       }
 
-      /* ---------- タブ3：メモ・設定・ホームのセリフ ---------- */
+      /* ---------- タブ3：メモ・設定（ホームのセリフ欄はタブの一番下に別置き） ---------- */
       /* メモ本文を［ ］（半角 [ ]・【 】も）だけの行で区切って、小見出し付きの塊に分ける。
          見出しより前の本文は title:"" の塊になる */
       function splitBracketSections(text) {
@@ -8619,12 +8671,18 @@
           parseEntries(kn, true).forEach(function (e) { html += plainEntryHTML(e); });
           html += "</section>";
         }
+        return html;
+      }
+      /* ホームのセリフ設定欄：「メモ・記録」タブの一番下（シナリオ・記録
+         の後）に置くため、detailPanel3 本体からは切り離してある。
+         data-scenwrap の外に置くので、シナリオ側の再描画
+         （refreshPanel4）で入力途中の内容が消えることもない */
+      function homeLinesSectionHTML(c) {
         var cust = getCust(c.order);
-        html += '<section class="block"><h2 class="sec">ホームのセリフ</h2>'
+        return '<section class="block"><h2 class="sec">ホームのセリフ</h2>'
           + '<p class="mini-note">1行に1つずつ書いてください。ホームでこのキャラをタップすると、書いた順番に吹き出しで表示されます。空っぽにすると、メモから自動で拾うセリフに戻ります。</p>'
           + '<textarea class="lines-input" id="linesInput" rows="5" placeholder="例：行こう、調査開始だ">' + esc((cust.lines || []).join("\n")) + "</textarea>"
           + '<div class="img-add-row"><button type="button" class="entry-btn filled" id="linesSave">セリフを保存</button></div></section>';
-        return html;
       }
 
       /* ---------- タブ：バックストーリー（7版のみ・小見出しごとに表示） ---------- */
@@ -8782,13 +8840,34 @@
         return html;
       }
       function refreshPanel4(c) {
-        var p = $("detailBody").querySelector('[data-panel="4"]');
+        /* シナリオ・記録は「メモ・記録」タブ（パネル3）の中の
+           data-scenwrap 部分だけを描き直す（メモ側の入力途中の内容を
+           巻き込まないため） */
+        var p = $("detailBody").querySelector('[data-scenwrap]');
         if (p) {
           var snap = scrollSnapshot();
           p.innerHTML = detailPanel4(c);
           bindEntryActions(p, function () { refreshPanel4(c); });
           scrollRestore(snap);
         }
+      }
+      /* ---------- タブ：ギャラリー（キャラごとのイラスト置き場） ---------- */
+      function detailPanelGallery(c) {
+        var arr = galleryImages(c.order);
+        var html = '<section class="block"><h2 class="sec">ギャラリー</h2>'
+          + '<div class="img-add-row" style="margin-top:2px"><label class="img-add-btn">＋ 画像を追加<input type="file" id="galAddInput" accept="image/*" multiple hidden></label></div>';
+        if (arr.length) {
+          html += '<div class="gal-grid">';
+          arr.forEach(function (u, i) {
+            html += '<div class="gal-item"><img src="' + esc(u) + '" alt="' + esc(c.name) + 'のギャラリー画像' + (i + 1) + '" loading="lazy" data-galview="' + i + '">'
+              + '<button type="button" class="gal-del" data-galdel="' + i + '" aria-label="ギャラリー画像' + (i + 1) + 'を削除">×</button></div>';
+          });
+          html += "</div>";
+        } else {
+          html += '<p class="mini-note">まだ画像がありません。「＋ 画像を追加」から、このキャラのイラストなどを端末から追加できます。</p>';
+        }
+        html += "</section>";
+        return html;
       }
       /* セッションタブの展開パネル用（同じエントリ部品を使う） */
       function sessionEntriesHTML(c) {
@@ -8860,6 +8939,9 @@
         var c = null;
         CHARACTERS.forEach(function (x) { if (x.order === order) c = x; });
         if (!c) return;
+        /* 旧タブ番号（4＝シナリオ・記録）が残っていたら、統合先の
+           「メモ・記録」（3）に寄せる */
+        if (detailTab === 4) detailTab = 3;
         if (push !== false) {
           if (currentView !== "detail") detailReturn = currentView;
           if (currentView === "list") listScroll = Math.max(window.scrollY || 0, $("listView").scrollTop || 0);
@@ -8926,15 +9008,15 @@
           + '<span id="setHomeLabel">ホームに配置する</span></button>'
           + "</div></div>";
 
-        // tabs（7版のときだけ「バックストーリー」タブがメモ・設定の次に増える）
+        // tabs（7版のときだけ「バックストーリー」タブがメモ・記録の次に増える）
         var isCoc7 = sysOf(c) === "coc7";
         var tabsDef = [
           { n: 1, label: "プロフィール" },
           { n: 2, label: "技能・所持品" },
-          { n: 3, label: "メモ・設定" }
+          { n: 3, label: "メモ・記録" }
         ];
         if (isCoc7) tabsDef.push({ n: 5, label: "バックストーリー" });
-        tabsDef.push({ n: 4, label: "シナリオ・記録" });
+        tabsDef.push({ n: 6, label: "ギャラリー" });
         html += '<div class="dtabs' + (tabsDef.length > 4 ? " dtabs-many" : "") + '" role="tablist" aria-label="詳細の切り替え">';
         tabsDef.forEach(function (t) {
           html += '<button type="button" role="tab" data-dtab="' + t.n + '"' + (detailTab === t.n ? ' class="active"' : "") + ">" + t.label + "</button>";
@@ -8942,9 +9024,9 @@
         html += "</div>"
           + '<div class="dpanel" data-panel="1"' + (detailTab === 1 ? "" : ' style="display:none"') + ">" + detailPanel1(c) + "</div>"
           + '<div class="dpanel" data-panel="2"' + (detailTab === 2 ? "" : ' style="display:none"') + ">" + detailPanel2(c) + "</div>"
-          + '<div class="dpanel" data-panel="3"' + (detailTab === 3 ? "" : ' style="display:none"') + ">" + detailPanel3(c) + "</div>"
+          + '<div class="dpanel" data-panel="3"' + (detailTab === 3 ? "" : ' style="display:none"') + ">" + detailPanel3(c) + '<div data-scenwrap>' + detailPanel4(c) + "</div>" + homeLinesSectionHTML(c) + "</div>"
           + (isCoc7 ? '<div class="dpanel" data-panel="5"' + (detailTab === 5 ? "" : ' style="display:none"') + ">" + detailPanelBs(c) + "</div>" : "")
-          + '<div class="dpanel" data-panel="4"' + (detailTab === 4 ? "" : ' style="display:none"') + ">" + detailPanel4(c) + "</div>";
+          + '<div class="dpanel" data-panel="6"' + (detailTab === 6 ? "" : ' style="display:none"') + ">" + detailPanelGallery(c) + "</div>";
 
         // prev / next（詳細の内容の一番最後に置く。浮いた固定バーにはしない）
         // 登録順（seq順）で隣り合うキャラを前・次にする。端では止まらず
@@ -9363,8 +9445,58 @@
             toast(v.length ? "ホームのセリフを保存しました" : "セリフを消しました（自動のセリフに戻ります）");
           });
         }
-        var panel4 = $("detailBody").querySelector('[data-panel="4"]');
+        var panel4 = $("detailBody").querySelector('[data-scenwrap]');
         if (panel4) bindEntryActions(panel4, function () { refreshPanel4(c); });
+        /* ギャラリー：画像の追加（端末から選ぶ。登録・追加画像と同じ
+           圧縮つき読み込み）／タップで拡大／×で1枚ずつ削除 */
+        var galInput = $("galAddInput");
+        if (galInput) {
+          galInput.addEventListener("change", function () {
+            var files = Array.prototype.slice.call(this.files || []);
+            if (!files.length) return;
+            var done = 0, added = 0;
+            files.forEach(function (f) {
+              fileToStoredImage(f, 1200, function (data) {
+                done++;
+                if (data) {
+                  if (!galleryAll[c.order]) galleryAll[c.order] = [];
+                  galleryAll[c.order].push(data);
+                  added++;
+                }
+                if (done === files.length) {
+                  if (added) {
+                    var okGal = saveJSON(GAL_KEY, galleryAll);
+                    refreshDetailKeep(c);
+                    if (okGal) toast("ギャラリーに " + added + " 枚追加しました");
+                  } else {
+                    toast("画像を読み込めませんでした");
+                  }
+                }
+              });
+            });
+          });
+        }
+        var galImgs = $("detailBody").querySelectorAll("[data-galview]");
+        for (var gv = 0; gv < galImgs.length; gv++) {
+          galImgs[gv].addEventListener("click", function () {
+            var arr = galleryImages(c.order);
+            var src = arr[parseInt(this.getAttribute("data-galview"), 10)];
+            if (src) openLightbox(src, c.name);
+          });
+        }
+        var galDels = $("detailBody").querySelectorAll("[data-galdel]");
+        for (var gd = 0; gd < galDels.length; gd++) {
+          galDels[gd].addEventListener("click", function () {
+            var arr = galleryImages(c.order).slice();
+            var idx = parseInt(this.getAttribute("data-galdel"), 10);
+            if (idx < 0 || idx >= arr.length) return;
+            arr.splice(idx, 1);
+            galleryAll[c.order] = arr;
+            var okGalDel = saveJSON(GAL_KEY, galleryAll);
+            refreshDetailKeep(c);
+            if (okGalDel) toast("ギャラリーの画像を削除しました");
+          });
+        }
         var navs = $("detailNav").querySelectorAll("[data-nav]");
         for (var n = 0; n < navs.length; n++) {
           navs[n].addEventListener("click", function () { openDetail(parseInt(this.getAttribute("data-nav"), 10)); });
@@ -12019,40 +12151,111 @@
           return (clone.textContent || "").replace(/^\s*[:：]\s*/, "").trim();
         };
         /* 発言の時刻を取り出す（複数ファイル合体時の時系列並べ替え用）。
-           日時らしい文字列を数値キーに変える。日付があればその日時の
-           値、時刻だけならその日の経過ミリ秒にする。取れなければ null */
-        var parseTimeVal = function (str) {
+           日時らしい文字列を { kind, val } に変える。kind は
+           full＝日付＋時刻／date＝日付だけ／time＝時刻だけ。
+           時刻だけの val はその日の経過ミリ秒、他はエポックミリ秒。
+           取れなければ null */
+        var parseTimeParts = function (str) {
           if (str == null) return null;
           var s = String(str).trim();
           if (!s) return null;
+          /* 数字だけの長い文字列はエポック（10桁＝秒、それ以上＝ミリ秒） */
+          if (/^\d{10,}$/.test(s)) {
+            var n = parseInt(s, 10);
+            return { kind: "full", val: s.length <= 10 ? n * 1000 : n };
+          }
           var m = s.match(/(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})(?:[T\s]+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?/);
-          if (m) return new Date(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0)).getTime();
-          m = s.match(/(\d{4})年\s*(\d{1,2})月\s*(\d{1,2})日\s*(\d{1,2})時\s*(\d{1,2})分(?:\s*(\d{1,2})秒)?/);
-          if (m) return new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)).getTime();
+          if (m) return { kind: m[4] !== undefined ? "full" : "date", val: new Date(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0)).getTime() };
+          m = s.match(/(\d{4})年\s*(\d{1,2})月\s*(\d{1,2})日\s*(?:(\d{1,2})時\s*(\d{1,2})分(?:\s*(\d{1,2})秒)?)?/);
+          if (m) return { kind: m[4] !== undefined ? "full" : "date", val: new Date(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0)).getTime() };
           m = s.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?/);
-          if (m) return (+m[1]) * 3600000 + (+m[2]) * 60000 + (+(m[3] || 0)) * 1000;
+          if (m) return { kind: "time", val: (+m[1]) * 3600000 + (+m[2]) * 60000 + (+(m[3] || 0)) * 1000 };
           var dp = Date.parse(s);
-          return isNaN(dp) ? null : dp;
+          return isNaN(dp) ? null : { kind: "full", val: dp };
         };
-        /* 発言要素そのものや、その中にある時刻表示の要素から時刻を拾う */
+        var parseTimeVal = function (str) {
+          var p = parseTimeParts(str);
+          return p ? p.val : null;
+        };
+        /* 発言要素そのものや、その中にある時刻表示から時刻を拾う。
+           書き出し形式によって時刻の置き場所が違う（属性／専用クラス／
+           クラス名に手がかりの無い見出し要素／素のテキスト）ため、
+           複数の拾い方を順に試す。日付だけ・時刻だけが別々の要素に
+           分かれている場合は、両方そろった時点で組み合わせて返す */
         var timeOfEl = function (el) {
           if (!el) return null;
           try {
-            var v = parseTimeVal(el.getAttribute && (el.getAttribute("datetime") || el.getAttribute("data-time") || el.getAttribute("data-timestamp") || el.getAttribute("data-date") || el.getAttribute("title")));
+            var dateVal = null, timeVal = null;
+            var consider = function (str) {
+              var p = parseTimeParts(str);
+              if (!p) return null;
+              if (p.kind === "full") return p.val;
+              if (p.kind === "date") { if (dateVal == null) dateVal = p.val; }
+              else if (p.kind === "time") { if (timeVal == null) timeVal = p.val; }
+              if (dateVal != null && timeVal != null) return dateVal + timeVal;
+              return null;
+            };
+            var CORE_ATTRS = ["datetime", "data-time", "data-timestamp", "data-date", "data-datetime", "data-created-at"];
+            var fromAttrs = function (node, withTitle) {
+              if (!node || !node.getAttribute) return null;
+              for (var ai = 0; ai < CORE_ATTRS.length; ai++) {
+                var av = node.getAttribute(CORE_ATTRS[ai]);
+                if (av) { var r = consider(av); if (r != null) return r; }
+              }
+              if (withTitle) {
+                var tv = node.getAttribute("title");
+                if (tv) { var r2 = consider(tv); if (r2 != null) return r2; }
+              }
+              return null;
+            };
+            var v = fromAttrs(el, true);
             if (v != null) return v;
             if (el.querySelectorAll) {
               var all = el.querySelectorAll("*");
-              for (var ti = 0; ti < all.length; ti++) {
-                var aEl = all[ti];
-                var attrT = aEl.getAttribute ? (aEl.getAttribute("datetime") || aEl.getAttribute("data-time") || aEl.getAttribute("data-timestamp")) : null;
-                var cn = aEl.className;
+              var i, aEl, cn;
+              /* 1) 時刻らしい属性・クラス名を持つ要素、time 要素から拾う。
+                 クラス名は区切り文字の有無を問わず time／date を含めば対象 */
+              for (i = 0; i < all.length; i++) {
+                aEl = all[i];
+                v = fromAttrs(aEl, false);
+                if (v != null) return v;
+                cn = aEl.className;
                 cn = String(cn && cn.baseVal !== undefined ? cn.baseVal : (cn || ""));
-                if (aEl.tagName === "TIME" || attrT || /(^|[-_\s])(time|date|timestamp|datetime)([-_\s]|$)/i.test(cn)) {
-                  v = parseTimeVal(attrT || aEl.textContent);
+                if (aEl.tagName === "TIME" || /time|date/i.test(cn)) {
+                  v = consider(aEl.textContent);
+                  if (v != null) return v;
+                }
+              }
+              /* 2) 本文・名前・タブ以外の短い要素のテキストから拾う。
+                 日付は先頭にあるもの、時刻だけはテキスト全体が時刻の
+                 ものだけを採用し、本文中の数字を誤って拾わないようにする */
+              for (i = 0; i < all.length; i++) {
+                aEl = all[i];
+                if (aEl.closest && (aEl.closest(".message-content-text") || aEl.closest(".message-user-text") || aEl.closest(".tab-text"))) continue;
+                var tx = (aEl.textContent || "").trim();
+                if (!tx || tx.length > 40) continue;
+                if (/^\d{4}[\/\-]/.test(tx) || /^\d{4}年/.test(tx) || /^\d{1,2}:\d{2}(:\d{2})?$/.test(tx)) {
+                  v = consider(tx);
+                  if (v != null) return v;
+                }
+              }
+              /* 3) 本文・名前・タブを取り除いた残りのテキストから拾う
+                 （時刻が要素に包まれず素のテキストで置かれている形式用）。
+                 残りが日時で始まるときだけ採用する */
+              if (el.cloneNode) {
+                var clone = el.cloneNode(true);
+                var kill = clone.querySelectorAll(".message-content-text, .message-user-text, .tab-text");
+                for (i = 0; i < kill.length; i++) { if (kill[i].parentNode) kill[i].parentNode.removeChild(kill[i]); }
+                var rest = (clone.textContent || "").trim();
+                if (rest && rest.length <= 80 && /^\s*(\d{4}[\/\-]|\d{4}年|\d{1,2}:\d{2})/.test(rest)) {
+                  v = consider(rest);
                   if (v != null) return v;
                 }
               }
             }
+            if (dateVal != null && timeVal != null) return dateVal + timeVal;
+            if (dateVal != null) return dateVal;
+            if (timeVal != null) return timeVal;
           } catch (e) {}
           return null;
         };
@@ -12157,20 +12360,44 @@
         completeLogImport(parseCcoLog(text));
       }
       /* 複数ファイルの合体：ファイルごとに読み取った発言を1つに
-         まとめ、時刻順（時系列）に並べ替える。時刻の無い発言は、
-         同じファイル内で直前に出た発言の時刻を引き継いで並べる。
+         まとめ、時刻順（時系列）に並べ替えて、ファイル同士の発言が
+         交互に混ざるようにする。時刻の無い発言は、同じファイル内で
+         直前に出た発言の時刻を引き継いで並べる（ファイル先頭で
+         時刻が無い発言は、そのファイルで最初に付いた時刻を引き
+         継ぐ）。「日付つき」と「時刻だけ」が混ざっている場合は、
+         時刻だけの方に日付つき側の日付を補ってから比べる。
          時刻が付いた発言が1つも無い場合は並べ替えず、選んだ
          ファイルの順にそのままつなぐ */
       function mergeLogMsgs(listOfMsgs) {
         var tagged = [], hasTime = false, seq = 0;
         listOfMsgs.forEach(function (arr) {
-          var last = null;
+          var first = null, last = null;
+          arr.forEach(function (m) {
+            if (typeof m.time === "number" && first == null) first = m.time;
+          });
           arr.forEach(function (m) {
             if (typeof m.time === "number") { last = m.time; hasTime = true; }
-            tagged.push({ m: m, t: last, seq: seq++ });
+            tagged.push({ m: m, t: last != null ? last : first, seq: seq++ });
           });
         });
         if (hasTime) {
+          /* 日付つき（エポックミリ秒）と時刻だけ（1日以内のミリ秒）が
+             混ざっていると大きさがそろわず塊のままになるので、
+             時刻だけの方へ日付つき側の最初の日付を補う */
+          var hasDated = false, hasDayOnly = false, firstDated = null;
+          tagged.forEach(function (x) {
+            if (x.t == null) return;
+            if (x.t >= 100000000000) { hasDated = true; if (firstDated == null) firstDated = x.t; }
+            else if (x.t < 86400000) hasDayOnly = true;
+          });
+          if (hasDated && hasDayOnly) {
+            var d0 = new Date(firstDated);
+            d0.setHours(0, 0, 0, 0);
+            var base = d0.getTime();
+            tagged.forEach(function (x) {
+              if (x.t != null && x.t < 86400000) x.t = base + x.t;
+            });
+          }
           tagged.sort(function (a, b) {
             var ta = a.t == null ? -Infinity : a.t;
             var tb = b.t == null ? -Infinity : b.t;
@@ -14223,6 +14450,7 @@ CHARACTERS = CHARACTERS.filter(function (x) { return x.order!== order;});
 /* 紐づくカスタマイズ（色・追加画像・ログ・しおり）も一緒に掃除する */
 delete custAll[order]; saveCust();
 delete imgsAll[order]; saveJSON(IMGS_KEY, imgsAll);
+delete galleryAll[order]; saveJSON(GAL_KEY, galleryAll);
 delete bgimgAll[order]; saveJSON(BGIMG_KEY, bgimgAll);
 Object.keys(logsAll).forEach(function (k) { if (k.indexOf(order + "|") === 0) delete logsAll[k];});
 saveJSON(LOGS_KEY, logsAll);
@@ -14530,7 +14758,7 @@ box.innerHTML = '<div class="rg-zip-box"><div class="rg-zip-sum">ZIPを開けま
 
 /* ---------- データの書き出し・読み込み ---------- */
 function rgStoreKeys() {
-return [CHARS_KEY, CUST_KEY, IMGS_KEY, BGIMG_KEY, LOGS_KEY, MARKS_KEY, SETTINGS_KEY, STAND_KEY, PLAN_KEY, PRESET_KEY, BGHIST_KEY, HOME_KEY, LAND_KEY, NOTICE_KEY, TUT_KEY, APPVER_KEY];
+return [CHARS_KEY, CUST_KEY, IMGS_KEY, GAL_KEY, BGIMG_KEY, LOGS_KEY, MARKS_KEY, SETTINGS_KEY, STAND_KEY, PLAN_KEY, PRESET_KEY, BGHIST_KEY, HOME_KEY, LAND_KEY, NOTICE_KEY, TUT_KEY, APPVER_KEY];
 }
 /* 手動でアップロードした画像（ファイルで追加した画像）かどうか。
    ファイルから追加した画像は data: の形で保存されるので、それで判定する */
@@ -14576,7 +14804,7 @@ var data = { app: "tansuo-haifu", version: 2, exportedAt: new Date().toISOString
    持つ保存キー（追加画像・キャラ別背景画像・背景の履歴）は丸ごと除き、
    キャラのアイコン／立ち絵や全体設定の背景に data: で埋まっている分も
    取り除く。URLで登録された画像は今までどおり含める */
-var skipKeys = [IMGS_KEY, BGIMG_KEY, BGHIST_KEY];
+var skipKeys = [IMGS_KEY, GAL_KEY, BGIMG_KEY, BGHIST_KEY];
 rgStoreKeys().forEach(function (k) {
 if (skipKeys.indexOf(k) !== -1) return;
 var v = null;
@@ -14603,6 +14831,7 @@ rgNormalizeNames();
 rgApplyBreakdowns();
 custAll = loadJSON(CUST_KEY);
 imgsAll = loadJSON(IMGS_KEY);
+galleryAll = loadJSON(GAL_KEY);
 bgimgAll = loadJSON(BGIMG_KEY);
 logsAll = loadJSON(LOGS_KEY);
 marksAll = loadJSON(MARKS_KEY);
