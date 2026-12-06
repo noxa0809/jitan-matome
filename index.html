@@ -9,7 +9,7 @@
          下の app-version を比べることで行う（version.json は使わない） -->
     <meta http-equiv="Cache-Control" content="no-cache" />
     <!-- 更新チェック用バージョン（JS側の APP_VERSION と必ず同じ値にすること） -->
-    <meta name="app-version" content="2026-12-06-u44" />
+    <meta name="app-version" content="2026-12-06-u45" />
     <!-- ホーム画面に追加したときはアプリとして全画面（standalone）で開く -->
     <!-- theme-color は JS の updateThemeColor が画面上部の見た目に合わせて書き換える（初期値は白基調用） -->
     <meta name="theme-color" id="metaThemeColor" content="#ffffff" />
@@ -5042,69 +5042,122 @@
         try { idb = window.indexedDB; } catch (e) { idb = null; }
         if (!idb) { loadFromLS(); finish(); return; }
         var db = null;
+        var bigOpening = false;
+        /* IndexedDB へまだ書き込めていないキーの控え。書き込みに失敗
+           したときや、接続が無い間に保存されたときに控えておき、
+           接続が（再）確立した時点で __bigData の最新値を書き直す。
+           u45〜：以前は書き込み失敗時に大きな値を localStorage へ
+           逃がしていたが、小さな保存場所が大きな画像データで埋まり、
+           他の保存まで巻き込んで「保存容量がいっぱい」になる原因に
+           なっていたため、その逃がしはやめた。値そのものはメモリ
+           （__bigData）に残るので、その回の表示からは消えない */
+        var bigDirty = {};
+        function markStale() {
+          window.__bigOK = false;
+          window.__bigPut = null;
+          if (db) { try { db.close(); } catch (e) {} db = null; }
+        }
         function makePut(d) {
           return function (key, val) {
             try {
               var tx = d.transaction("kv", "readwrite");
               var st = tx.objectStore("kv");
               if (val == null) st.delete(key); else st.put(val, key);
-              tx.onerror = function () {
-                /* IndexedDB への保存に失敗したら、空きがあれば
-                   localStorage 側に逃がしてデータを守る */
-                try { if (val == null) window.localStorage.removeItem(key); else window.localStorage.setItem(key, val); } catch (e) {}
-              };
+              tx.oncomplete = function () { if (bigDirty[key] === val) delete bigDirty[key]; };
+              tx.onerror = function () { bigDirty[key] = val; markStale(); if (window.__bigEnsure) window.__bigEnsure(); };
+              tx.onabort = function () { bigDirty[key] = val; markStale(); if (window.__bigEnsure) window.__bigEnsure(); };
             } catch (e) {
-              try { if (val == null) window.localStorage.removeItem(key); else window.localStorage.setItem(key, val); } catch (e2) {}
+              /* 接続が閉じている等で書き込み自体を始められないときも、
+                 localStorage へは逃がさず、控えを残して開き直しに任せる */
+              bigDirty[key] = val;
+              markStale();
+              if (window.__bigEnsure) window.__bigEnsure();
             }
           };
         }
-        var req = null;
-        try { req = idb.open("haifu-bigstore-v1", 1); } catch (e) { loadFromLS(); finish(); return; }
-        req.onupgradeneeded = function () {
-          try { req.result.createObjectStore("kv"); } catch (e) {}
-        };
-        req.onblocked = function () { loadFromLS(); finish(); };
-        req.onerror = function () { loadFromLS(); finish(); };
-        req.onsuccess = function () {
-          db = req.result;
-          if (!db) { loadFromLS(); finish(); return; }
-          window.__bigOK = true;
-          window.__bigPut = makePut(db);
-          var pending = BIG.length;
-          var doneOne = function () { pending--; if (pending <= 0) finish(); };
-          try {
-            var tx = db.transaction("kv", "readonly");
-            var st = tx.objectStore("kv");
-            BIG.forEach(function (k) {
-              var rq = st.get(k);
-              rq.onsuccess = function () {
-                var idbVal = (typeof rq.result === "string") ? rq.result : null;
-                var lsVal = lsGet(k);
-                if (idbVal != null) {
-                  window.__bigData[k] = idbVal;
-                  /* 引っ越し済みなのに localStorage にも残っている分は
-                     消して空きを作る（二重持ちの解消） */
-                  if (lsVal != null) lsRemove(k);
-                } else if (lsVal != null) {
-                  window.__bigData[k] = lsVal;
-                  /* localStorage にだけある分を IndexedDB へ引っ越し、
-                     書き込みが終わったら localStorage 側を消す */
-                  try {
-                    var wtx = db.transaction("kv", "readwrite");
-                    wtx.objectStore("kv").put(lsVal, k);
-                    wtx.oncomplete = function () { lsRemove(k); };
-                  } catch (e) {}
-                }
-                doneOne();
-              };
-              rq.onerror = function () {
-                var lsVal2 = lsGet(k);
-                if (lsVal2 != null && !(k in window.__bigData)) window.__bigData[k] = lsVal2;
-                doneOne();
-              };
-            });
-          } catch (e) { loadFromLS(); finish(); }
-        };
+        function flushDirty() {
+          if (!window.__bigOK || !window.__bigPut) return;
+          Object.keys(bigDirty).forEach(function (k) {
+            if (!window.__bigPut) return;
+            var v = bigDirty[k];
+            if (typeof v !== "string" && (k in window.__bigData)) v = window.__bigData[k];
+            if (typeof v === "string") window.__bigPut(k, v); else delete bigDirty[k];
+          });
+        }
+        /* 本体側から「このキーはまだ IndexedDB に入っていない」と
+           伝えるための受け口（接続が無い間の保存で使う） */
+        window.__bigNoteSave = function (key, val) { bigDirty[key] = val; };
+        /* 接続が切れていたら開き直す。本体側の保存時にも呼ばれる */
+        window.__bigEnsure = function () { if (!window.__bigOK) openBig(false); };
+        function openBig(first) {
+          if (bigOpening) return;
+          if (!idb) { if (first) { loadFromLS(); finish(); } return; }
+          bigOpening = true;
+          var req = null;
+          try { req = idb.open("haifu-bigstore-v1", 1); } catch (e) { bigOpening = false; if (first) { loadFromLS(); finish(); } return; }
+          req.onupgradeneeded = function () {
+            try { req.result.createObjectStore("kv"); } catch (e) {}
+          };
+          req.onblocked = function () { bigOpening = false; if (first) { loadFromLS(); finish(); } };
+          req.onerror = function () { bigOpening = false; if (first) { loadFromLS(); finish(); } };
+          req.onsuccess = function () {
+            bigOpening = false;
+            db = req.result;
+            if (!db) { if (first) { loadFromLS(); finish(); } return; }
+            window.__bigOK = true;
+            window.__bigPut = makePut(db);
+            try {
+              db.onversionchange = function () { markStale(); };
+              db.onclose = function () { window.__bigOK = false; window.__bigPut = null; db = null; };
+            } catch (e) {}
+            var pending = BIG.length;
+            var doneOne = function () { pending--; if (pending <= 0) { flushDirty(); if (first) finish(); } };
+            try {
+              var tx = db.transaction("kv", "readonly");
+              var st = tx.objectStore("kv");
+              BIG.forEach(function (k) {
+                var rq = st.get(k);
+                rq.onsuccess = function () {
+                  var idbVal = (typeof rq.result === "string") ? rq.result : null;
+                  var memVal = (k in window.__bigData) ? window.__bigData[k] : null;
+                  var lsVal = lsGet(k);
+                  if (k in bigDirty) {
+                    /* このセッションで保存した新しい値がメモリにある。
+                       IndexedDB 側の古い値で上書きせず、読み込み完了後の
+                       flushDirty でメモリ側を書き戻す */
+                    if (lsVal != null) lsRemove(k);
+                  } else if (idbVal != null) {
+                    window.__bigData[k] = idbVal;
+                    /* 引っ越し済みなのに localStorage にも残っている分は
+                       消して空きを作る（二重持ちの解消） */
+                    if (lsVal != null) lsRemove(k);
+                  } else if (memVal != null) {
+                    /* 起動時の保険タイマーで localStorage から読み込んだ分。
+                       IndexedDB へ引っ越すため控えに入れる */
+                    bigDirty[k] = memVal;
+                    if (lsVal != null) lsRemove(k);
+                  } else if (lsVal != null) {
+                    window.__bigData[k] = lsVal;
+                    /* localStorage にだけある分を IndexedDB へ引っ越し、
+                       書き込みが終わったら localStorage 側を消す */
+                    try {
+                      var wtx = db.transaction("kv", "readwrite");
+                      wtx.objectStore("kv").put(lsVal, k);
+                      wtx.oncomplete = function () { lsRemove(k); };
+                    } catch (e) {}
+                  }
+                  doneOne();
+                };
+                rq.onerror = function () {
+                  var lsVal2 = lsGet(k);
+                  if (lsVal2 != null && !(k in window.__bigData)) window.__bigData[k] = lsVal2;
+                  doneOne();
+                };
+              });
+            } catch (e) { flushDirty(); if (first) { loadFromLS(); finish(); } }
+          };
+        }
+        openBig(true);
       };
     </script>
     <script>
@@ -5125,7 +5178,7 @@
       var storeMem = {};
       var storeBroken = false;
       var storeFull = false;
-      /* 大きなデータの保存キー：この4つは IndexedDB 側（__bigData）に
+      /* 大きなデータの保存キー：この5つは IndexedDB 側（__bigData）に
          保存する。それ以外は従来どおり localStorage。
          容量オーバー（QuotaExceededError）は「壊れた」とは扱わず、
          その回の保存だけ失敗として呼び出し側に返す（読み取りや他の
@@ -5144,10 +5197,27 @@
       }
       function storeSet(key, val) {
         storeMem[key] = val;
+        /* 「いっぱい」の印は保存のたびに付け直す（以前の失敗が残って、
+           関係ない保存の失敗まで「容量がいっぱい」と出るのを防ぐ） */
+        storeFull = false;
         if (isBigKey(key)) {
           if (window.__bigData) window.__bigData[key] = val;
           if (window.__bigOK && window.__bigPut) { window.__bigPut(key, val); return true; }
-          /* IndexedDB が使えない環境では localStorage に保存する */
+          var hasIdb = false;
+          try { hasIdb = !!window.indexedDB; } catch (e) { hasIdb = false; }
+          if (hasIdb) {
+            /* IndexedDB はあるのに接続できていない（起動時に開けなかった／
+               途中で閉じた）場合は、小さな localStorage へ大きな値を書いて
+               埋めてしまわないよう、そちらへは書かない（u45〜。以前は
+               ここで localStorage に書こうとして即「保存容量がいっぱい」
+               になっていた）。値はメモリ（__bigData）に残し、ブート側へ
+               「まだ IndexedDB に入っていない」と伝えて、開き直しと
+               書き直しを任せる */
+            try { if (window.__bigNoteSave) window.__bigNoteSave(key, val); } catch (e) {}
+            try { if (window.__bigEnsure) window.__bigEnsure(); } catch (e) {}
+            return true;
+          }
+          /* IndexedDB 自体が無い環境では localStorage に保存する */
           if (storeBroken) return false;
           try { window.localStorage.setItem(key, val); return true; }
           catch (e) { if (isQuotaErr(e)) { storeFull = true; } else { storeBroken = true; } return false; }
@@ -5233,8 +5303,33 @@
             取得できない環境では何もしない。公開は index.html だけを
             置く形なので、別ファイル（version.json 等）は使わない。
          ================================================================ */
-      var APP_VERSION = "2026-12-06-u44";
-      /* 今回（u44）の内容：「あそぶ」のランキングで、システムに
+      var APP_VERSION = "2026-12-06-u45";
+      /* 今回（u45）の内容：キャラ詳細の画像まわり（追加画像・
+         ギャラリー・背景画像）で「保存容量がいっぱい」と出て
+         保存できない問題と、透過画像が透過にならない問題を
+         直した（個人用と同じ内容）。
+         (1) 大きな保存（IndexedDB）への接続が起動時に開けなかった／
+         途中で閉じた場合、その回の間ずっと小さな保存場所
+         （localStorage）へ大きな画像データを書こうとして即座に
+         上限を超えていた。接続が無い間は localStorage へ書かず、
+         値をメモリに残したまま接続の開き直しと書き直しを行う
+         ようにした。書き込みに失敗したときの逃がし先も
+         localStorage だったのをやめ（大きな値が小さな保存場所を
+         埋めて他の保存まで壊していた）、未保存分を控えて再接続時に
+         書き直す形にした。あわせて「いっぱい」の印が一度付くと
+         残り続け、関係ない保存の失敗まで容量不足と表示していた
+         のを、保存のたびに付け直すよう直した。IndexedDB 自体が
+         無い環境では従来どおり localStorage を使う。
+         (2) 画像の保存用変換で、サイズが目標を超えると透過の
+         有無を見ず一律に JPEG 化していたため、透過PNGなどが
+         透過を失っていた。ピクセルのアルファを調べて、透過が
+         ある画像は PNG のまま寸法を縮めて保存し、透過が無い
+         画像だけ JPEG 化するようにした。
+         保存キーの名前・データ形式は変えていないので再登録は
+         不要。お知らせは出さない（APP_UPDATE_NOTES は u35 の
+         確定2文のまま、新しい文は足さない）。版番号だけの
+         マイナーアップデート。 */
+      /* 前回（u44）の内容：「あそぶ」のランキングで、システムに
          エモクロアを選んだときの項目まわりを直した（個人用と
          同じ内容）。(1) 上の「よく見る項目」チップがCoC用の
          並び（SAN・STR・DEX・APP・目星・聞き耳・図書館）の
@@ -6073,10 +6168,18 @@
       }
 
       /* ---------- 画像ファイル → 保存用データURL（保存時に段階的に圧縮する） ----------
-         目標サイズ（データURLの長さで約38万字 ≒ 280KB前後）以下になるまで、
-         まず PNG→JPEG の画質を段階的に下げ、それでも大きければ寸法を
-         段階的に縮める。以前は1枚あたり最大約0.9MBのまま保存していて、
-         数枚で保存容量の上限を超える原因になっていた */
+         目標サイズ（データURLの長さで約38万字 ≒ 280KB前後）以下になるまで
+         段階的に小さくする。以前は1枚あたり最大約0.9MBのまま保存していて、
+         数枚で保存容量の上限を超える原因になっていた。
+         u45〜：透過の扱いを直した。以前はサイズが目標を超えると、透過が
+         ある画像でも一律に JPEG 化していたため、透過PNGの立ち絵などが
+         透過を失っていた（JPEGには透過が無く、透明部分がベタ塗りに
+         なっていた）。今は描いたピクセルのアルファを実際に調べて、
+         透過がある画像は PNG のまま寸法を段階的に縮めて小さくし、
+         透過が無い画像だけを従来どおり JPEG 化する。透過がある場合は
+         目標サイズに届かなくても、最小の寸法まで縮めた PNG を返す
+         （透過を守ることをサイズより優先する。保存先は大きな保存場所
+         ＝IndexedDB なので、その分の余裕はある） */
       function fileToStoredImage(file, maxDim, cb) {
         var url = URL.createObjectURL(file);
         var img = new Image();
@@ -6086,26 +6189,52 @@
             var scale = Math.min(1, maxDim / Math.max(w, h));
             var cw = Math.max(1, Math.round(w * scale)), ch = Math.max(1, Math.round(h * scale));
             var cv = document.createElement("canvas");
+            var ctx = cv.getContext("2d");
             var draw = function (dw, dh) {
               cv.width = dw; cv.height = dh;
-              cv.getContext("2d").drawImage(img, 0, 0, dw, dh);
+              ctx.drawImage(img, 0, 0, dw, dh);
             };
             draw(cw, ch);
+            /* 透過の有無はファイル形式ではなくピクセルで判定する
+               （不透明なPNGは JPEG 化して小さくでき、逆に形式上は
+               透過を持てるのに中身が不透明な画像まで PNG で残さない）。
+               アルファが読めない環境では、形式が透過を持てるもの
+               （PNG／WebP／GIF／AVIF）なら透過ありとして扱う */
+            var hasAlpha = false;
+            try {
+              var px = ctx.getImageData(0, 0, cw, ch).data;
+              for (var pi = 3; pi < px.length; pi += 4) {
+                if (px[pi] < 255) { hasAlpha = true; break; }
+              }
+            } catch (e) {
+              hasAlpha = /image\/(png|webp|gif|avif)/i.test(String((file && file.type) || ""));
+            }
             var TARGET = 380000;
             var data = cv.toDataURL("image/png");
             if (data.length > TARGET) {
-              var qs = [0.85, 0.72, 0.6, 0.5];
-              for (var qi = 0; qi < qs.length; qi++) {
-                data = cv.toDataURL("image/jpeg", qs[qi]);
-                if (data.length <= TARGET) break;
-              }
-              while (data.length > TARGET && Math.max(cw, ch) > 360) {
-                cw = Math.max(1, Math.round(cw * 0.78));
-                ch = Math.max(1, Math.round(ch * 0.78));
-                draw(cw, ch);
-                data = cv.toDataURL("image/jpeg", 0.6);
-                if (data.length <= TARGET) break;
-                data = cv.toDataURL("image/jpeg", 0.5);
+              if (hasAlpha) {
+                /* 透過あり：PNG のまま、寸法を段階的に縮めて小さくする */
+                while (data.length > TARGET && Math.max(cw, ch) > 360) {
+                  cw = Math.max(1, Math.round(cw * 0.78));
+                  ch = Math.max(1, Math.round(ch * 0.78));
+                  draw(cw, ch);
+                  data = cv.toDataURL("image/png");
+                }
+              } else {
+                /* 透過なし：画質を段階的に下げ、それでも大きければ寸法も縮める */
+                var qs = [0.85, 0.72, 0.6, 0.5];
+                for (var qi = 0; qi < qs.length; qi++) {
+                  data = cv.toDataURL("image/jpeg", qs[qi]);
+                  if (data.length <= TARGET) break;
+                }
+                while (data.length > TARGET && Math.max(cw, ch) > 360) {
+                  cw = Math.max(1, Math.round(cw * 0.78));
+                  ch = Math.max(1, Math.round(ch * 0.78));
+                  draw(cw, ch);
+                  data = cv.toDataURL("image/jpeg", 0.6);
+                  if (data.length <= TARGET) break;
+                  data = cv.toDataURL("image/jpeg", 0.5);
+                }
               }
             }
             URL.revokeObjectURL(url);
