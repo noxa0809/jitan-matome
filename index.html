@@ -9,7 +9,7 @@
          下の app-version を比べることで行う（version.json は使わない） -->
     <meta http-equiv="Cache-Control" content="no-cache" />
     <!-- 更新チェック用バージョン（JS側の APP_VERSION と必ず同じ値にすること） -->
-    <meta name="app-version" content="2026-12-09-u46" />
+    <meta name="app-version" content="2026-12-09-u47" />
     <!-- ホーム画面に追加したときはアプリとして全画面（standalone）で開く -->
     <!-- theme-color は JS の updateThemeColor が画面上部の見た目に合わせて書き換える（初期値は白基調用） -->
     <meta name="theme-color" id="metaThemeColor" content="#ffffff" />
@@ -4375,6 +4375,7 @@
               <button type="button" class="rank-chip" data-metric="sk:目星">目星</button>
               <button type="button" class="rank-chip" data-metric="sk:聞き耳">聞き耳</button>
               <button type="button" class="rank-chip" data-metric="sk:図書館">図書館</button>
+              <button type="button" class="rank-chip" data-metric="pf:height">身長</button>
               <button type="button" class="rank-chip" data-metric="rec:scen">シナリオ数</button>
             </div>
           </div>
@@ -5303,8 +5304,17 @@
             取得できない環境では何もしない。公開は index.html だけを
             置く形なので、別ファイル（version.json 等）は使わない。
          ================================================================ */
-      var APP_VERSION = "2026-12-09-u46";
-      /* 今回（u46）の内容：「あそぶ」のランキングで、身長でも
+      var APP_VERSION = "2026-12-09-u47";
+      /* 今回（u47）の内容：「あそぶ」ランキングの「よく見る項目」
+         チップで、「身長」チップの位置を個人用にそろえた。CoCでは
+         「図書館」の横（直後）、エモクロアでは「運勢」の横（能力値
+         8種の直後）に置く。あわせて、初期表示の静的HTML側のチップ
+         並びにも「身長」を同じ位置（図書館の直後）に入れ、JSで
+         作り替える前の表示でも位置がそろうようにした。保存データ
+         の形式は変えていないので再登録は不要。お知らせは出さない
+         （APP_UPDATE_NOTES は u35 の確定2文のまま、新しい文は
+         足さない）。版番号だけのマイナーアップデート。 */
+      /* 前回（u46）の内容：「あそぶ」のランキングで、身長でも
          順位が見られるようにした（個人用と同じ内容）。項目の
          プルダウンに「プロフィール」グループを足し、「身長」を
          能力値などと同じように選べるようにした。値は各キャラの
@@ -11032,6 +11042,9 @@
          エモクロアで押すと、その項目がエモクロアには無いため
          既定のHPランキングに化けてしまい、値がおかしく見えた。
          エモクロアでは HP・MP＋能力値8種（身体〜運勢）を並べる。
+         「身長」チップの位置は個人用にそろえ、CoCでは「図書館」の
+         横（直後）、エモクロアでは「運勢」の横（能力値の直後）に
+         置く。初期表示の静的HTML側の並びも同じにしてある。
          システムが変わったときだけ作り直す（作り直すたびに
          ボタン要素が新しくなるので、押下は親への委譲で受ける） */
       var rankChipsBuiltFor = "";
