@@ -9,7 +9,7 @@
          下の app-version を比べることで行う（version.json は使わない） -->
     <meta http-equiv="Cache-Control" content="no-cache" />
     <!-- 更新チェック用バージョン（JS側の APP_VERSION と必ず同じ値にすること） -->
-    <meta name="app-version" content="2026-12-06-u45" />
+    <meta name="app-version" content="2026-12-09-u46" />
     <!-- ホーム画面に追加したときはアプリとして全画面（standalone）で開く -->
     <!-- theme-color は JS の updateThemeColor が画面上部の見た目に合わせて書き換える（初期値は白基調用） -->
     <meta name="theme-color" id="metaThemeColor" content="#ffffff" />
@@ -5303,8 +5303,19 @@
             取得できない環境では何もしない。公開は index.html だけを
             置く形なので、別ファイル（version.json 等）は使わない。
          ================================================================ */
-      var APP_VERSION = "2026-12-06-u45";
-      /* 今回（u45）の内容：キャラ詳細の画像まわり（追加画像・
+      var APP_VERSION = "2026-12-09-u46";
+      /* 今回（u46）の内容：「あそぶ」のランキングで、身長でも
+         順位が見られるようにした（個人用と同じ内容）。項目の
+         プルダウンに「プロフィール」グループを足し、「身長」を
+         能力値などと同じように選べるようにした。値は各キャラの
+         プロフィールにある身長（「172cm」のような表記からは
+         数字部分を読む）を使い、身長が入っていないキャラは
+         ランキングに出ない。「よく見る項目」チップにも身長を
+         足した（全システム共通）。保存データの形式は変えて
+         いないので再登録は不要。お知らせは出さない
+         （APP_UPDATE_NOTES は u35 の確定2文のまま、新しい文は
+         足さない）。版番号だけのマイナーアップデート。 */
+      /* 前回（u45）の内容：キャラ詳細の画像まわり（追加画像・
          ギャラリー・背景画像）で「保存容量がいっぱい」と出て
          保存できない問題と、透過画像が透過にならない問題を
          直した（個人用と同じ内容）。
@@ -10914,7 +10925,7 @@
       }
 
       /* ---------- ranking ---------- */
-      /* 項目IDの体系： "ab:<能力値キー>" / "ab:SUM"（能力値合計） / "sk:<技能名>" / "rec:scen" "rec:enc" "rec:skillSum" */
+      /* 項目IDの体系： "ab:<能力値キー>" / "ab:SUM"（能力値合計） / "sk:<技能名>" / "rec:scen" "rec:enc" "rec:skillSum" / "pf:height"（プロフィールの身長） */
       var rankMetricId = "ab:SAN";
       var RANK_META = {};
       function rankNum(v) {
@@ -10953,6 +10964,9 @@
           (c.skills || []).forEach(function (s) { var v = rankNum(s.total); if (v != null) { st += v; sok = true; } });
           return sok ? st : null;
         }
+        /* 身長はプロフィールの値を使う（「172cm」のような表記でも
+           rankNum の parseFloat が数字部分を読める） */
+        if (id === "pf:height") return rankNum((c.profile || {})["身長"]);
         return null;
       }
       function buildRankSelect() {
@@ -10977,6 +10991,11 @@
             html += addOpt("能力値", "ab:" + k, k);
           });
         }
+        html += "</optgroup>";
+        /* プロフィール：身長はプロフィール欄の値をそのまま使う。
+           システムによらず全キャラ共通の項目 */
+        html += '<optgroup label="プロフィール">';
+        html += addOpt("プロフィール", "pf:height", "身長", "cm");
         html += "</optgroup>";
         /* 技能：カテゴリごとに、その技能を持つ人数の多い順で並べる（ランキングで選んだシステムのキャラだけ） */
         var catSkills = {};
@@ -11024,10 +11043,10 @@
         if (rankSystem === "emoclore") {
           defs = [["ab:HP", "HP"], ["ab:MP", "MP"]]
             .concat(EMO_ABILITIES.map(function (k) { return ["ab:" + k, k]; }))
-            .concat([["rec:scen", "シナリオ数"]]);
+            .concat([["pf:height", "身長"], ["rec:scen", "シナリオ数"]]);
         } else {
           defs = [["ab:SAN", "SAN"], ["ab:STR", "STR"], ["ab:DEX", "DEX"], ["ab:APP", "APP"],
-            ["sk:目星", "目星"], ["sk:聞き耳", "聞き耳"], ["sk:図書館", "図書館"], ["rec:scen", "シナリオ数"]];
+            ["sk:目星", "目星"], ["sk:聞き耳", "聞き耳"], ["sk:図書館", "図書館"], ["pf:height", "身長"], ["rec:scen", "シナリオ数"]];
         }
         box.innerHTML = defs.map(function (d) {
           return '<button type="button" class="rank-chip" data-metric="' + esc(d[0]) + '">' + esc(d[1]) + "</button>";
@@ -11083,7 +11102,7 @@
         }
       }
       function setRankMetric(id) {
-        if (!RANK_META[id] && id.indexOf("sk:") !== 0 && id.indexOf("ab:") !== 0 && id.indexOf("rec:") !== 0) return;
+        if (!RANK_META[id] && id.indexOf("sk:") !== 0 && id.indexOf("ab:") !== 0 && id.indexOf("rec:") !== 0 && id.indexOf("pf:") !== 0) return;
         if (id.indexOf("ab:") === 0) {
           /* 能力値の項目は、今のシステムの能力値だけを受ける。
              違うシステムの能力値（エモクロア表示中のSTRや、
