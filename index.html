@@ -9,7 +9,7 @@
          下の app-version を比べることで行う（version.json は使わない） -->
     <meta http-equiv="Cache-Control" content="no-cache" />
     <!-- 更新チェック用バージョン（JS側の APP_VERSION と必ず同じ値にすること） -->
-    <meta name="app-version" content="2026-12-09-u47" />
+    <meta name="app-version" content="2026-12-10-u48" />
     <!-- ホーム画面に追加したときはアプリとして全画面（standalone）で開く -->
     <!-- theme-color は JS の updateThemeColor が画面上部の見た目に合わせて書き換える（初期値は白基調用） -->
     <meta name="theme-color" id="metaThemeColor" content="#ffffff" />
@@ -4965,9 +4965,21 @@
          容量が大きく、localStorage（上限が小さい）に全部入れると
          すぐ上限を超え、その回の保存が全部失敗してチュートリアルの
          「見た」記録まで保存できなくなっていた。
-         そこで、この4キーだけは端末内の大きな保存場所（IndexedDB）に
+         そこで、これらのキーは端末内の大きな保存場所（IndexedDB）に
          保存する。保存先は同じ端末の中だけで、外には出ない。
-         起動時はまず IndexedDB を開いてこの4キーを読み込み、
+         u48〜：探索者データ本体（haifu-chars-v1）・全体設定
+         （haifu-settings-v1）・カスタマイズ保存（haifu-custom-v1）も
+         同じ理由で IndexedDB 側へ移した。本体には登録フォームで
+         ファイルから追加したアイコン／立ち絵の画像データ（data:）が
+         そのまま入り、全体設定にはホーム背景の画像データ、
+         カスタマイズ保存にはホーム表示に選んだ画像の参照（同じ
+         画像データの複製）が入るため、この3キーが小さい保存場所に
+         残っているだけで、キャラや画像が増えるほど上限を超え、
+         「保存容量がいっぱい」が繰り返し出ていた。画像データを
+         含みうる保存は、これで全部 IndexedDB 側にそろった
+         （localStorage に残るのはパスワードのハッシュや見た記録
+         などの小さなキーだけ）。
+         起動時はまず IndexedDB を開いてこれらのキーを読み込み、
          localStorage 側にだけ残っている分があれば自動で引っ越して
          （データはそのまま残る）、引っ越し済みのキーは localStorage
          から消して空きを作る。背景の履歴は引っ越しのついでに整理する
@@ -4980,7 +4992,7 @@
       window.__bigOK = false;
       window.__bigPut = null;
       window.__startHaifu = function () {
-        var BIG = ["haifu-imgs-v1", "haifu-bgimg-v1", "haifu-bghist-v1", "haifu-logs-v1", "haifu-gallery-v1"];
+        var BIG = ["haifu-imgs-v1", "haifu-bgimg-v1", "haifu-bghist-v1", "haifu-logs-v1", "haifu-gallery-v1", "haifu-chars-v1", "haifu-settings-v1", "haifu-custom-v1"];
         var started = false;
         function startMain() {
           if (started) return;
@@ -5015,7 +5027,11 @@
           if (!Array.isArray(arr)) return;
           var curImg = null;
           try {
-            var s = JSON.parse(lsGet("haifu-settings-v1") || "null");
+            /* 全体設定は u48〜 IndexedDB 側（__bigData）が本命。
+               引っ越し前で localStorage にだけある間はそちらも見る */
+            var sRaw = window.__bigData["haifu-settings-v1"];
+            if (typeof sRaw !== "string" || !sRaw) sRaw = lsGet("haifu-settings-v1");
+            var s = JSON.parse(sRaw || "null");
             if (s && s.homeBg && typeof s.homeBg.img === "string") curImg = s.homeBg.img;
           } catch (e) {}
           var seen = {}, out = [], total = 0, CAP = 3600000;
@@ -5179,12 +5195,16 @@
       var storeMem = {};
       var storeBroken = false;
       var storeFull = false;
-      /* 大きなデータの保存キー：この5つは IndexedDB 側（__bigData）に
+      /* 大きなデータの保存キー：この8つは IndexedDB 側（__bigData）に
          保存する。それ以外は従来どおり localStorage。
+         u48〜：探索者データ本体・全体設定・カスタマイズ保存も追加した
+         （本体の icons にはファイル追加した画像データ、全体設定には
+         ホーム背景の画像データ、カスタマイズ保存にはホーム表示用に
+         選んだ画像の参照＝画像データの複製が入りうるため）。
          容量オーバー（QuotaExceededError）は「壊れた」とは扱わず、
          その回の保存だけ失敗として呼び出し側に返す（読み取りや他の
          小さな保存まで巻き込んで止めない） */
-      var BIG_STORE_KEYS = { "haifu-imgs-v1": 1, "haifu-bgimg-v1": 1, "haifu-bghist-v1": 1, "haifu-logs-v1": 1, "haifu-gallery-v1": 1 };
+      var BIG_STORE_KEYS = { "haifu-imgs-v1": 1, "haifu-bgimg-v1": 1, "haifu-bghist-v1": 1, "haifu-logs-v1": 1, "haifu-gallery-v1": 1, "haifu-chars-v1": 1, "haifu-settings-v1": 1, "haifu-custom-v1": 1 };
       function isBigKey(key) { return !!BIG_STORE_KEYS[key]; }
       function isQuotaErr(e) {
         return !!e && (e.name === "QuotaExceededError" || e.name === "NS_ERROR_DOM_QUOTA_REACHED" || e.code === 22 || e.code === 1014);
@@ -5237,9 +5257,11 @@
       /* ---------- カスタマイズ保存（端末内） ----------
          イメカラ等の色・追加した画像・ホーム背景・ホーム用セリフ・ログURL・
          ココフォリアのログは、元の探索者データには混ぜず、端末側に別保存する。
-         大きな4キー（追加画像・キャラ別背景・背景履歴・ログ）は IndexedDB、
-         それ以外は localStorage に保存する（u37〜。キーの名前と書き出し
-         形式は従来どおり） */
+         大きなキー（追加画像・キャラ別背景・背景履歴・ログ・ギャラリー）は
+         IndexedDB、それ以外は localStorage に保存する（u37〜。キーの名前と
+         書き出し形式は従来どおり）。u48〜はカスタマイズ保存・全体設定・
+         探索者データ本体も IndexedDB 側（ホーム表示用に選んだ画像の参照や
+         背景画像、登録画像のデータを含みうるため） */
       var CUST_KEY = "haifu-custom-v1";
       var IMGS_KEY = "haifu-imgs-v1";
       var GAL_KEY = "haifu-gallery-v1";
@@ -5304,8 +5326,34 @@
             取得できない環境では何もしない。公開は index.html だけを
             置く形なので、別ファイル（version.json 等）は使わない。
          ================================================================ */
-      var APP_VERSION = "2026-12-09-u47";
-      /* 今回（u47）の内容：「あそぶ」ランキングの「よく見る項目」
+      var APP_VERSION = "2026-12-10-u48";
+      /* 今回（u48）の内容：アプリ版で「保存容量がいっぱい」が
+         また出る問題を直した。原因は、大きな保存場所（IndexedDB）
+         への移行（u37・u45）から漏れていた保存が3つ残っていた
+         こと：(1) 探索者データ本体（haifu-chars-v1）には、登録
+         フォームでファイルから追加したアイコン／立ち絵の画像
+         データ（1枚あたり最大約38万字）がキャラごとにそのまま
+         入り、(2) 全体設定（haifu-settings-v1）にはホーム背景の
+         画像データが履歴とは別に複製され、(3) カスタマイズ保存
+         （haifu-custom-v1）にはホーム表示に選んだ画像の参照として
+         同じ画像データの複製が入っていた。この3キーが小さい
+         保存場所（localStorage・上限約5MB）に残っていたため、
+         キャラや画像が増えるほど上限を超え、他の小さな保存まで
+         巻き込んで「保存容量がいっぱい」が出続けていた。
+         この3キーも IndexedDB 側へ移した（ブート側の移行対象と
+         本体側の振り分けの両方に追加）。既存データは更新後の
+         初回起動で自動で引っ越し、引っ越し済みの分は
+         localStorage から消えて空きができるので、再登録は不要。
+         背景履歴の整理が今の背景画像を読む処理も、全体設定の
+         新しい保存先（IndexedDB側）から読むよう合わせた。
+         画像データを含みうる保存はこれで全部 IndexedDB 側に
+         そろい、localStorage に残るのはパスワードのハッシュや
+         見た記録などの小さなキーだけになった。IndexedDB が
+         使えない環境では従来どおり localStorage を使う。
+         お知らせは出さない（APP_UPDATE_NOTES は u35 の確定2文の
+         まま、新しい文は足さない）。版番号だけのマイナー
+         アップデート。 */
+      /* 前回（u47）の内容：「あそぶ」ランキングの「よく見る項目」
          チップで、「身長」チップの位置を個人用にそろえた。CoCでは
          「図書館」の横（直後）、エモクロアでは「運勢」の横（能力値
          8種の直後）に置く。あわせて、初期表示の静的HTML側のチップ
